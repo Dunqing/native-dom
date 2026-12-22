@@ -401,6 +401,8 @@ impl StyleEngine {
         let mut added;
         let mut custom_states_changed = Vec::new();
         let mut empty_changed = false;
+        // Existing children a child-list change moved in a way a selector sees.
+        let mut restyle_children: Vec<NodeId> = Vec::new();
         if fresh {
             let selector_local = match selector_local_name(store, id, element) {
                 name if name == &*local => local.clone(),
@@ -584,9 +586,78 @@ impl StyleEngine {
                 // emptiness, which Stylo records as selector flags on this element.
                 // `:has()` subjects the change affects are invalidated at flush time
                 // (`invalidate_relative_selectors_for_child_lists`).
-                if !flags.is_empty() {
+                use selectors::matching::ElementSelectorFlags as Flags;
+                if empty_changed
+                    || flags.intersects(
+                        Flags::HAS_SLOW_SELECTOR
+                            | Flags::HAS_SLOW_SELECTOR_NTH_OF
+                            | Flags::MAY_HAVE_TREE_COUNTING_FUNCTION
+                            | Flags::ANCHORS_RELATIVE_SELECTOR
+                            | Flags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT
+                            | Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING,
+                    )
+                {
+                    // `:empty` flipped, `:nth-last-*()`, `:nth-child(of S)` or
+                    // `sibling-count()`: the whole container, as Gecko's
+                    // `RestyleForEmptyChange` and `RestyleWholeContainer` do.
+                    // A container a `:has()` anchors or searches keeps that too. Its
+                    // subtree hint stops Stylo's `:has()` insertion invalidation from
+                    // walking the anchor's descendants again for each inserted child
+                    // (WPT `has-complexity.html`: 25,000 appends took 55 s without it,
+                    // 0.12 s with it), and restyles an anchor whose `:has(div + .a)`
+                    // Stylo's invalidation misses for a type-only compound (WPT
+                    // `has-non-identifying-compound-insertion.html`).
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::restyle_subtree());
+                    }
+                } else {
+                    // Only the children whose position a selector can see changed, as
+                    // Gecko's `RestyleForInsertOrChange`, `RestyleForAppend` and
+                    // `ContentRemoved` restyle them. Restyling the whole container for
+                    // any flag made each insertion restyle every earlier sibling's
+                    // subtree under a `:first-child` rule: 1,000 appended rows, each
+                    // read after its append, took 2.0 s against 0.16 s now and without
+                    // the rule (docs/design/incremental-restyle.md).
+                    let is_element = |c: NodeId| {
+                        store
+                            .node(c)
+                            .is_ok_and(|n| matches!(n.kind, NodeKind::Element(_)))
+                    };
+                    if flags.contains(Flags::HAS_SLOW_SELECTOR_LATER_SIBLINGS) {
+                        // Sibling combinators and `:nth-child()`: the children after
+                        // the first position that differs, text included as in Gecko.
+                        // An append changes no earlier position.
+                        let same = sty
+                            .children
+                            .iter()
+                            .zip(&children)
+                            .take_while(|(a, b)| a == b)
+                            .count();
+                        restyle_children
+                            .extend(children[same..].iter().copied().filter(|&c| is_element(c)));
+                    }
+                    if flags.contains(Flags::HAS_EDGE_CHILD_SELECTOR) {
+                        // `:first-child`, `:last-child`, `:only-child`: the old and new
+                        // first and last element children, when they changed.
+                        // A freed old child counts as an element, so it can't hide a
+                        // change of edge.
+                        let was_element = |c: NodeId| {
+                            store
+                                .node(c)
+                                .map_or(true, |n| matches!(n.kind, NodeKind::Element(_)))
+                        };
+                        let old_first = sty.children.iter().copied().find(|&c| was_element(c));
+                        let old_last = sty.children.iter().copied().rfind(|&c| was_element(c));
+                        let new_first = children.iter().copied().find(|&c| is_element(c));
+                        let new_last = children.iter().copied().rfind(|&c| is_element(c));
+                        let still_child =
+                            |c: NodeId| store.node(c).is_ok_and(|n| n.parent == Some(id));
+                        for (old, new) in [(old_first, new_first), (old_last, new_last)] {
+                            if old != new {
+                                restyle_children.extend(new);
+                                restyle_children.extend(old.filter(|&c| still_child(c)));
+                            }
+                        }
                     }
                 }
                 let old = std::mem::replace(&mut sty.children, children);
@@ -632,6 +703,12 @@ impl StyleEngine {
             }
             if shadow_attached {
                 added.extend(shadow_root);
+            }
+        }
+        for c in restyle_children {
+            // New children have no styles yet.
+            if self.has_styles(c) {
+                self.restyle_subtree(store, c);
             }
         }
         if empty_changed {

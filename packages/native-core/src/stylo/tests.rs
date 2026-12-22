@@ -3585,3 +3585,259 @@ fn type_selectors_match_created_names_in_xml_documents() {
         Some("block")
     );
 }
+
+/// The restyle hint a sync left on `id`, before the traversal consumes it.
+fn pending_hint(
+    engine: &StyleEngine,
+    id: NodeId,
+) -> style::invalidation::element::restyle_hints::RestyleHint {
+    engine
+        .sty(id)
+        .and_then(|sty| sty.element_data().map(|data| data.hint))
+        .unwrap_or_default()
+}
+
+/// Syncs `parent`'s child list as a flush would, and returns which of `ids` it left to
+/// restyle.
+fn restyled_by_child_list(
+    engine: &mut StyleEngine,
+    store: &DocumentStore,
+    parent: NodeId,
+    ids: &[NodeId],
+) -> Vec<NodeId> {
+    engine.sync_subtree(store, parent, &[]);
+    ids.iter()
+        .copied()
+        .filter(|&id| !pending_hint(engine, id).is_empty())
+        .collect()
+}
+
+/// A child-list change under `:first-child`, `:last-child` and `:only-child` rules
+/// restyles only the old and new first and last element children, as Gecko's
+/// `RestyleManager` does, not the parent's whole subtree (t913).
+#[test]
+fn edge_child_rules_restyle_only_the_changed_edges() {
+    const CSS: &str = "li:first-child { order: 1 } li:last-child { order: 2 }
+        li:only-child { order: 3 } li:first-child b { flex-grow: 4 }";
+    let mut store = parse_html_document("<ul id=u><li id=a><b id=ab></b></li></ul>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (u, a, ab) = (by_id(&store, "u"), by_id(&store, "a"), by_id(&store, "ab"));
+    let order =
+        |engine: &StyleEngine, store: &DocumentStore, id| engine.value(store, id, "order").unwrap();
+    assert_eq!(order(&engine, &store, a), "3");
+
+    // Appends restyle only the old last child.
+    let b = store.create_element("li");
+    store.append_child(u, b).unwrap();
+    assert_eq!(restyled_by_child_list(&mut engine, &store, u, &[u, a]), [a]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "append");
+    assert_eq!(
+        (order(&engine, &store, a), order(&engine, &store, b)),
+        ("1".into(), "2".into())
+    );
+    let c = store.create_element("li");
+    store.append_child(u, c).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, b]),
+        [b]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "second append");
+    assert_eq!(order(&engine, &store, b), "0");
+
+    // A text child changes no edge.
+    let text = store.create_text("t");
+    store.insert_before(u, text, Some(a)).unwrap();
+    assert!(restyled_by_child_list(&mut engine, &store, u, &[u, a, b, c]).is_empty());
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "text");
+
+    // A prepend restyles the old first child's subtree; a middle insert nothing.
+    let z = store.create_element("li");
+    store.insert_before(u, z, Some(a)).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, b, c]),
+        [a]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "prepend");
+    assert_eq!(order(&engine, &store, a), "0");
+    assert_eq!(engine.value(&store, ab, "flex-grow").as_deref(), Some("0"));
+    let m = store.create_element("li");
+    store.insert_before(u, m, Some(b)).unwrap();
+    assert!(restyled_by_child_list(&mut engine, &store, u, &[u, z, a, b, c]).is_empty());
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "middle insert");
+
+    // Removals restyle the new edge.
+    store.remove_child(u, z).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, m, b, c]),
+        [a]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove first");
+    assert_eq!(engine.value(&store, ab, "flex-grow").as_deref(), Some("4"));
+    store.remove_child(u, c).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, m, b]),
+        [b]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove last");
+    assert_eq!(order(&engine, &store, b), "2");
+
+    // A move within the list restyles the old and new edges it touches.
+    store.insert_before(u, b, Some(a)).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, m, b]),
+        [a, m, b]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "move last to first");
+    assert_eq!(
+        [b, a, m].map(|id| order(&engine, &store, id)),
+        ["1", "0", "2"]
+    );
+
+    // Down to one child, which becomes the only child.
+    store.remove_child(u, b).unwrap();
+    store.remove_child(u, m).unwrap();
+    assert_eq!(restyled_by_child_list(&mut engine, &store, u, &[u, a]), [a]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "only child");
+    assert_eq!(order(&engine, &store, a), "3");
+}
+
+/// Sibling combinators and `:nth-child()` restyle the children after the first changed
+/// position, so an append restyles no existing child; `:nth-last-child()` and `:empty`
+/// keep restyling the whole container.
+#[test]
+fn sibling_position_rules_restyle_later_children_or_the_container() {
+    const CSS: &str = "p + p { order: 5 } p:nth-child(2) { flex-grow: 6 }
+        i:nth-last-child(2) { order: 7 } ol:empty { order: 9 } ol > :first-child { order: 1 }";
+    let mut store = parse_html_document(
+        "<div id=d><p id=a></p><p id=b></p></div><nav id=n><i id=x></i><i id=y></i></nav>\
+         <ol id=o><li id=l></li></ol>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (d, a, b) = (by_id(&store, "d"), by_id(&store, "a"), by_id(&store, "b"));
+
+    let c = store.create_element("p");
+    store.append_child(d, c).unwrap();
+    assert!(restyled_by_child_list(&mut engine, &store, d, &[d, a, b]).is_empty());
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "append");
+    assert_eq!(engine.value(&store, c, "order").as_deref(), Some("5"));
+
+    let t = store.create_element("p");
+    store.insert_before(d, t, Some(b)).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, d, &[d, a, b, c]),
+        [b, c]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "insert");
+    assert_eq!(engine.value(&store, b, "flex-grow").as_deref(), Some("0"));
+    assert_eq!(engine.value(&store, t, "flex-grow").as_deref(), Some("6"));
+
+    store.remove_child(d, a).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, d, &[d, t, b, c]),
+        [t, b, c]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove");
+    assert_eq!(engine.value(&store, t, "order").as_deref(), Some("0"));
+    assert_eq!(engine.value(&store, b, "flex-grow").as_deref(), Some("6"));
+
+    // `:nth-last-child()`: an append moves every earlier child's index from the end.
+    let (n, x, y) = (by_id(&store, "n"), by_id(&store, "x"), by_id(&store, "y"));
+    let z = store.create_element("i");
+    store.append_child(n, z).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, n, &[n, x, y]),
+        [n]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "nth-last append");
+    assert_eq!(engine.value(&store, y, "order").as_deref(), Some("7"));
+    assert_eq!(engine.value(&store, x, "order").as_deref(), Some("0"));
+
+    // `:empty` flipping through the child list restyles the container.
+    let (o, l) = (by_id(&store, "o"), by_id(&store, "l"));
+    store.remove_child(o, l).unwrap();
+    assert_eq!(restyled_by_child_list(&mut engine, &store, o, &[o]), [o]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "empty");
+    assert_eq!(engine.value(&store, o, "order").as_deref(), Some("9"));
+    store.append_child(o, l).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "not empty");
+    assert_eq!(engine.value(&store, o, "order").as_deref(), Some("0"));
+    assert_eq!(engine.value(&store, l, "order").as_deref(), Some("1"));
+}
+
+/// `:has()` over edge children follows child-list changes.
+#[test]
+fn has_over_edge_children_follows_child_list_changes() {
+    const CSS: &str =
+        "ul:has(> li:first-child.k) { order: 7 } ul:has(> :only-child) { flex-grow: 2 }
+        section:has(li:last-child.k) { order: 8 } li:first-child + li { order: 3 }";
+    let mut store = parse_html_document(
+        "<section id=s><ul id=u><li id=a></li><li id=b class=k></li></ul></section>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (s, u, a, b) = (
+        by_id(&store, "s"),
+        by_id(&store, "u"),
+        by_id(&store, "a"),
+        by_id(&store, "b"),
+    );
+    let value =
+        |engine: &StyleEngine, store: &DocumentStore, id, p| engine.value(store, id, p).unwrap();
+    assert_eq!(value(&engine, &store, s, "order"), "8");
+    assert_eq!(value(&engine, &store, b, "order"), "3");
+
+    store.remove_child(u, a).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove first");
+    assert_eq!(value(&engine, &store, u, "order"), "7");
+    assert_eq!(value(&engine, &store, u, "flex-grow"), "2");
+    assert_eq!(value(&engine, &store, b, "order"), "0");
+
+    let c = store.create_element("li");
+    store.append_child(u, c).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "append");
+    assert_eq!(value(&engine, &store, u, "flex-grow"), "0");
+    assert_eq!(value(&engine, &store, s, "order"), "0");
+    assert_eq!(value(&engine, &store, c, "order"), "3");
+
+    store.insert_before(u, c, Some(b)).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "move");
+    assert_eq!(value(&engine, &store, u, "order"), "0");
+    assert_eq!(value(&engine, &store, s, "order"), "8");
+    assert_eq!(value(&engine, &store, b, "order"), "3");
+}
+
+/// A container a `:has()` anchors still restyles as a whole when its children change:
+/// Stylo's insertion invalidation misses a type-only compound before a sibling
+/// (WPT `has-non-identifying-compound-insertion.html`).
+#[test]
+fn has_anchor_restyles_for_a_type_only_compound_insertion() {
+    const CSS: &str = "#s:has(div + .a) { order: 1 } #t:has(:not(.x) + .a) { order: 2 }";
+    let mut store = parse_html_document(
+        "<div id=s><span class=a></span></div><div id=t><span class='a x'></span></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    for (id, order) in [("s", "1"), ("t", "2")] {
+        let anchor = by_id(&store, id);
+        let first = store.node(anchor).unwrap().first_child;
+        let div = store.create_element("div");
+        store.insert_before(anchor, div, first).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "insert");
+        assert_eq!(
+            engine.value(&store, anchor, "order").as_deref(),
+            Some(order)
+        );
+        store.remove_child(anchor, div).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove");
+        assert_eq!(engine.value(&store, anchor, "order").as_deref(), Some("0"));
+    }
+}
