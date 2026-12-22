@@ -3,7 +3,7 @@
  "title": "CSS animations after display:none: idle old CSSAnimation; ::before/::after restart",
  "depends_on": [
   "t916",
-  "t913"
+  "t928"
  ],
  "files": [
   "packages/runtime/src/animations/",
@@ -21,5 +21,5 @@
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 42"
+ "note": "r22 pass 42; r22 pass 54: waits until t913 is on main (t928)"
 }

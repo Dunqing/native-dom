@@ -1291,3 +1291,7 @@ As the coordinator reports it: the user has the shorter Vitest API proposal text
 ## 2026-12-22 ~08:37 UTC (r22 pass 53): land the browser mode page
 
 The user said: "yes, land the browser mode page with that change". The change: remove the temporary-branch (wip/perf-2-t922) link from the page, and complete the list of private Vitest parts in the code (header of vitest-internals.ts). t926 makes it; t927 lands t923, t925 and t926 (t902 too if t903 is done).
+
+## 2026-12-22 ~08:43 UTC (r22 pass 54): Path2D.roundRect nit, not queued
+
+From t924's review, pre-existing (same order before 8c25a3b), recorded and not queued: Path2D.roundRect checks radii before the receiver, so `roundRect.call({}, 0, 0, 1, 1, -1)` throws RangeError where WebIDL and Chromium throw TypeError.
