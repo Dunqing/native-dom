@@ -1,0 +1,21 @@
+tanstack-react-query: 10 rounds, passed [447], exit codes [0]
+  wallMs: base 10.5 (10.0-10.9) head 10.5 (9.9-11.4) aa 10.4 (10.3-11.0) s
+    paired head-base median +0.0 s (+0.1%) range [-0.8, +1.2], head<base in 5/10; A/A (aa-head) median +0.1 (+0.9%) range [-0.7, +0.5]
+  peakPssMB: base 599.1 (585.1-617.0) head 590.8 (578.8-606.8) aa 587.6 (572.8-603.4) MB
+    paired head-base median -4.8 MB (-0.8%) range [-27.7, +8.0], head<base in 7/10; A/A (aa-head) median -5.3 (-0.9%) range [-23.1, +16.6]
+  anonHugePagesAtPeakPssMB: base 54.0 (52.0-58.0) head 48.0 (48.0-50.0) aa 48.0 (44.0-50.0) MB
+    paired head-base median -6.0 MB (-11.1%) range [-8.0, -4.0], head<base in 10/10; A/A (aa-head) median -1.0 (-2.1%) range [-4.0, +2.0]
+tldraw-editor: 10 rounds, passed [1185], exit codes [0]
+  wallMs: base 13.8 (12.5-14.9) head 14.1 (12.0-15.3) aa 14.3 (12.0-15.6) s
+    paired head-base median -0.2 s (-1.7%) range [-1.0, +1.6], head<base in 5/10; A/A (aa-head) median +0.5 (+3.3%) range [-2.5, +1.5]
+  peakPssMB: base 576.5 (527.4-613.8) head 575.8 (556.0-629.7) aa 577.3 (556.2-608.2) MB
+    paired head-base median +4.9 MB (+0.8%) range [-57.8, +56.8], head<base in 4/10; A/A (aa-head) median +2.6 (+0.5%) range [-31.5, +36.3]
+  anonHugePagesAtPeakPssMB: base 49.0 (44.0-52.0) head 48.0 (46.0-50.0) aa 48.0 (46.0-48.0) MB
+    paired head-base median -1.0 MB (-2.0%) range [-6.0, +2.0], head<base in 5/10; A/A (aa-head) median +0.0 (+0.0%) range [-4.0, +2.0]
+antd: 10 rounds, passed [1980], exit codes [0]
+  wallMs: base 137.6 (110.1-145.9) head 135.6 (104.1-141.2) aa 136.0 (109.9-148.1) s
+    paired head-base median -4.2 s (-3.1%) range [-14.1, +5.0], head<base in 8/10; A/A (aa-head) median +0.6 (+0.5%) range [-5.4, +13.4]
+  peakPssMB: base 1390.0 (1312.8-1454.3) head 1372.1 (1291.4-1425.2) aa 1379.0 (1334.8-1455.8) MB
+    paired head-base median -27.3 MB (-2.0%) range [-79.3, +65.1], head<base in 8/10; A/A (aa-head) median -8.0 (-0.6%) range [-54.6, +119.7]
+  anonHugePagesAtPeakPssMB: base 49.0 (28.0-72.0) head 21.0 (10.0-48.0) aa 22.0 (10.0-52.0) MB
+    paired head-base median -27.0 MB (-55.1%) range [-52.0, +12.0], head<base in 8/10; A/A (aa-head) median +1.0 (+4.8%) range [-32.0, +36.0]

@@ -1,0 +1,10 @@
+26fed8e7e24160bc591f6074978fd68d  /tmp/claude-0/s/606607333136/scratchpad/pack-base/native_dom_native_core.linux-x64-gnu.node
+0606a7b8fe7e433debbf7a54bfae2c06  /tmp/claude-0/s/606607333136/scratchpad/pack-head/native_dom_native_core.linux-x64-gnu.node
+{
+  "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+  "dirty": false
+}
+{
+  "commit": "6e2fc033b27d3ba7b66ce15f62b2108d445667ba",
+  "dirty": false
+}

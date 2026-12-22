@@ -1,0 +1,1050 @@
+{
+  "sides": [
+    {
+      "label": "base",
+      "root": "/home/user/nd-base",
+      "commit": "b90a068"
+    },
+    {
+      "label": "head",
+      "root": "/home/user/native-dom",
+      "commit": "6e2fc03"
+    }
+  ],
+  "runs": 3,
+  "node": "v22.24.0",
+  "seconds": 31.466665518000003,
+  "rows": [
+    {
+      "probe": "dist",
+      "counter": "browser:commands.js",
+      "kind": "count",
+      "medians": {
+        "base": 93414,
+        "head": 93414
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:setup.js",
+      "kind": "count",
+      "medians": {
+        "base": 97683,
+        "head": 97683
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:context.js",
+      "kind": "count",
+      "medians": {
+        "base": 96164,
+        "head": 96164
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:locators.js",
+      "kind": "count",
+      "medians": {
+        "base": 145,
+        "head": 145
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:entries-closure",
+      "kind": "count",
+      "medians": {
+        "base": 98198,
+        "head": 98198
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "browser:entries-closure-maps",
+      "kind": "count",
+      "medians": {
+        "base": 0,
+        "head": 0
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "runtime:index-closure",
+      "kind": "count",
+      "medians": {
+        "base": 15300,
+        "head": 15300
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "dist",
+      "counter": "runtime:dist-js",
+      "kind": "count",
+      "medians": {
+        "base": 1956536,
+        "head": 1956536
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "jsAllocatedBytes",
+      "kind": "count",
+      "medians": {
+        "base": 6785424,
+        "head": 6788448
+      },
+      "spread": 0.00082021693323717,
+      "deltaPercent": 0.04456611701789011,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "retainedBytes",
+      "kind": "count",
+      "medians": {
+        "base": 4576432,
+        "head": 4576440
+      },
+      "spread": 0.000015732780471773643,
+      "deltaPercent": 0.00017480867190859602,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "externalBytes",
+      "kind": "count",
+      "medians": {
+        "base": 2173415,
+        "head": 2173415
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "nativeContexts",
+      "kind": "count",
+      "medians": {
+        "base": 1,
+        "head": 1
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "detachedContexts",
+      "kind": "count",
+      "medians": {
+        "base": 0,
+        "head": 0
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "scavenges",
+      "kind": "count",
+      "medians": {
+        "base": 3,
+        "head": 3
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "majorGcs",
+      "kind": "time",
+      "medians": {
+        "base": 0,
+        "head": 0
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "gcMs",
+      "kind": "time",
+      "medians": {
+        "base": 2.3228679999999997,
+        "head": 3.0714449999999998
+      },
+      "spread": 0.488106086874419,
+      "deltaPercent": 32.22641148786759,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "cpuMs",
+      "kind": "time",
+      "medians": {
+        "base": 71.696,
+        "head": 72.868
+      },
+      "spread": 0.17018444310259642,
+      "deltaPercent": 1.6346797589823658,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "import-runtime",
+      "counter": "wallMs",
+      "kind": "time",
+      "medians": {
+        "base": 67.074844,
+        "head": 79.83048600000001
+      },
+      "spread": 0.2948749757807861,
+      "deltaPercent": 19.017028202108094,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "firstCpuMs",
+      "kind": "time",
+      "medians": {
+        "base": 13.117,
+        "head": 13.802
+      },
+      "spread": 0.9960875235473118,
+      "deltaPercent": 5.222230692993815,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "firstJsBytes",
+      "kind": "count",
+      "medians": {
+        "base": 1324568,
+        "head": 1324568
+      },
+      "spread": 0.08897693436652554,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "cpuMsPerFile",
+      "kind": "time",
+      "medians": {
+        "base": 3.8842,
+        "head": 3.4488999999999996
+      },
+      "spread": 0.295282553857752,
+      "deltaPercent": -11.206940940219356,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "jsBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "base": 612043.2,
+        "head": 610502.4
+      },
+      "spread": 0.008226870260138425,
+      "deltaPercent": -0.25174693551042315,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "retainedBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "base": 34597.6,
+        "head": 34597.6
+      },
+      "spread": 0.031424145027400874,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "env-setup",
+      "counter": "gcMsPerFile",
+      "kind": "time",
+      "medians": {
+        "base": 0.102942,
+        "head": 0.07991000000000001
+      },
+      "spread": 0.49701288950068834,
+      "deltaPercent": -22.37376386703192,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "retainedBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "base": -52352,
+        "head": -52352
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "externalBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "base": -1377812.6666666667,
+        "head": -1377812.6666666667
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "detachedContexts",
+      "kind": "count",
+      "medians": {
+        "base": 0,
+        "head": 0
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "nativeContexts",
+      "kind": "count",
+      "medians": {
+        "base": 1,
+        "head": 1
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "cpuMsPerFile",
+      "kind": "time",
+      "medians": {
+        "base": 19.030666666666665,
+        "head": 21.376333333333335
+      },
+      "spread": 0.23007531693929412,
+      "deltaPercent": 12.325719890702743,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "jest-file-cycle",
+      "counter": "jsBytesPerFile",
+      "kind": "count",
+      "medians": {
+        "base": 4391222.666666667,
+        "head": 4395001.333333333
+      },
+      "spread": 0.0010639359684684207,
+      "deltaPercent": 0.0860504454795592,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "create-element",
+      "counter": "nsPerOp",
+      "kind": "time",
+      "medians": {
+        "base": 4605.8299,
+        "head": 4469.9845
+      },
+      "spread": 0.13818849454253626,
+      "deltaPercent": -2.949422860796491,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "create-element",
+      "counter": "nsPerOpMedian",
+      "kind": "time",
+      "medians": {
+        "base": 5219.5076,
+        "head": 4923.251
+      },
+      "spread": 0.2419275527063129,
+      "deltaPercent": -5.675949202564619,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "create-element",
+      "counter": "jsBytesPerOp",
+      "kind": "count",
+      "medians": {
+        "base": 719.9252571428572,
+        "head": 719.8954285714286
+      },
+      "spread": 0.00010303083701833834,
+      "deltaPercent": -0.004143287255529565,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "create-element",
+      "counter": "gcMsPerKop",
+      "kind": "time",
+      "medians": {
+        "base": 0.247703,
+        "head": 0.22334342857142855
+      },
+      "spread": 0.2838185139605629,
+      "deltaPercent": -9.834185063794727,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "parse",
+      "counter": "nsPerOp",
+      "kind": "time",
+      "medians": {
+        "base": 759993.2133333334,
+        "head": 775853.4066666666
+      },
+      "spread": 0.1303804118116437,
+      "deltaPercent": 2.0868861793870987,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "parse",
+      "counter": "nsPerOpMedian",
+      "kind": "time",
+      "medians": {
+        "base": 922162.9933333333,
+        "head": 932485.3666666667
+      },
+      "spread": 0.16499469643151862,
+      "deltaPercent": 1.1193653842062379,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "parse",
+      "counter": "jsBytesPerOp",
+      "kind": "count",
+      "medians": {
+        "base": 7922.148571428572,
+        "head": 7923.420952380952
+      },
+      "spread": 0.0022924201090630384,
+      "deltaPercent": 0.01606105895273561,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "parse",
+      "counter": "gcMsPerKop",
+      "kind": "time",
+      "medians": {
+        "base": 15.064158095238094,
+        "head": 17.72448571428572
+      },
+      "spread": 0.3356984342399359,
+      "deltaPercent": 17.659982072868566,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "style",
+      "counter": "nsPerOp",
+      "kind": "time",
+      "medians": {
+        "base": 9043.606125,
+        "head": 9244.350875
+      },
+      "spread": 0.022581934924769873,
+      "deltaPercent": 2.2197422933431863,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "style",
+      "counter": "nsPerOpMedian",
+      "kind": "time",
+      "medians": {
+        "base": 9201.947125,
+        "head": 9890.984375
+      },
+      "spread": 0.09164336238239361,
+      "deltaPercent": 7.487950546118785,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "style",
+      "counter": "jsBytesPerOp",
+      "kind": "count",
+      "medians": {
+        "base": 605.8352857142858,
+        "head": 605.8354285714286
+      },
+      "spread": 0.0001370009340116693,
+      "deltaPercent": 0.000023580195174107732,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "style",
+      "counter": "gcMsPerKop",
+      "kind": "time",
+      "medians": {
+        "base": 0.047778321428571434,
+        "head": 0.047399803571428575
+      },
+      "spread": 0.21143208474718686,
+      "deltaPercent": -0.792237663076428,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "layout",
+      "counter": "nsPerOp",
+      "kind": "time",
+      "medians": {
+        "base": 46359.74,
+        "head": 46121.13
+      },
+      "spread": 0.06902508676608747,
+      "deltaPercent": -0.5146922739428663,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "layout",
+      "counter": "nsPerOpMedian",
+      "kind": "time",
+      "medians": {
+        "base": 50346.532,
+        "head": 48723.242
+      },
+      "spread": 0.04620960977925081,
+      "deltaPercent": -3.2242339949055494,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "layout",
+      "counter": "jsBytesPerOp",
+      "kind": "count",
+      "medians": {
+        "base": 711.9017142857143,
+        "head": 713.0422857142858
+      },
+      "spread": 0.006217551700555691,
+      "deltaPercent": 0.160214732691833,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "layout",
+      "counter": "gcMsPerKop",
+      "kind": "time",
+      "medians": {
+        "base": 0.07439942857142857,
+        "head": 0.07830385714285713
+      },
+      "spread": 0.3454058786933846,
+      "deltaPercent": 5.247928171491315,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "events",
+      "counter": "nsPerOp",
+      "kind": "time",
+      "medians": {
+        "base": 1652.58305,
+        "head": 1693.43445
+      },
+      "spread": 0.06270100977336321,
+      "deltaPercent": 2.4719725886090878,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "events",
+      "counter": "nsPerOpMedian",
+      "kind": "time",
+      "medians": {
+        "base": 1765.50015,
+        "head": 1755.5491
+      },
+      "spread": 0.12469013256308244,
+      "deltaPercent": -0.5636391478074994,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "events",
+      "counter": "jsBytesPerOp",
+      "kind": "count",
+      "medians": {
+        "base": 387.1978857142857,
+        "head": 387.3977142857143
+      },
+      "spread": 0.004576176109580259,
+      "deltaPercent": 0.05160890046183393,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "events",
+      "counter": "gcMsPerKop",
+      "kind": "time",
+      "medians": {
+        "base": 0.025244321428571432,
+        "head": 0.02694860714285714
+      },
+      "spread": 0.13842406379338443,
+      "deltaPercent": 6.751164689088464,
+      "verdict": "within spread"
+    },
+    {
+      "probe": "events",
+      "counter": "listenerCalls",
+      "kind": "count",
+      "medians": {
+        "base": 1,
+        "head": 1
+      },
+      "spread": 0,
+      "deltaPercent": 0,
+      "verdict": "within spread"
+    }
+  ],
+  "threshold": 2,
+  "blocking": [],
+  "samples": {
+    "base": {
+      "dist": [
+        {
+          "browser:commands.js": 93414,
+          "browser:setup.js": 97683,
+          "browser:context.js": 96164,
+          "browser:locators.js": 145,
+          "browser:entries-closure": 98198,
+          "browser:entries-closure-maps": 0,
+          "runtime:index-closure": 15300,
+          "runtime:dist-js": 1956536
+        }
+      ],
+      "import-runtime": [
+        {
+          "jsAllocatedBytes": 6785424,
+          "retainedBytes": 4576432,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 2.3228679999999997,
+          "cpuMs": 71.696,
+          "wallMs": 84.208597
+        },
+        {
+          "jsAllocatedBytes": 6789040,
+          "retainedBytes": 4576504,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 2.50303,
+          "cpuMs": 72.01,
+          "wallMs": 67.074844
+        },
+        {
+          "jsAllocatedBytes": 6784672,
+          "retainedBytes": 4576432,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 2.2158249999999997,
+          "cpuMs": 69.007,
+          "wallMs": 64.429904
+        }
+      ],
+      "env-setup": [
+        {
+          "firstCpuMs": 22.717,
+          "firstJsBytes": 1442424,
+          "cpuMsPerFile": 3.8842,
+          "jsBytesPerFile": 608790.4,
+          "retainedBytesPerFile": 33665.6,
+          "gcMsPerFile": 0.11226500000000002
+        },
+        {
+          "firstCpuMs": 12.739,
+          "firstJsBytes": 1324568,
+          "cpuMsPerFile": 4.4357999999999995,
+          "jsBytesPerFile": 613825.6,
+          "retainedBytesPerFile": 34752.8,
+          "gcMsPerFile": 0.102942
+        },
+        {
+          "firstCpuMs": 13.117,
+          "firstJsBytes": 1324568,
+          "cpuMsPerFile": 3.5037,
+          "jsBytesPerFile": 612043.2,
+          "retainedBytesPerFile": 34597.6,
+          "gcMsPerFile": 0.0924726
+        }
+      ],
+      "jest-file-cycle": [
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 17.530166666666666,
+          "jsBytesPerFile": 4391222.666666667
+        },
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 20.526333333333334,
+          "jsBytesPerFile": 4391168
+        },
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 19.030666666666665,
+          "jsBytesPerFile": 4392972
+        }
+      ],
+      "create-element": [
+        {
+          "nsPerOp": 4943.934,
+          "nsPerOpMedian": 5219.5076,
+          "jsBytesPerOp": 719.9260571428572,
+          "gcMsPerKop": 0.2492977142857143
+        },
+        {
+          "nsPerOp": 4605.8299,
+          "nsPerOpMedian": 5776.5865,
+          "jsBytesPerOp": 719.8891428571428,
+          "gcMsPerKop": 0.247703
+        },
+        {
+          "nsPerOp": 4307.4613,
+          "nsPerOpMedian": 4513.8438,
+          "jsBytesPerOp": 719.9252571428572,
+          "gcMsPerKop": 0.22350857142857142
+        }
+      ],
+      "parse": [
+        {
+          "nsPerOp": 729762.08,
+          "nsPerOpMedian": 922162.9933333333,
+          "jsBytesPerOp": 7927.603809523809,
+          "gcMsPerKop": 14.96792761904762
+        },
+        {
+          "nsPerOp": 759993.2133333334,
+          "nsPerOpMedian": 846890.4266666666,
+          "jsBytesPerOp": 7922.148571428572,
+          "gcMsPerKop": 15.064158095238094
+        },
+        {
+          "nsPerOp": 792296.08,
+          "nsPerOpMedian": 965124.2733333333,
+          "jsBytesPerOp": 7920.449523809524,
+          "gcMsPerKop": 20.024941904761903
+        }
+      ],
+      "style": [
+        {
+          "nsPerOp": 9043.606125,
+          "nsPerOpMedian": 9201.947125,
+          "jsBytesPerOp": 605.7778571428571,
+          "gcMsPerKop": 0.047778321428571434
+        },
+        {
+          "nsPerOp": 9042.4025,
+          "nsPerOpMedian": 9145.512875,
+          "jsBytesPerOp": 605.8608571428572,
+          "gcMsPerKop": 0.04466214285714286
+        },
+        {
+          "nsPerOp": 9246.624625,
+          "nsPerOpMedian": 9988.81025,
+          "jsBytesPerOp": 605.8352857142858,
+          "gcMsPerKop": 0.050951696428571426
+        }
+      ],
+      "layout": [
+        {
+          "nsPerOp": 45073.043,
+          "nsPerOpMedian": 50346.532,
+          "jsBytesPerOp": 710.2034285714286,
+          "gcMsPerKop": 0.050249857142857145
+        },
+        {
+          "nsPerOp": 46656.564,
+          "nsPerOpMedian": 48587.083,
+          "jsBytesPerOp": 711.9017142857143,
+          "gcMsPerKop": 0.07594785714285714
+        },
+        {
+          "nsPerOp": 46359.74,
+          "nsPerOpMedian": 50765.703,
+          "jsBytesPerOp": 714.6297142857143,
+          "gcMsPerKop": 0.07439942857142857
+        }
+      ],
+      "events": [
+        {
+          "nsPerOp": 1652.58305,
+          "nsPerOpMedian": 1968.31915,
+          "jsBytesPerOp": 386.7806857142857,
+          "gcMsPerKop": 0.02588374285714286,
+          "listenerCalls": 1
+        },
+        {
+          "nsPerOp": 1653.6547,
+          "nsPerOpMedian": 1765.50015,
+          "jsBytesPerOp": 388.5525714285714,
+          "gcMsPerKop": 0.02442269285714286,
+          "listenerCalls": 1
+        },
+        {
+          "nsPerOp": 1651.3304,
+          "nsPerOpMedian": 1755.094,
+          "jsBytesPerOp": 387.1978857142857,
+          "gcMsPerKop": 0.025244321428571432,
+          "listenerCalls": 1
+        }
+      ]
+    },
+    "head": {
+      "dist": [
+        {
+          "browser:commands.js": 93414,
+          "browser:setup.js": 97683,
+          "browser:context.js": 96164,
+          "browser:locators.js": 145,
+          "browser:entries-closure": 98198,
+          "browser:entries-closure-maps": 0,
+          "runtime:index-closure": 15300,
+          "runtime:dist-js": 1956536
+        }
+      ],
+      "import-runtime": [
+        {
+          "jsAllocatedBytes": 6786312,
+          "retainedBytes": 4576440,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 3.7305099999999998,
+          "cpuMs": 72.868,
+          "wallMs": 86.382866
+        },
+        {
+          "jsAllocatedBytes": 6791880,
+          "retainedBytes": 4576512,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 2.231319,
+          "cpuMs": 71.134,
+          "wallMs": 67.840352
+        },
+        {
+          "jsAllocatedBytes": 6788448,
+          "retainedBytes": 4576440,
+          "externalBytes": 2173415,
+          "nativeContexts": 1,
+          "detachedContexts": 0,
+          "scavenges": 3,
+          "majorGcs": 0,
+          "gcMs": 3.0714449999999998,
+          "cpuMs": 83.535,
+          "wallMs": 79.83048600000001
+        }
+      ],
+      "env-setup": [
+        {
+          "firstCpuMs": 24.144,
+          "firstJsBytes": 1442424,
+          "cpuMsPerFile": 3.4488999999999996,
+          "jsBytesPerFile": 611618.4,
+          "retainedBytesPerFile": 33665.6,
+          "gcMsPerFile": 0.06956369999999999
+        },
+        {
+          "firstCpuMs": 10.396,
+          "firstJsBytes": 1324568,
+          "cpuMsPerFile": 3.4211,
+          "jsBytesPerFile": 610502.4,
+          "retainedBytesPerFile": 34597.6,
+          "gcMsPerFile": 0.07991000000000001
+        },
+        {
+          "firstCpuMs": 13.802,
+          "firstJsBytes": 1324568,
+          "cpuMsPerFile": 4.439500000000001,
+          "jsBytesPerFile": 610317.6,
+          "retainedBytesPerFile": 34752.8,
+          "gcMsPerFile": 0.10928
+        }
+      ],
+      "jest-file-cycle": [
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 21.983999999999998,
+          "jsBytesPerFile": 4395001.333333333
+        },
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 21.376333333333335,
+          "jsBytesPerFile": 4397293.333333333
+        },
+        {
+          "retainedBytesPerFile": -52352,
+          "externalBytesPerFile": -1377812.6666666667,
+          "detachedContexts": 0,
+          "nativeContexts": 1,
+          "cpuMsPerFile": 17.065833333333334,
+          "jsBytesPerFile": 4392617.333333333
+        }
+      ],
+      "create-element": [
+        {
+          "nsPerOp": 4492.879,
+          "nsPerOpMedian": 4923.251,
+          "jsBytesPerOp": 719.8954285714286,
+          "gcMsPerKop": 0.2032242857142857
+        },
+        {
+          "nsPerOp": 4403.1456,
+          "nsPerOpMedian": 4664.1298,
+          "jsBytesPerOp": 719.8749714285715,
+          "gcMsPerKop": 0.22334342857142855
+        },
+        {
+          "nsPerOp": 4469.9845,
+          "nsPerOpMedian": 5047.2589,
+          "jsBytesPerOp": 719.9491428571429,
+          "gcMsPerKop": 0.26661328571428566
+        }
+      ],
+      "parse": [
+        {
+          "nsPerOp": 775853.4066666666,
+          "nsPerOpMedian": 930891.1866666666,
+          "jsBytesPerOp": 7923.420952380952,
+          "gcMsPerKop": 17.72448571428572
+        },
+        {
+          "nsPerOp": 847327.24,
+          "nsPerOpMedian": 1084746.3266666667,
+          "jsBytesPerOp": 7939.626666666667,
+          "gcMsPerKop": 18.964928571428572
+        },
+        {
+          "nsPerOp": 746171.1533333333,
+          "nsPerOpMedian": 932485.3666666667,
+          "jsBytesPerOp": 7921.4628571428575,
+          "gcMsPerKop": 14.316867619047619
+        }
+      ],
+      "style": [
+        {
+          "nsPerOp": 9271.218625,
+          "nsPerOpMedian": 9578.749625,
+          "jsBytesPerOp": 605.8598571428571,
+          "gcMsPerKop": 0.04436135714285713
+        },
+        {
+          "nsPerOp": 9244.350875,
+          "nsPerOpMedian": 9890.984375,
+          "jsBytesPerOp": 605.8347142857143,
+          "gcMsPerKop": 0.05438319642857143
+        },
+        {
+          "nsPerOp": 9231.7825,
+          "nsPerOpMedian": 10195.00425,
+          "jsBytesPerOp": 605.8354285714286,
+          "gcMsPerKop": 0.047399803571428575
+        }
+      ],
+      "layout": [
+        {
+          "nsPerOp": 48558.826,
+          "nsPerOpMedian": 50287.944,
+          "jsBytesPerOp": 713.0422857142858,
+          "gcMsPerKop": 0.08793871428571429
+        },
+        {
+          "nsPerOp": 46121.13,
+          "nsPerOpMedian": 48036.462,
+          "jsBytesPerOp": 711.6457142857142,
+          "gcMsPerKop": 0.06837871428571429
+        },
+        {
+          "nsPerOp": 45375.311,
+          "nsPerOpMedian": 48723.242,
+          "jsBytesPerOp": 713.896,
+          "gcMsPerKop": 0.07830385714285713
+        }
+      ],
+      "events": [
+        {
+          "nsPerOp": 1693.43445,
+          "nsPerOpMedian": 1755.5491,
+          "jsBytesPerOp": 387.3977142857143,
+          "gcMsPerKop": 0.02437837142857143,
+          "listenerCalls": 1
+        },
+        {
+          "nsPerOp": 1656.5504,
+          "nsPerOpMedian": 1684.2963,
+          "jsBytesPerOp": 387.00537142857144,
+          "gcMsPerKop": 0.028108707142857143,
+          "listenerCalls": 1
+        },
+        {
+          "nsPerOp": 1762.73045,
+          "nsPerOpMedian": 1903.19595,
+          "jsBytesPerOp": 388.6652,
+          "gcMsPerKop": 0.02694860714285714,
+          "listenerCalls": 1
+        }
+      ]
+    }
+  },
+  "skipped": []
+}
