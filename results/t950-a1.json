@@ -1,0 +1,32 @@
+{
+ "task": "t950",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land aea70db on main (two commits on wip/perf-2-t950, rebased on main 4fb4487: 92803b4 = t919's 3b40b04 rebased, aea70db = this fix; 3d0c091 is already on main as aee5e4d)",
+ "sha": "aea70db",
+ "wip_branch": "wip/perf-2-t950",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on the pre-squash tree (same code as aea70db, rebased on 305a1f1). After the rebase onto 4fb4487 (only tests/compat/wpt/pass-counts.json changed): typecheck, runtime build+test, native-core cargo test and docs:links passed. WPT not run: no css-animations/web-animations folder in the manifest and t919 ran css/cssom on the same mechanism.",
+ "summary": [
+  "Finding 1 fixed: listing cost with 1,000 ended animations back to main. Root cause was twofold: native-core listed every ended non-filling animation (`ended: bool`), and the runtime kept every object a listing made (element.getAnimations() syncs the whole document, so the probe's first call made objects for all 1,000 `.e` animations, which then waited in endedCssAnimations). Fix: styloCssAnimations(endedTargets) lists ended non-filling animations only for the given element ids, and the runtime passes the targets of CSSAnimation objects getAnimations() returned (`_exposed`); unexposed objects are dropped when they end, as before 3b40b04. Passing ids alone did not help (head 2.4-2.7 ms at 1,000).",
+  "Cost (release bindings, t920's probe, 3 interleaved rounds, element.getAnimations() median us; base = main 305a1f1, head = this fix on 3b40b04): n=0 base 18.3-24.3 / head 17.4-33.4; n=200 base 14.9-25.4 / head 14.7-22.7; n=1000 base 28.5-44.8 / head 30.6-33.9 (3b40b04 alone: 1,750-2,700). Frame path (CPU over 500 ms idle with a spinner): same range on both sides (0-39 ms, noisy). Code comments at the runtime listing site and the native-core filter state the reason and numbers.",
+  "Finding 2 fixed: a CSSAnimation not in a listing is canceled (idle) whenever native-core would have listed it, also when it ended since the last listing (busyThenHide now [0,\"idle\"] as Chromium). To make that exact, the runtime asks for ended animations of every element with an exposed CSSAnimation, not only non-filling/finished ones.",
+  "Finding 3 fixed: styloHoldCssAnimation/styloControlCssAnimation return false when a CSS animation's listed run (non-zero) is no longer its run (pauseStale: new run now running, as Chromium).",
+  "Tests: two runtime regressions (dropped with no listing between; stale pause), Rust asserts for the per-element filter and is_css_animation_run. t920 probe scenarios otherwise unchanged from 3b40b04."
+ ],
+ "known_gaps": [
+  "Objects script did get stay checked on every listing until their animation is dropped: after document.getAnimations() while 1,000 short animations ran, each later element.getAnimations() takes 2.5 ms (main 36 us, single run). Proposed follow-up: native-core reports dropped animations (key, name, run) or a style/DOM generation so the runtime checks held ended objects only after a change, O(drops) instead of O(held).",
+  "pauseStale: the stale object ends idle, Chromium paused (Chromium canceled it at the hide, then pause() on an idle object pauses it).",
+  "Delay-phase restart (run 0 until the start is delivered) keeps the old object and its calls reach the new run; /code-review found it again; documented in stylo-servo-gaps.md. Fix would assign run ids at creation.",
+  "Finding 4 (reverse() of an ended animation) not in scope.",
+  "Real-world suites and happy-dom upstream not run."
+ ],
+ "review": "/code-review medium on main...HEAD: one finding, the delay-phase run-0 gap (pre-existing, recorded by t919/t920); fixed the docs claim it contradicted and kept it as a known gap. No code changed after the review, so the second review on the fix diff (one doc sentence) was not run.",
+ "gotchas": [
+  "element.getAnimations() makes objects for every CSS animation in the document, so 'objects the runtime holds' is not 'objects script holds': track exposure.",
+  "A cost probe needs a real wait before a busy loop, or the animation is still pending and the drop path never sees it ended.",
+  "Release bindings of the two sides: separate CARGO_TARGET_DIR per worktree; confirm by the generated index.d.ts signature (styloCssAnimations(endedTargets?))."
+ ],
+ "cleanup": [
+  "wip/perf-2-t950"
+ ]
+}
