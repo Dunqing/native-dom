@@ -13,7 +13,7 @@ use style::computed_values::float::T as Float;
 use style::computed_values::text_align::T as TextAlign;
 use style::computed_values::visibility::T as Visibility;
 use style::values::specified::box_::DisplayInside;
-use stylo_taffy::{CopyStyleGetters as _, StyleFlags};
+use stylo_taffy::CopyStyleGetters as _;
 use taffy::{Point, Rect};
 
 use super::caret::{is_atomic_inline, place, prefix_advance, Context, Hit};
@@ -288,10 +288,11 @@ impl LayoutEngine {
     }
 
     /// Whether box `b` is a replaced box, or an atomic inline without content to place a
-    /// caret in: positions go beside it.
+    /// caret in: positions go beside it. (An image input's stretched alt fallback lays out
+    /// without `IS_REPLACED`, but is still a leaf.)
     fn is_leaf(&self, b: u32) -> bool {
         let lbox = &self.boxes[b as usize];
-        lbox.flags.contains(StyleFlags::IS_REPLACED)
+        lbox.replaced().is_some()
             || (is_atomic_inline(&self.boxes, b)
                 && lbox.inline.is_none()
                 && lbox.children.is_empty())

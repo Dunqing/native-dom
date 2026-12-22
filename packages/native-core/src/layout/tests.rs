@@ -3170,6 +3170,26 @@ fn an_image_input_alt_fallback_stretches() {
     doc.styles.flush(&mut doc.store, 2.0);
     doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
     assert_eq!((doc.rect("i").2 * 4.0).round() / 4.0, 33.75);
+
+    // A caret over the stretched fallback goes beside the input, not into it (Chromium 159
+    // gives (g, 0) at any x; the right half here gives (g, 1), as for other replaced boxes).
+    let mut doc = layout(
+        "<div id=g style='display:grid;width:400px'><input id=i type=image alt=Go></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    let g = doc.id("g");
+    let caret = doc
+        .layout
+        .caret_from_point(
+            &doc.store,
+            &doc.styles,
+            (5.0, 8.0),
+            (0.0, 0.0),
+            false,
+            |_| false,
+        )
+        .map(|(position, _)| position);
+    assert_eq!(caret, Some((g, 0)));
 }
 
 // Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
