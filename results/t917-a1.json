@@ -1,0 +1,31 @@
+{
+  "task": "t917",
+  "attempt": 1,
+  "status": "blocked",
+  "plan": "land 2e222dd on main (3 commits 873644e, beb39cb, 2e222dd on wip/perf-2-t917, rebased on main c29ed91)",
+  "sha": "2e222dd",
+  "wip_branch": "wip/perf-2-t917",
+  "gate": "Full gate plus the native-core commands and release:packages:pack passed on 0e54b4c (rebased on main c29ed91); 2e222dd differs only by one sentence in docs/design/layout-precision.md (pnpm -w fmt and docs:links pass). cargo test -p native_dom_native_core: 464 passed. WPT css/cssom, intersection-observer, resize-observer, dom/ranges, selection on 0e54b4c: https://github.com/Dunqing/native-dom/actions/runs/51036171618 success (no table-specific folder in the manifest). trilium-ckeditor5 browser mode (monitor 76cb650, local, release binding of 0e54b4c): 3301/3337 passed, 0 failed, 36 skipped; with the table-width known failures run in place, both pass ('a table whose width depends on its content > scrolls at the width of its content until the content fits', 'aside styles > sets a heading, a code block and a table in the width beside a wrapped aside'), so monitor can drop that known-failure entry.",
+  "summary": [
+    "Table width follows Chromium's ComputeUsedInlineSizeForTableFragment: width min-content / max-content take the grid's min/max-content width, stretch (and -webkit-fill-available) the available width; stretch is auto in intrinsic measures, and a flex item's content size ignores the keyword. Measured on Chromium 159 at 800x600: (a) min-content 66 (was 156), fixed 46 (was 146); (5) max-content 836 (was 436), CKEditor figure display:table max-content 836 (was 436), stretch figure 300 (was 66 centered). Also for display:table boxes with inline content.",
+    "min-width and max-width now clamp tables (a documented gap: min-width 200px gave the content width), never below the columns' minimum.",
+    "(4) A table without columns has no border spacing: width 200px + caption is 200 (was 198).",
+    "(3) Absolutely positioned boxes in cells and captions were dropped by table layout (0x0); the table now bubbles them up in document order, a positioned row/row group/table contains them (Chromium: x/y match), and their scrollable overflow joins the table's.",
+    "Regression tests: 5 test functions in layout/tests.rs with 47 Chromium-measured cases; docs/design/layout-precision.md updated."
+  ],
+  "known_gaps": [
+    "max-width/min-width keywords (max-width: stretch etc.) on tables still resolve as none: the 5 trilium-ckeditor5 'max-width: stretch' known failures (t837) still fail; WidthKeyword could cover min/max sizes the same way.",
+    "A width: min-content table in a column flex container gets the right width but its height at the container width (104x14 vs 104x24); a block with width: min-content has the same Taffy flex-basis gap.",
+    "An absolutely positioned child of the table itself, a row or a row group (not inside a cell) is still not laid out (documented).",
+    "An empty table with width: max-content is 0 wide where Chromium gives 2 border spacings (4px)."
+  ],
+  "follow_ups": [
+    "Pre-existing, outside tables: an abspos box's static position in an RTL inline formatting context ignores direction (rtl div with an inline-block then an abspos div: x 0 vs Chromium 74).",
+    "Pre-existing, cells (t936): no baseline alignment of cells, so content in a shorter cell sits at the top (2px off next to a padded cell); an empty row group sits at the first column's origin with no width (Chromium: content box, full width)."
+  ],
+  "gotchas": [
+    "Taffy's block layout passes a table child no known width (is_table) and the margin-less stretch width as available space, so the table resolves its own width keywords; flex passes SizingMode::ContentSize for flex basis and automatic minimum, where the keyword must not apply.",
+    "ScrollableOverflow::new debug-asserts the rect contains the origin: union with Rect::ZERO.",
+    "pnpm -w test and release:packages:pack leave a debug binding; rebuild with napi build --release before probing with the runtime dist."
+  ]
+}
