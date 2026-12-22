@@ -1,0 +1,26 @@
+{
+ "task": "t938",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land da8027c on main",
+ "question": null,
+ "sha": "da8027c9d2d16cfaeab7f5172353d93ee4222266",
+ "wip_branch": "wip/perf-2-t938",
+ "finding": "positive",
+ "gate": "Full gate plus native-core commands and release:packages:pack (17 steps) passed on da8027c rebased on main 305a1f1 (and earlier on f58785e). /code-review medium: no important findings. No WPT: layout results unchanged (optimization only).",
+ "summary": [
+  "The slowdown is real, not hardware. CodSpeed's 'getBoundingClientRect after width change' under callgrind (local, Node 24.24, release bindings, a target dir per side, `vitest bench -t` on that benchmark, measured call = dump before instrument_hooks_stop_benchmark): f5d9d86 128,499,260; b61b71d 132,653,108 (+4.15M, +3.23%; CodSpeed showed +3.69%).",
+  "Bisect over t930's 7 commits: 7369502 +22k, 91685b9 +42k, a045dad +1,475k, ed4f64c +2,396k, dd567b7 +115k, 996da22 +71k, b61b71d +34k. So a045dad (eager flex-row inner width on every flex layout call) and ed4f64c (FlexItemStyle reading the parent's direction and the item's min size on every get_flexbox_child_style, which also stopped being inlined) cause it; the viewBox-only svg second pass (996da22/b61b71d) is not a cause.",
+  "Fix da8027c (on main 305a1f1): flex_rows keeps the row's known and parent widths and flex_basis_fill_width resolves the inner width when asked; the refill scan runs only for rows without a known width; get_flexbox_child_style is #[inline] with the scroll-container branch out of line (#[cold]). Same layout results.",
+  "Result: main 305a1f1 132,961,510 -> da8027c 130,263,224 (-2.70M, -2.03%). Remaining +1.4M vs f5d9d86 is codegen spread (inline::compute +50 instr per call from a045dad, ~0.72M; FlexItemStyle::contain not inlined 0.19M; compute_preliminary +0.28M), no clear cause."
+ ],
+ "known_gaps": [
+  "About +1.1% vs f5d9d86 remains, as codegen differences with no single cause (see summary). The commit's code comment cites 129.6M measured on f58785e; the commit message cites the rebased 130.3M on 305a1f1."
+ ],
+ "gotchas": [
+  "Under valgrind give the real node binary: `which node` here is a /opt/devtools shim script; /opt/node24/bin/node matches CI's Node 24.",
+  "`vitest bench --run -t \"<name>\"` under the README's callgrind command measures one CodSpeed benchmark in about 2.5 min per side; the count is in the dump taken before instrument_hooks_stop_benchmark (cg.<pid>.3).",
+  "Hit AGENTS.md's stale-binding gotcha: building a second checkout into a target dir just used by another gave a byte-identical binary (md5 equal). Use a target dir per checkout or touch the sources, and check md5.",
+  "Rebasing the checkout while a release build of it was running made that build unusable; rebuild after the rebase."
+ ]
+}
