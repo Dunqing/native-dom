@@ -1,0 +1,53 @@
+{
+  calls: 60019,
+  ns: 3785638460,
+  multi: 0,
+  multiNs: 0,
+  files: 32,
+  slow: 7216,
+  slowNs: 3538719986
+} ms single 3786 ms multi 0
+{
+  flushes: 461,
+  sync: 0,
+  trav: 0,
+  restyles: 142,
+  slots: 0,
+  traversedEls: 212141,
+  flushTraverse: 8642,
+  full: 284,
+  rulesChanged: 2919,
+  contentChanged: 0,
+  declChanged: 0,
+  traverseNs: '2201ms',
+  processStyleNs: '485ms',
+  restyleSubtree: 51,
+  setAuthor: 3864,
+  cascadeDirtyFlush: 3802,
+  restyleRoot: 0,
+  flushNsUnchangedInsertOnly: 9784874,
+  flushNsTargetStyledUnchanged: 604045649,
+  restyledEls: 170589,
+  liveSty: 324,
+  peakSty: 17052,
+  restyleOfStyled: 6062,
+  sameRules: 1655,
+  flushNsTotal: 3397281348
+}
+[
+  [ 'display', 31545 ],
+  [ 'visibility', 16745 ],
+  [ 'font-size', 1521 ],
+  [ 'width', 1146 ],
+  [ 'height', 1145 ],
+  [ 'content-visibility', 907 ],
+  [ 'clip', 816 ],
+  [ 'clip-path', 816 ],
+  [ 'margin-top', 742 ],
+  [ 'color', 517 ],
+  [ 'margin-right', 392 ],
+  [ 'padding-top', 261 ],
+  [ 'padding-bottom', 261 ],
+  [ 'padding-right', 261 ],
+  [ 'padding-left', 261 ]
+]
