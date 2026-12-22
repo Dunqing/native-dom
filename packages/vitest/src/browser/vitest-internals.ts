@@ -26,6 +26,8 @@
 // - Resolved config's providedOptions: which worker settings the user
 //   specified, before Vitest merged in defaults (configureRealmPool, in
 //   ../node/realm-pool.ts, shared with nativeDom()).
+// - The worker's module mocker (globalThis.__vitest_mocker__) and its resolveFunctionMock(),
+//   wrapped by readFactoryExportsAtImport().
 // - A test specification's `_docblock`, where Vitest's main process keeps the
 //   environment and tags it reads from a file's docblock (getSpecificationDocblock),
 //   overridden by keepProjectEnvironment().
@@ -567,4 +569,34 @@ export function fetchEntriesAhead(
   const at = setupFiles.map(slashes).indexOf(slashes(setupFile));
   const later = at === -1 ? [] : setupFiles.slice(at + 1);
   for (const file of [...later, testFiles[0].filepath]) void importAhead(file, environment);
+}
+
+const factoryExportsRead = Symbol.for("@native-dom/vitest/browser:factory-exports-read");
+
+/**
+ * Reads every export of a `vi.mock` factory's module when it is imported, as Vitest's browser
+ * mocker does: it serves a factory mock as a module that reads each export of the factory's
+ * result into a binding when it evaluates, so a getter that throws rejects the import. Vitest's
+ * module runner returns the factory's result behind a Proxy and reads an export only when the
+ * test does. Each import of the mock reads the exports again, as each rejected import in
+ * Chromium rejects again.
+ */
+export function readFactoryExportsAtImport(
+  mocker: any = (globalThis as any).__vitest_mocker__
+): void {
+  if (typeof mocker?.resolveFunctionMock !== "function" || mocker[factoryExportsRead]) return;
+  const resolveFunctionMock = mocker.resolveFunctionMock;
+  Object.defineProperty(mocker, factoryExportsRead, { value: true });
+  mocker.resolveFunctionMock = async function (this: unknown, node: any, mock: unknown) {
+    const exports = await resolveFunctionMock.call(this, node, mock);
+    try {
+      for (const name of Object.keys(exports)) void exports[name];
+    } catch (error) {
+      // The next import resolves the mock again (Vitest's callFunctionMock() returns a module
+      // with exports as it is).
+      node.exports = undefined;
+      throw error;
+    }
+    return exports;
+  };
 }
