@@ -230,6 +230,15 @@ impl PaintBuild<'_> {
         layers: &mut Vec<Layer>,
     ) {
         let style = &self.engine.boxes[child as usize].style;
+        // Columns and column groups paint nothing and are never hit, though they have
+        // geometry (`layout/table.rs`).
+        if matches!(
+            style.clone_display(),
+            style::values::specified::box_::Display::TableColumn
+                | style::values::specified::box_::Display::TableColumnGroup
+        ) {
+            return;
+        }
         match paint_of(style, parent_is_flex_or_grid) {
             Paint::Context(z) => layers.push(Layer {
                 z,

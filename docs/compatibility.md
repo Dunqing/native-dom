@@ -132,7 +132,7 @@ These should match Chromium and don't yet. Real suites decide which get fixed: a
 
 - **Missing APIs.** IndexedDB and the Cache API (suites install `fake-indexeddb`), `EventSource`, `requestFullscreen()`, view transitions, `Notification`, `setHTML()` and the Sanitizer API, `computedRole` and `computedName`.
 - **Layout.** Multi-column, vertical writing modes, subgrid, `content-visibility`, 3D transforms and `text-indent` aren't laid out, and tables use a simplified layout.
-- **Table column widths.** `<col>`, `<colgroup>` and cell widths don't size columns: in a 400 px table with columns of 100 and 300 px, the cells are 200 and 200 px wide (Chromium: 100 and 300).
+- **Table column widths.** `<col>`, `<colgroup>` and cell widths size columns as in Chromium, but a `visibility: collapse` column keeps its width. Collapsed borders are approximated: the table keeps its whole border, so its edge cells end half a border short of Chromium's.
 - **Pseudo-element boxes.** `::before` and `::after` have no layout boxes. `elementFromPoint()` doesn't return the element where only its pseudo-element paints, and `getComputedStyle(element, "::after").left` stays `auto` for `inset-inline-end: 0`, where Chromium gives the used value.
 - **Scroll-driven animations.** `view-timeline` isn't supported (`CSS.supports("view-timeline-name: --a")` is false), so styles under `@supports (view-timeline-name: ...)`, such as Trilium's sticky table headers, don't apply.
 - **Dragging a text selection.** `userEvent.dragAndDrop()` from selected text in an element that isn't draggable fires no drag events. Chromium drags the selection and drops it into a text field.

@@ -225,6 +225,12 @@ impl LayoutEngine {
                     && child.style.get_box().float == Float::None
                     && child.style.get_inherited_box().visibility == Visibility::Visible
                     && child.layout.size.height > 0.0
+                    // Columns have geometry but no fragment in Chromium.
+                    && !matches!(
+                        child.style.clone_display(),
+                        style::values::specified::box_::Display::TableColumn
+                            | style::values::specified::box_::Display::TableColumnGroup
+                    )
             })
             .collect();
         if lbox.inline.is_none() && !candidates.is_empty() {

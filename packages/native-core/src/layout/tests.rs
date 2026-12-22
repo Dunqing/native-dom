@@ -348,6 +348,41 @@ fn hit_testing_follows_paint_order_and_clipping() {
     assert_eq!(&all[..3], &[doc.id("high"), doc.id("low"), doc.id("base")]);
 }
 
+/// Columns and column groups have geometry but are never hit, as in Chromium: the cell
+/// under them is.
+#[test]
+fn hit_testing_skips_table_columns() {
+    let doc = layout(
+        "<table id=t style='border-spacing:0'><colgroup><col style='width:100px'></colgroup>\
+         <col style='width:50px;position:relative;z-index:5'><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+        "body { margin: 0; font: 16px/20px Arial } td { padding: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false);
+    assert_eq!(top(10.0, 10.0), vec![doc.id("a")]);
+    assert_eq!(top(120.0, 10.0), vec![doc.id("b")]);
+}
+
+/// A point in a table's border spacing puts the caret in the nearest cell, never in a
+/// column (Chromium 159's `caretPositionFromPoint`).
+#[test]
+fn caret_from_point_in_a_table_skips_its_columns() {
+    let mut doc = layout(
+        "<table id=t style='border-spacing:10px'><col style='width:60px'><col style='width:60px'>\
+         <tr><td id=a>aa</td><td id=b>bb</td></tr></table>",
+        "body { margin: 0; font: 16px/20px Arial } td { padding: 0 }",
+    );
+    let a = doc.store.node(doc.id("a")).unwrap().first_child.unwrap();
+    let mut caret = |x, y| {
+        doc.layout
+            .caret_from_point(&doc.store, &doc.styles, (x, y), (0.0, 0.0), false, |_| {
+                false
+            })
+            .map(|(position, _)| position)
+    };
+    assert_eq!(caret(5.0, 15.0), Some((a, 0)));
+    assert_eq!(caret(40.0, 5.0), Some((a, 0)));
+}
+
 #[test]
 fn an_empty_editing_host_is_one_line_tall() {
     let doc = layout(
@@ -2148,5 +2183,597 @@ fn a_table_without_rows_wraps_its_children_in_an_anonymous_cell() {
     ];
     for (id, rect) in expected {
         assert_eq!(doc.rect(id), rect, "{id}");
+    }
+}
+
+const TABLE_COLUMNS_CSS: &str =
+    "body { margin: 0; font: 16px/20px Arial } table { border-spacing: 0 } td { padding: 0 } .b { display: inline-block; height: 4px }";
+
+/// `<col>` and `<colgroup>` widths: fixed ones make their columns constrained, percentages
+/// resolve against the table, `span` repeats a column, a `<col>` without a width takes its
+/// group's, and a width past the last cell adds a column.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn col_and_colgroup_widths_size_the_columns() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // fixed400
+        (
+            "<table id=t style='width:400px'><colgroup><col style='width:100px'><col style='width:300px'></colgroup><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 300.0, 20.0)),
+            ],
+        ),
+        // auto150_50
+        (
+            "<table id=t><colgroup><col style='width:150px'><col style='width:50px'></colgroup><tr><td id=a>x</td><td id=b><i class=b style='width:70px'></i> <i class=b style='width:80px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 230.0, 40.0)),
+                ("a", (0.0, 0.0, 150.0, 40.0)),
+                ("b", (150.0, 0.0, 80.0, 40.0)),
+            ],
+        ),
+        // pct25
+        (
+            "<table id=t style='width:400px'><col style='width:25%'><col><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 300.0, 20.0)),
+            ],
+        ),
+        // auto_pct
+        (
+            "<table id=t><col style='width:25%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:60px'></i> <i class=b style='width:60px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 165.9375, 20.0)),
+                ("a", (0.0, 0.0, 41.484375, 20.0)),
+                ("b", (41.484375, 0.0, 124.453125, 20.0)),
+            ],
+        ),
+        // span
+        (
+            "<table id=t style='border-spacing:2px'><col span=2 style='width:80px'><col><tr><td id=a>a</td><td id=b>b</td><td id=c><i class=b style='width:50px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 218.0, 24.0)),
+                ("a", (2.0, 2.0, 80.0, 20.0)),
+                ("b", (84.0, 2.0, 80.0, 20.0)),
+                ("c", (166.0, 2.0, 50.0, 20.0)),
+            ],
+        ),
+        // colgroup_only
+        (
+            "<table id=t><colgroup span=2 style='width:70px'></colgroup><tr><td id=a>a</td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 148.0, 20.0)),
+                ("a", (0.0, 0.0, 70.0, 20.0)),
+                ("b", (70.0, 0.0, 70.0, 20.0)),
+                ("c", (140.0, 0.0, 8.0, 20.0)),
+            ],
+        ),
+        // colgroup_children
+        (
+            "<table id=t><colgroup style='width:90px'><col><col style='width:40px'></colgroup><tr><td id=a>a</td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 138.0, 20.0)),
+                ("a", (0.0, 0.0, 90.0, 20.0)),
+                ("b", (90.0, 0.0, 40.0, 20.0)),
+                ("c", (130.0, 0.0, 8.0, 20.0)),
+            ],
+        ),
+        // extra_cols
+        (
+            "<table id=t><col style='width:60px'><col style='width:70px'><col style='width:80px'><col><tr><td id=a>a</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 210.0, 20.0)),
+                ("a", (0.0, 0.0, 60.0, 20.0)),
+            ],
+        ),
+        // col_attr
+        (
+            "<table id=t style='border-spacing:2px'><colgroup span=2 width=40></colgroup><col width=90><tr><td id=a>a</td><td id=b>b</td><td id=c>c</td><td id=d>d</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 188.90625, 24.0)),
+                ("a", (2.0, 2.0, 40.0, 20.0)),
+                ("b", (44.0, 2.0, 40.0, 20.0)),
+                ("c", (86.0, 2.0, 90.0, 20.0)),
+                ("d", (178.0, 2.0, 8.90625, 20.0)),
+            ],
+        ),
+        // pct_total_over
+        (
+            "<table id=t style='width:300px'><col style='width:60%'><col style='width:60%'><col><tr><td id=a>a</td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 20.0)),
+                ("a", (0.0, 0.0, 175.140625, 20.0)),
+                ("b", (175.140625, 0.0, 116.859375, 20.0)),
+                ("c", (292.0, 0.0, 8.0, 20.0)),
+            ],
+        ),
+        // thead_tbody
+        (
+            "<table id=t style='width:300px'><col style='width:50px'><thead><tr><th id=a>a</th><th id=b>b</th></tr></thead><tbody><tr><td id=c>c</td><td id=d><i class=b style='width:100px'></i></td></tr></tbody></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 42.0)),
+                ("a", (0.0, 0.0, 50.0, 22.0)),
+                ("b", (50.0, 0.0, 250.0, 22.0)),
+                ("c", (0.0, 22.0, 50.0, 20.0)),
+                ("d", (50.0, 22.0, 250.0, 20.0)),
+            ],
+        ),
+        // ck_resize
+        (
+            "<figure style='display:table;margin:0;width:500px'><table id=t style='width:100%;height:100%;border-collapse:collapse'><colgroup><col style='width:33.33%'><col style='width:22.21%'><col style='width:44.46%'></colgroup><tbody><tr><td id=a>one</td><td id=b>two</td><td id=c>three</td></tr></tbody></table></figure>",
+            &[
+                ("t", (0.0, 0.0, 500.0, 20.0)),
+                ("a", (0.0, 0.0, 166.640625, 20.0)),
+                ("b", (166.640625, 0.0, 111.046875, 20.0)),
+                ("c", (277.6875, 0.0, 222.3125, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// Cell widths: a fixed width caps a column's max-content width (wider content still wins),
+/// a percentage resolves against the table, and spanning cells spread theirs over the
+/// columns they span; a column only spanning cells start in takes no space.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn cell_widths_constrain_their_columns() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // cell_widths
+        (
+            "<table id=t style='width:500px'><tr><td id=a style='width:100px'>a</td><td id=b><i class=b style='width:40px'></i></td><td id=c style='width:20%'>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 500.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 300.0, 20.0)),
+                ("c", (400.0, 0.0, 100.0, 20.0)),
+            ],
+        ),
+        // cell_widths_auto
+        (
+            "<table id=t><tr><td id=a style='width:100px;padding:3px'>a</td><td id=b><i class=b style='width:40px'></i> <i class=b style='width:40px'></i></td></tr><tr><td id=c><i class=b style='width:150px'></i></td><td id=d style='width:30px'>d</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 190.0, 60.0)),
+                ("a", (0.0, 0.0, 150.0, 40.0)),
+                ("b", (150.0, 0.0, 40.0, 40.0)),
+                ("c", (0.0, 40.0, 150.0, 20.0)),
+                ("d", (150.0, 40.0, 40.0, 20.0)),
+            ],
+        ),
+        // narrow_avail
+        (
+            "<div style='width:200px'><table id=t><col style='width:150px'><col style='width:150px'><tr><td id=a>a</td><td id=b>b</td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 100.0, 20.0)),
+            ],
+        ),
+        // min_content
+        (
+            "<table id=t style='width:100px'><col style='width:80px'><col style='width:80px'><tr><td id=a><i class=b style='width:60px'></i></td><td id=b><i class=b style='width:30px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 100.0, 20.0)),
+                ("a", (0.0, 0.0, 62.84375, 20.0)),
+                ("b", (62.84375, 0.0, 37.15625, 20.0)),
+            ],
+        ),
+        // borderbox_cell
+        (
+            "<table id=t><tr><td id=a style='width:100px;padding:10px;box-sizing:border-box'>a</td><td id=b style='width:100px;padding:10px'>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 220.0, 40.0)),
+                ("a", (0.0, 0.0, 100.0, 40.0)),
+                ("b", (100.0, 0.0, 120.0, 40.0)),
+            ],
+        ),
+        // colspan_pct
+        (
+            "<table id=t style='width:400px'><tr><td id=a colspan=2 style='width:50%'>a</td><td id=b>b</td></tr><tr><td id=c><i class=b style='width:30px'></i></td><td id=d><i class=b style='width:90px'></i></td><td id=e>e</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 40.0)),
+                ("a", (0.0, 0.0, 200.0, 20.0)),
+                ("b", (200.0, 0.0, 200.0, 20.0)),
+                ("c", (0.0, 20.0, 50.0, 20.0)),
+                ("d", (50.0, 20.0, 150.0, 20.0)),
+                ("e", (200.0, 20.0, 200.0, 20.0)),
+            ],
+        ),
+        // colspan_constrained
+        (
+            "<table id=t style='border-spacing:3px'><tr><td id=a colspan=2 style='width:200px'>a</td></tr><tr><td id=c><i class=b style='width:30px'></i></td><td id=d style='width:50px'>d</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 206.0, 49.0)),
+                ("a", (3.0, 3.0, 200.0, 20.0)),
+                ("c", (3.0, 26.0, 147.0, 20.0)),
+                ("d", (153.0, 26.0, 50.0, 20.0)),
+            ],
+        ),
+        // colspan_fixed_cols
+        (
+            "<table id=t><col style='width:50px'><col style='width:100px'><tr><td id=a colspan=2><i class=b style='width:300px'></i></td></tr><tr><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 40.0)),
+                ("a", (0.0, 0.0, 300.0, 20.0)),
+                ("b", (0.0, 20.0, 100.0, 20.0)),
+                ("c", (100.0, 20.0, 200.0, 20.0)),
+            ],
+        ),
+        // all_colspan
+        (
+            "<table id=t style='border-spacing:5px'><tr><td id=a colspan=2><i class=b style='width:40px'></i></td></tr><tr><td id=b colspan=2><i class=b style='width:60px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 70.0, 55.0)),
+                ("a", (5.0, 5.0, 60.0, 20.0)),
+                ("b", (5.0, 30.0, 60.0, 20.0)),
+            ],
+        ),
+        // colspan_trailing
+        (
+            "<table id=t style='border-spacing:5px'><tr><td id=a><i class=b style='width:40px'></i></td><td id=b colspan=3><i class=b style='width:60px'></i></td></tr><tr><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 115.0, 55.0)),
+                ("a", (5.0, 5.0, 40.0, 20.0)),
+                ("b", (50.0, 5.0, 60.0, 20.0)),
+                ("c", (5.0, 30.0, 40.0, 20.0)),
+            ],
+        ),
+        // no_widths
+        (
+            "<table id=t style='width:300px'><col><col><tr><td id=a><i class=b style='width:20px'></i></td><td id=b><i class=b style='width:60px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 20.0)),
+                ("a", (0.0, 0.0, 75.0, 20.0)),
+                ("b", (75.0, 0.0, 225.0, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// `table-layout: fixed` with a width: column elements, then the first row's cells, size
+/// the columns; the rest share what is left. Without a width the table lays out
+/// automatically.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn fixed_table_layout_sizes_columns_from_the_first_row() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // fixed_layout
+        (
+            "<table id=t style='table-layout:fixed;width:400px'><col style='width:100px'><col><col style='width:25%'><tr><td id=a><i class=b style='width:200px'></i></td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 200.0, 20.0)),
+                ("c", (300.0, 0.0, 100.0, 20.0)),
+            ],
+        ),
+        // fixed_layout_cells
+        (
+            "<table id=t style='table-layout:fixed;width:300px;border-spacing:4px'><tr><td id=a style='width:50px;padding:2px'>a</td><td id=b>b</td><td id=c colspan=2 style='width:100px'>c</td></tr><tr><td id=d style='width:200px'>d</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 56.0)),
+                ("a", (4.0, 4.0, 54.0, 24.0)),
+                ("b", (62.0, 4.0, 130.0, 24.0)),
+                ("c", (196.0, 4.0, 100.0, 24.0)),
+                ("d", (4.0, 32.0, 54.0, 20.0)),
+            ],
+        ),
+        // fixed_layout_auto_width
+        (
+            "<table id=t style='table-layout:fixed'><col style='width:120px'><col style='width:30px'><tr><td id=a>a</td><td id=b><i class=b style='width:80px'></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 20.0)),
+                ("a", (0.0, 0.0, 120.0, 20.0)),
+                ("b", (120.0, 0.0, 80.0, 20.0)),
+            ],
+        ),
+        // fixed_pct_over
+        (
+            "<table id=t style='table-layout:fixed;width:300px'><col style='width:80%'><col style='width:40%'><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 20.0)),
+                ("a", (0.0, 0.0, 200.0, 20.0)),
+                ("b", (200.0, 0.0, 100.0, 20.0)),
+            ],
+        ),
+        // fixed_scale_down
+        (
+            "<table id=t style='table-layout:fixed;width:100px'><col style='width:100px'><col style='width:50px'><col><tr><td id=a><i class=b style='width:70px'></i></td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 150.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 50.0, 20.0)),
+                ("c", (150.0, 0.0, 0.0, 20.0)),
+            ],
+        ),
+        // fixed_colgroup
+        (
+            "<table id=t style='table-layout:fixed;width:300px'><colgroup style='width:50px'><col><col></colgroup><tr><td id=a>a</td><td id=b>b</td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 100.0, 20.0)),
+                ("c", (200.0, 0.0, 100.0, 20.0)),
+            ],
+        ),
+        // fixed_zero
+        (
+            "<table id=t style='table-layout:fixed;width:300px'><col style='width:0'><col style='width:0'><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 20.0)),
+                ("a", (0.0, 0.0, 150.0, 20.0)),
+                ("b", (150.0, 0.0, 150.0, 20.0)),
+            ],
+        ),
+        // flexcol_fixed100
+        (
+            "<div style='display:flex;flex-direction:column;width:366px'><table id=t style='table-layout:fixed;width:100%;margin-right:64px'><col style='width:223px'><col style='width:146px'><tr><td id=a>a</td><td id=b>b</td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 369.0, 20.0)),
+                ("a", (0.0, 0.0, 223.0, 20.0)),
+                ("b", (223.0, 0.0, 146.0, 20.0)),
+            ],
+        ),
+        // fixed_thead_after_tbody
+        (
+            "<table style='table-layout:fixed;width:400px'><tbody><tr><td id=b1 style='height:10px'></td><td id=b2 style='height:10px'></td></tr></tbody><thead><tr><td id=h1 style='height:10px;width:100px'></td><td id=h2 style='height:10px'></td></tr></thead></table>",
+            &[
+                ("b1", (0.0, 10.0, 100.0, 10.0)),
+                ("b2", (100.0, 10.0, 300.0, 10.0)),
+                ("h1", (0.0, 0.0, 100.0, 10.0)),
+                ("h2", (100.0, 0.0, 300.0, 10.0)),
+            ],
+        ),
+        // fixed_tfoot_first
+        (
+            "<table style='table-layout:fixed;width:400px'><tfoot><tr><td id=f1 style='height:10px;width:50px'></td><td id=f2 style='height:10px'></td></tr></tfoot><tbody><tr><td id=b1 style='height:10px;width:100px'></td><td id=b2 style='height:10px'></td></tr></tbody></table>",
+            &[
+                ("f1", (0.0, 10.0, 100.0, 10.0)),
+                ("f2", (100.0, 10.0, 300.0, 10.0)),
+                ("b1", (0.0, 0.0, 100.0, 10.0)),
+                ("b2", (100.0, 0.0, 300.0, 10.0)),
+            ],
+        ),
+        // fixed_empty_thead
+        (
+            "<table style='table-layout:fixed;width:400px'><thead></thead><tbody><tr><td id=b1 style='height:10px;width:100px'></td><td id=b2 style='height:10px'></td></tr></tbody></table>",
+            &[
+                ("b1", (0.0, 0.0, 100.0, 10.0)),
+                ("b2", (100.0, 0.0, 300.0, 10.0)),
+            ],
+        ),
+        // fixed_only_tfoot_rows
+        (
+            "<table style='table-layout:fixed;width:400px'><tfoot><tr><td id=f1 style='height:10px;width:50px'></td><td id=f2 style='height:10px'></td></tr></tfoot></table>",
+            &[
+                ("f1", (0.0, 0.0, 50.0, 10.0)),
+                ("f2", (50.0, 0.0, 350.0, 10.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// A cell is as wide as its columns and as tall as its row: its own `min-width`,
+/// `max-width`, `min-height` and `max-height` don't apply, and a content-box `height`
+/// excludes its padding, except in quirks mode.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn cells_take_the_size_the_table_gives_them() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // cell_min_max
+        (
+            "<table id=t style='width:400px'><tr><td id=a style='min-width:150px'>a</td><td id=b style='max-width:20px'><i class=b style='width:60px'></i></td><td id=c>c</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 337.078125, 20.0)),
+                ("b", (337.078125, 0.0, 44.9375, 20.0)),
+                ("c", (382.015625, 0.0, 17.984375, 20.0)),
+            ],
+        ),
+        // cell_minh
+        (
+            "<table id=t><tr><td id=a style='min-height:50px'>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 17.8125, 20.0)),
+                ("a", (0.0, 0.0, 8.90625, 20.0)),
+                ("b", (8.90625, 0.0, 8.90625, 20.0)),
+            ],
+        ),
+        // cell_maxh
+        (
+            "<table id=t><tr><td id=a style='max-height:5px'>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 17.8125, 20.0)),
+                ("a", (0.0, 0.0, 8.90625, 20.0)),
+                ("b", (8.90625, 0.0, 8.90625, 20.0)),
+            ],
+        ),
+        // cell_h
+        (
+            "<table id=t><tr><td id=a style='height:50px;padding:2px'>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 21.8125, 54.0)),
+                ("a", (0.0, 0.0, 12.90625, 54.0)),
+                ("b", (12.90625, 0.0, 8.90625, 54.0)),
+            ],
+        ),
+        // cell_h_bb
+        (
+            "<table id=t><tr><td id=a style='height:50px;padding:5px;box-sizing:border-box'>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 27.8125, 50.0)),
+                ("a", (0.0, 0.0, 18.90625, 50.0)),
+                ("b", (18.90625, 0.0, 8.90625, 50.0)),
+            ],
+        ),
+        // cell_minw_fixed
+        (
+            "<table id=t style='table-layout:fixed;width:220px'><col style='width:20px'><col style='width:200px'><tr><td id=a style='min-width:32px;padding:6px'>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 220.0, 32.0)),
+                ("a", (0.0, 0.0, 20.0, 32.0)),
+                ("b", (20.0, 0.0, 200.0, 32.0)),
+            ],
+        ),
+        // cell_minw_block
+        (
+            "<table id=t style='table-layout:fixed;width:220px'><col style='width:20px'><col style='width:200px'><tr><td id=a style='min-width:32px'><div id=d>a</div></td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 220.0, 20.0)),
+                ("a", (0.0, 0.0, 20.0, 20.0)),
+                ("d", (0.0, 0.0, 20.0, 20.0)),
+                ("b", (20.0, 0.0, 200.0, 20.0)),
+            ],
+        ),
+        // cell_maxw_block
+        (
+            "<table id=t style='width:400px'><tr><td id=a style='max-width:20px'><div id=d><i class=b style='width:60px'></i></div></td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (0.0, 0.0, 276.75, 20.0)),
+                ("d", (0.0, 0.0, 276.75, 20.0)),
+                ("b", (276.75, 0.0, 123.25, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+    // In quirks mode the height includes the padding.
+    let doc = layout(
+        "<table id=t><tr><td id=a style='height:50px;padding:2px'>a</td></tr></table>",
+        TABLE_COLUMNS_CSS,
+    );
+    assert_eq!(doc.rect("a"), (0.0, 0.0, 12.90625, 50.0));
+}
+
+/// A `<col>` or `<colgroup>` box covers its columns from the first row's top to the last
+/// row's bottom, from the right in a right-to-left table.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn column_elements_cover_their_columns() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // col_rects
+        (
+            "<table id=t style='border:3px solid;padding:4px;border-spacing:5px 7px'><caption id=cap>cap</caption><colgroup id=g1><col id=c1 style='width:50px'><col id=c2 span=2 style='width:30px'></colgroup><colgroup id=g2 span=2></colgroup><col id=c4><tr><td id=a>a</td><td id=b>b</td><td>c</td><td>d</td><td>e</td><td>f</td></tr><tr><td>g</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 181.265625, 95.0)),
+                ("cap", (0.0, 0.0, 181.265625, 20.0)),
+                ("g1", (12.0, 34.0, 120.0, 47.0)),
+                ("c1", (12.0, 34.0, 50.0, 47.0)),
+                ("c2", (67.0, 34.0, 65.0, 47.0)),
+                ("g2", (137.0, 34.0, 22.8125, 47.0)),
+                ("c4", (164.8125, 34.0, 4.453125, 47.0)),
+                ("a", (12.0, 34.0, 50.0, 20.0)),
+                ("b", (67.0, 34.0, 30.0, 20.0)),
+            ],
+        ),
+        // col_rtl
+        (
+            "<table id=t dir=rtl style='border-spacing:5px'><colgroup id=g1><col id=c1 style='width:50px'><col id=c2 style='width:30px'></colgroup><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 95.0, 30.0)),
+                ("g1", (5.0, 5.0, 85.0, 20.0)),
+                ("c1", (40.0, 5.0, 50.0, 20.0)),
+                ("c2", (5.0, 5.0, 30.0, 20.0)),
+                ("a", (40.0, 5.0, 50.0, 20.0)),
+                ("b", (5.0, 5.0, 30.0, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// Percentage columns widen an automatic table so each gets its share, except while a
+/// flex container or a table cell measures the table, and columns run from the right in a
+/// right-to-left table.
+// Expected rects: Chromium 159 (Playwright), the same markup and styles with a doctype.
+#[test]
+fn percentage_columns_widen_an_automatic_table() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        // flex_pct
+        (
+            "<div style='display:flex'><table id=t><col style='width:25%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:60px'></i></td></tr></table><div id=s style='flex:1;height:5px'></div></div>",
+            &[
+                ("t", (0.0, 0.0, 90.0, 20.0)),
+                ("a", (0.0, 0.0, 30.0, 20.0)),
+                ("b", (30.0, 0.0, 60.0, 20.0)),
+                ("s", (90.0, 0.0, 710.0, 5.0)),
+            ],
+        ),
+        // inline_block_pct
+        (
+            "<div style='display:inline-block'><table id=t><col style='width:25%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:60px'></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 120.0, 20.0)),
+                ("a", (0.0, 0.0, 30.0, 20.0)),
+                ("b", (30.0, 0.0, 90.0, 20.0)),
+            ],
+        ),
+        // nested_cell_pct
+        (
+            "<table id=o><tr><td id=oc><table id=t><col style='width:25%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:60px'></i></td></tr></table></td></tr></table>",
+            &[
+                ("o", (0.0, 0.0, 90.0, 20.0)),
+                ("oc", (0.0, 0.0, 90.0, 20.0)),
+                ("t", (0.0, 0.0, 90.0, 20.0)),
+                ("a", (0.0, 0.0, 30.0, 20.0)),
+                ("b", (30.0, 0.0, 60.0, 20.0)),
+            ],
+        ),
+        // pct_auto_wide
+        (
+            "<div style='width:600px'><table id=t><col style='width:50%'><col style='width:10%'><col><tr><td id=a><i class=b style='width:30px'></i></td><td id=b><i class=b style='width:20px'></i></td><td id=c><i class=b style='width:40px'></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 20.0)),
+                ("a", (0.0, 0.0, 100.0, 20.0)),
+                ("b", (100.0, 0.0, 20.0, 20.0)),
+                ("c", (120.0, 0.0, 80.0, 20.0)),
+            ],
+        ),
+        // rtl
+        (
+            "<table id=t dir=rtl style='width:400px'><col style='width:100px'><col style='width:300px'><tr><td id=a>a</td><td id=b>b</td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 400.0, 20.0)),
+                ("a", (300.0, 0.0, 100.0, 20.0)),
+                ("b", (0.0, 0.0, 300.0, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_COLUMNS_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
     }
 }

@@ -394,9 +394,20 @@ impl Builder<'_> {
                 rare.control_placeholder = self.attr(id, "placeholder").map(Into::into);
             }
         }
-        if inside == DisplayInside::TableCell {
+        // A cell's `colspan`, or a column's or column group's `span`.
+        let span_attribute = match inside {
+            DisplayInside::TableCell => Some("colspan"),
+            DisplayInside::TableColumn | DisplayInside::TableColumnGroup
+                if self.store.is_html_element_named(id, "col")
+                    || self.store.is_html_element_named(id, "colgroup") =>
+            {
+                Some("span")
+            }
+            _ => None,
+        };
+        if let Some(attribute) = span_attribute {
             let col_span = self
-                .attr(id, "colspan")
+                .attr(id, attribute)
                 .and_then(parse_non_negative_integer)
                 .filter(|v| *v > 0)
                 .unwrap_or(1)

@@ -1,11 +1,15 @@
-//! A simplified automatic table layout (CSS 2.1 §17.5.2.2): column widths from the cells'
-//! min- and max-content widths, `colspan`, separated borders with `border-spacing`, and
-//! rows as tall as their tallest cell, captions above or below the grid ([`Captions`]).
-//! `rowspan`, collapsed borders and `table-layout: fixed` are approximated or ignored. A
-//! table without rows holds its other children in one anonymous cell ([`anonymous_cell`]).
+//! A simplified table layout: column widths as Chromium computes them ([`columns`]), from
+//! `<col>` and `<colgroup>` widths, the cells' widths and min- and max-content widths, and
+//! `colspan`, for automatic and fixed `table-layout`; separated borders with
+//! `border-spacing`, rows as tall as their tallest cell, and captions above or below the
+//! grid ([`Captions`]). `rowspan` and collapsed borders are approximated. A table without
+//! rows holds its other children in one anonymous cell ([`anonymous_cell`]).
 
 use style::computed_values::border_collapse::T as BorderCollapse;
+use style::computed_values::direction::T as Direction;
+use style::computed_values::table_layout::T as TableLayout;
 use style::values::computed::table::CaptionSide;
+use style::values::generics::length::GenericSize;
 use style::values::specified::box_::Display;
 use taffy::{
     compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput,
@@ -16,6 +20,8 @@ use taffy::{
 use stylo_taffy::CopyStyleGetters as _;
 
 use super::tree::{resolve_calc, LayoutPass};
+
+mod columns;
 
 struct Row {
     row: u32,
@@ -46,7 +52,28 @@ pub(crate) fn compute(
         }
         rows.push(Row { row, group, cells });
     };
-    for &child in &children {
+    // Sections in table order: the first `<thead>`, the bodies and rows, then the first
+    // `<tfoot>` (Chromium's section order).
+    let first = |display| {
+        children
+            .iter()
+            .copied()
+            .find(|&c| pass.lbox(node(c)).style.clone_display() == display)
+    };
+    let (header, footer) = (
+        first(Display::TableHeaderGroup),
+        first(Display::TableFooterGroup),
+    );
+    let sections = header
+        .into_iter()
+        .chain(
+            children
+                .iter()
+                .copied()
+                .filter(|&c| Some(c) != header && Some(c) != footer),
+        )
+        .chain(footer);
+    for child in sections {
         let display = pass.lbox(node(child)).style.clone_display();
         if display == Display::TableRow {
             push_row(pass, child, None, &mut rows);
@@ -64,12 +91,8 @@ pub(crate) fn compute(
     if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
         return anonymous_cell(pass, table, inputs, &captions);
     }
-    let columns = rows
-        .iter()
-        .flat_map(|r| r.cells.iter().map(|(_, c, s)| c + s))
-        .max()
-        .unwrap_or(0);
 
+    let table_style = pass.lbox(table).style.clone();
     let style = pass.style(table);
     let parent = inputs.parent_size;
     let padding = style.padding().resolve_or_zero(parent.width, resolve_calc);
@@ -98,7 +121,6 @@ pub(crate) fn compute(
                 h - pb.vertical_axis_sum()
             }
         });
-    let table_style = pass.lbox(table).style.clone();
     let (spacing_x, spacing_y) =
         if table_style.get_inherited_table().border_collapse == BorderCollapse::Collapse {
             (0.0, 0.0)
@@ -106,8 +128,20 @@ pub(crate) fn compute(
             let spacing = &table_style.get_inherited_table().border_spacing.0;
             (spacing.width.px(), spacing.height.px())
         };
+    // `table-layout: fixed` applies to a table with a width (Chromium's
+    // `IsFixedTableLayout`).
+    let fixed_table = table_style.get_table().table_layout == TableLayout::Fixed
+        && !matches!(
+            table_style.get_position().width,
+            GenericSize::Auto | GenericSize::MaxContent
+        );
 
-    // Column min- and max-content widths from single-column cells, then spanning cells.
+    // Column constraints from <col> and <colgroup>, then from the cells: an automatic
+    // table measures every cell, a fixed one the first row's.
+    let mut column_boxes = Vec::new();
+    let mut constraints = column_elements(pass, &children, fixed_table, &mut column_boxes);
+    let mut cells: Vec<Option<columns::Cell>> = Vec::new();
+    let mut colspans = Vec::new();
     let measure = |pass: &mut LayoutPass<'_>, cell: u32, space: AvailableSpace| {
         pass.compute_child_layout(
             node(cell),
@@ -122,7 +156,8 @@ pub(crate) fn compute(
                     width: space,
                     height: AvailableSpace::MaxContent,
                 },
-                sizing_mode: SizingMode::InherentSize,
+                // The cell's content widths: its own `width` makes it constrained instead.
+                sizing_mode: SizingMode::ContentSize,
                 axis: RequestedAxis::Horizontal,
                 run_mode: RunMode::ComputeSize,
                 vertical_margins_are_collapsible: taffy::Line::FALSE,
@@ -131,33 +166,56 @@ pub(crate) fn compute(
         .size
         .width
     };
-    let mut min = vec![0.0f32; columns];
-    let mut max = vec![0.0f32; columns];
-    let mut spanning = Vec::new();
-    for row in &rows {
+    for (r, row) in rows.iter().enumerate() {
         for &(cell, col, span) in &row.cells {
-            let cmin = measure(pass, cell, AvailableSpace::MinContent);
-            let cmax = measure(pass, cell, AvailableSpace::MaxContent).max(cmin);
+            let count = if fixed_table { col + span } else { col + 1 };
+            if cells.len() < count {
+                cells.resize(count, None);
+            }
+            if fixed_table && r > 0 {
+                continue;
+            }
+            let cell_style = pass.style(node(cell));
+            let border_padding = (cell_style.padding().resolve_or_zero(None, resolve_calc)
+                + cell_style.border().resolve_or_zero(None, resolve_calc))
+            .horizontal_axis_sum();
+            let style = pass.lbox(node(cell)).style.clone();
+            let constraint = columns::Cell::of(&style, border_padding, fixed_table, || {
+                let min = columns::lu(measure(pass, cell, AvailableSpace::MinContent));
+                let max = columns::lu(measure(pass, cell, AvailableSpace::MaxContent));
+                (min, max.max(min))
+            });
             if span == 1 {
-                min[col] = min[col].max(cmin);
-                max[col] = max[col].max(cmax);
+                match &mut cells[col] {
+                    Some(c) => c.encompass(&constraint),
+                    c => *c = Some(constraint),
+                }
             } else {
-                spanning.push((col, span, cmin, cmax));
+                colspans.push(columns::Colspan {
+                    cell: constraint,
+                    start: col,
+                    span,
+                });
             }
         }
     }
-    for (col, span, cmin, cmax) in spanning {
-        let gaps = spacing_x * (span - 1) as f32;
-        let have_min: f32 = min[col..col + span].iter().sum::<f32>() + gaps;
-        let have_max: f32 = max[col..col + span].iter().sum::<f32>() + gaps;
-        for c in col..col + span {
-            min[c] += (cmin - have_min).max(0.0) / span as f32;
-            max[c] += (cmax - have_max).max(0.0) / span as f32;
-        }
-    }
-    let spacing_total = spacing_x * (columns + 1) as f32;
-    let sum_min: f32 = min.iter().sum();
-    let sum_max: f32 = max.iter().sum();
+    columns::apply_cells(
+        &cells,
+        &mut colspans,
+        spacing_x,
+        fixed_table,
+        &mut constraints,
+    );
+    drop(cells);
+    let columns = constraints.len();
+    let distributed = constraints.iter().filter(|c| !c.mergeable).count();
+    let (grid_min, grid_max) = columns::grid_min_max(
+        &constraints,
+        fixed_table,
+        percentages_allowed(pass, table, inputs),
+    );
+
+    let spacing_total = spacing_x * (distributed + 1) as f32;
     let available = match inputs.known_dimensions.width {
         Some(w) => Some(w - pb.horizontal_axis_sum()),
         None => match inputs.available_space.width {
@@ -173,49 +231,55 @@ pub(crate) fn compute(
             .map(|w| w - pb.horizontal_axis_sum())),
         available,
     ) {
-        (Some(w), _) => (w - spacing_total).max(sum_min),
-        (None, Some(a)) => (a - spacing_total).min(sum_max).max(sum_min),
-        (None, None) => sum_max,
+        (Some(w), _) => (w - spacing_total).max(grid_min),
+        (None, Some(a)) => (a - spacing_total).min(grid_max).max(grid_min),
+        (None, None) => grid_max,
     };
     let grid_spacing = if columns > 0 { spacing_total } else { 0.0 };
     // A table is at least as wide as its captions' min-content widths.
     let columns_width = columns_width
         .max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum() - grid_spacing);
-    let widths: Vec<f32> = if columns_width >= sum_max {
-        // Extra space goes to the columns in proportion to their max-content widths.
-        let extra = columns_width - sum_max;
-        max.iter()
-            .map(|m| {
-                if sum_max > 0.0 {
-                    m + extra * m / sum_max
-                } else {
-                    columns_width / columns.max(1) as f32
-                }
-            })
-            .collect()
+    let widths = if columns == 0 {
+        Vec::new()
+    } else if fixed_table {
+        columns::distribute_fixed(columns::lu(columns_width), &constraints)
     } else {
-        let room = columns_width - sum_min;
-        let flexible = sum_max - sum_min;
-        min.iter()
-            .zip(&max)
-            .map(|(lo, hi)| {
-                if flexible > 0.0 {
-                    lo + room * (hi - lo) / flexible
-                } else {
-                    *lo
-                }
-            })
-            .collect()
+        columns::distribute_auto(columns::lu(columns_width), &constraints, true)
     };
-    let mut col_x = vec![0.0f32; columns + 1];
-    for c in 0..columns {
-        col_x[c + 1] = col_x[c] + widths[c] + spacing_x;
+    // Column edges from the start of the first column; a merged column without width
+    // takes no spacing (Chromium's `ComputeLocationsFromColumns`).
+    let mut col_x = Vec::with_capacity(columns);
+    let mut first = true;
+    let mut x = 0.0;
+    for (column, width) in constraints.iter().zip(&widths) {
+        if !(column.mergeable && *width == 0.0) {
+            if !first {
+                x += spacing_x;
+            }
+            first = false;
+        }
+        col_x.push(x);
+        x += width;
     }
-    let content_width = columns_width + grid_spacing;
+    // A cell spanning past the last column ends there.
+    let cell_x = |col: usize| col_x.get(col).copied().unwrap_or(x);
+    let cell_width = |col: usize, span: usize| {
+        let last = (col + span).min(columns).max(col + 1) - 1;
+        (col_x.get(last).map_or(x, |l| l + widths[last]) - cell_x(col)).max(0.0)
+    };
+    let content_width = if columns > 0 {
+        x + 2.0 * spacing_x
+    } else {
+        columns_width
+    };
+    // A table is never narrower than its columns' minimum, even in a width its container
+    // imposes (Chromium's `ComputeUsedInlineSizeForTableFragment`).
     let outer_width = inputs
         .known_dimensions
         .width
-        .unwrap_or(content_width + pb.horizontal_axis_sum());
+        .map_or(content_width + pb.horizontal_axis_sum(), |w| {
+            w.max(content_width + pb.horizontal_axis_sum())
+        });
 
     if inputs.run_mode == RunMode::ComputeSize && inputs.axis == RequestedAxis::Horizontal {
         return LayoutOutput::from_outer_size(Size {
@@ -225,7 +289,6 @@ pub(crate) fn compute(
     }
 
     // Row heights.
-    let cell_width = |col: usize, span: usize| col_x[col + span] - col_x[col] - spacing_x;
     let cell_inputs = |width: f32, height: Option<f32>, run_mode: RunMode| LayoutInput {
         known_dimensions: Size {
             width: Some(width),
@@ -243,7 +306,9 @@ pub(crate) fn compute(
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::MaxContent,
         },
-        sizing_mode: SizingMode::InherentSize,
+        // The table gives a cell its size: its own `min-width`, `max-width`,
+        // `min-height` and `max-height` don't apply (`height` is read by `cell_height`).
+        sizing_mode: SizingMode::ContentSize,
         axis: RequestedAxis::Both,
         run_mode,
         vertical_margins_are_collapsible: taffy::Line::FALSE,
@@ -281,14 +346,16 @@ pub(crate) fn compute(
             y: top + pb.top + spacing_y,
         };
         let row_width = (content_width - 2.0 * spacing_x).max(0.0);
+        let rtl = table_style.get_inherited_box().direction == Direction::Rtl;
         let mut y = 0.0;
         // Row groups span their rows.
         let mut group_extent: Vec<(u32, f32, f32)> = Vec::new();
         for (row, height) in rows.iter().zip(&heights) {
             for &(cell, col, span) in &row.cells {
+                let width = cell_width(col, span);
                 let out = pass.compute_child_layout(
                     node(cell),
-                    cell_inputs(cell_width(col, span), Some(*height), RunMode::PerformLayout),
+                    cell_inputs(width, Some(*height), RunMode::PerformLayout),
                 );
                 let style = pass.style(node(cell));
                 let padding = style
@@ -300,7 +367,12 @@ pub(crate) fn compute(
                 let b = pass.lbox_mut(node(cell));
                 b.layout = Layout {
                     location: Point {
-                        x: col_x[col],
+                        // Columns run from the right in a right-to-left table.
+                        x: if rtl {
+                            row_width - cell_x(col) - width
+                        } else {
+                            cell_x(col)
+                        },
                         y: 0.0,
                     },
                     size: out.size,
@@ -360,6 +432,34 @@ pub(crate) fn compute(
                 pass.lbox_mut(node(g)).layout.location = origin;
             }
         }
+        // A column or column group covers its columns from the first row's top to the
+        // last row's bottom.
+        let grid_height = (y - spacing_y).max(0.0);
+        let mut placed = Vec::with_capacity(column_boxes.len());
+        for column in &column_boxes {
+            let start = column.start.min(columns);
+            let end = (column.start + column.span).min(columns);
+            let (x, width) = if end > start {
+                let x = cell_x(start);
+                (x, cell_x(end - 1) + widths[end - 1] - x)
+            } else {
+                (cell_x(start), 0.0)
+            };
+            let x = origin.x + if rtl { row_width - x - width } else { x };
+            placed.push(Point { x, y: origin.y });
+            let parent = column.group.map_or(Point::ZERO, |g| placed[g]);
+            pass.lbox_mut(node(column.element)).layout = Layout {
+                location: Point {
+                    x: x - parent.x,
+                    y: origin.y - parent.y,
+                },
+                size: Size {
+                    width,
+                    height: if rows.is_empty() { 0.0 } else { grid_height },
+                },
+                ..Layout::new()
+            };
+        }
         captions.place(pass, outer_width, size.height - bottom);
     }
 
@@ -367,6 +467,107 @@ pub(crate) fn compute(
         width: size.width.max(pb.horizontal_axis_sum()),
         height: size.height.max(pb.vertical_axis_sum()),
     })
+}
+
+/// The column constraints of the table's `<col>` and `<colgroup>` children, a column for
+/// each one a `span` covers (Chromium's `ColumnConstraintsBuilder`). A `<col>` without a
+/// width takes its column group's; a column group without `<col>`s gives its own.
+fn column_elements(
+    pass: &LayoutPass<'_>,
+    children: &[u32],
+    fixed_table: bool,
+    elements: &mut Vec<ColumnElement>,
+) -> Vec<columns::Column> {
+    let mut out = Vec::new();
+    let display = |child: u32| pass.lbox(node(child)).style.clone_display();
+    let span = |child: u32| pass.lbox(node(child)).col_span().max(1) as usize;
+    for &child in children {
+        match display(child) {
+            Display::TableColumn => {
+                let column = columns::Column::of(&pass.lbox(node(child)).style, None, fixed_table);
+                elements.push(ColumnElement {
+                    element: child,
+                    group: None,
+                    start: out.len(),
+                    span: span(child),
+                });
+                out.extend(std::iter::repeat_n(column, span(child)));
+            }
+            Display::TableColumnGroup => {
+                let group = columns::Column::of(&pass.lbox(node(child)).style, None, fixed_table);
+                let default = if fixed_table { None } else { group.max };
+                let start = out.len();
+                let index = elements.len();
+                elements.push(ColumnElement {
+                    element: child,
+                    group: None,
+                    start,
+                    span: 0,
+                });
+                for &col in &pass.lbox(node(child)).children {
+                    if display(col) == Display::TableColumn {
+                        let column =
+                            columns::Column::of(&pass.lbox(node(col)).style, default, fixed_table);
+                        elements.push(ColumnElement {
+                            element: col,
+                            group: Some(index),
+                            start: out.len(),
+                            span: span(col),
+                        });
+                        out.extend(std::iter::repeat_n(column, span(col)));
+                    }
+                }
+                if out.len() == start {
+                    out.extend(std::iter::repeat_n(group, span(child)));
+                }
+                elements[index].span = out.len() - start;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A `<col>` or `<colgroup>` box and the columns it covers; a `<col>` in a group has the
+/// group's index in the list.
+struct ColumnElement {
+    element: u32,
+    group: Option<usize>,
+    start: usize,
+    span: usize,
+}
+
+/// Whether percentage columns widen the table's maximum width (Chromium's
+/// `TableNode::AllowColumnPercentages`): not for `width: max-content`, and when measuring
+/// the table's intrinsic width, not inside a table cell, flex or grid container.
+fn percentages_allowed(pass: &LayoutPass<'_>, table: NodeId, inputs: LayoutInput) -> bool {
+    if matches!(
+        pass.lbox(table).style.get_position().width,
+        GenericSize::MaxContent
+    ) {
+        return false;
+    }
+    let measuring = inputs.known_dimensions.width.is_none()
+        && !matches!(inputs.available_space.width, AvailableSpace::Definite(_));
+    if !measuring {
+        return true;
+    }
+    let mut parent = pass.lbox(table).parent;
+    while parent != super::NONE {
+        let b = pass.lbox(node(parent));
+        if matches!(
+            b.style.clone_display(),
+            Display::TableCell
+                | Display::Flex
+                | Display::InlineFlex
+                | Display::Grid
+                | Display::InlineGrid
+        ) {
+            return false;
+        }
+        parent = b.parent;
+    }
+    true
 }
 
 /// Whether table children `children`, none of them a row or row group, would sit in an
@@ -681,7 +882,22 @@ fn cell_height(
 ) -> f32 {
     use taffy::{CoreStyle as _, ResolveOrZero as _};
     let style = pass.style(cell);
-    let specified = style.size().height.maybe_resolve(None, resolve_calc);
+    // A content-box `height` excludes the cell's padding and borders, except in quirks
+    // mode, where Chromium counts them in.
+    let quirks_mode = pass.engine.quirks_mode;
+    let specified = style
+        .size()
+        .height
+        .maybe_resolve(None, resolve_calc)
+        .map(|h| {
+            if style.box_sizing() == BoxSizing::ContentBox && !quirks_mode {
+                h + (style.padding().resolve_or_zero(None, resolve_calc)
+                    + style.border().resolve_or_zero(None, resolve_calc))
+                .vertical_axis_sum()
+            } else {
+                h
+            }
+        });
     let Some(specified) = specified else {
         return pass
             .compute_child_layout(cell, inputs(None, RunMode::ComputeSize))

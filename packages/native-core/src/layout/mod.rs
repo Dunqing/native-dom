@@ -104,7 +104,7 @@ pub(crate) struct Rare {
     /// The out-of-flow boxes this box is the containing block of.
     pub hoisted: Vec<u32>,
     pub detailed: DetailedLayoutInfo<Atom>,
-    /// For a table cell: its `colspan`, when not 1.
+    /// For a table cell: its `colspan`; for a `<col>` or `<colgroup>`: its `span`. When not 1.
     pub col_span: Option<u16>,
     /// For a text field or textarea: its value, laid out as its scrollable content.
     pub control_text: Option<Box<str>>,
@@ -267,6 +267,9 @@ pub struct LayoutEngine {
     scrolled: Vec<NodeId>,
     /// The document's body element, whose `overflow` can propagate to the viewport.
     body: Option<NodeId>,
+    /// Whether the document is in quirks mode, where a table cell's `height` includes its
+    /// padding and borders whatever its `box-sizing`.
+    quirks_mode: bool,
     /// Boxes in painting order and their `clip-path` owners, built on the first hit test
     /// after a layout.
     paint_order: std::cell::RefCell<Option<hit::PaintOrder>>,
@@ -337,6 +340,7 @@ impl LayoutEngine {
             origins_dirty: false,
             scrolled: Vec::new(),
             body: None,
+            quirks_mode: false,
             paint_order: Default::default(),
             key: None,
             generation: 0,
@@ -393,6 +397,7 @@ impl LayoutEngine {
         self.stats.layouts += 1;
         let start = std::time::Instant::now();
         self.body = Some(store.body());
+        self.quirks_mode = store.quirks_mode;
         // The new tree is usually about as large as the old one.
         let (box_count, slot_count) = (self.boxes.len(), self.node_box.len());
         // The viewport is the root's available space; a new one lays everything out again.
