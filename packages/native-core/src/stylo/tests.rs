@@ -187,6 +187,130 @@ fn incremental_restyle_shares_with_siblings() {
     }
 }
 
+/// A child-list change under a parent matched with `:first-child`, `:last-child` or a
+/// sibling combinator restyles only the children whose position it can change, not every
+/// child (Gecko's `RestyleManager::RestyleForInsertOrChange`).
+#[test]
+fn child_list_changes_restyle_only_moved_positions() {
+    const CSS: &str = "li:first-child { color: rgb(1, 0, 0) } li:last-child { width: 2px }
+        .n + .n { margin-left: 3px }";
+    let mut store = parse_html_document(
+        "<ul id=e><li>1</li><li>2</li><li>3</li><li>4</li></ul>\
+         <ol id=s><li class=n>1</li><li class=n>2</li><li class=n>3</li><li class=n>4</li></ol>\
+         <ul id=w> <li>1</li><li>2</li> </ul>",
+    )
+    .unwrap();
+    store.enable_node_freeing();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let children = |store: &DocumentStore, parent: NodeId| {
+        let mut out = Vec::new();
+        let mut child = store.node(parent).unwrap().first_child;
+        while let Some(c) = child {
+            if matches!(store.node(c).unwrap().kind, NodeKind::Element(_)) {
+                out.push(c);
+            }
+            child = store.node(c).unwrap().next_sibling;
+        }
+        out
+    };
+    // The children of `parent` whose style a flush replaced, which layout notes.
+    let restyled = |store: &mut DocumentStore, engine: &mut StyleEngine, parent, step| {
+        engine.shared.layout_changes.borrow_mut().clear();
+        assert_matches_fresh_with(store, engine, CSS, step);
+        let noted = engine.shared.layout_changes.borrow().nodes.clone();
+        children(store, parent)
+            .into_iter()
+            .filter(|c| noted.contains(c))
+            .collect::<Vec<_>>()
+    };
+
+    let e = by_id(&store, "e");
+    let li = children(&store, e);
+    let appended = store.create_element("li");
+    store.append_child(e, appended).unwrap();
+    // The old last child stops matching `:last-child`; the others keep their styles.
+    assert_eq!(
+        restyled(&mut store, &mut engine, e, "appended"),
+        vec![li[3], appended]
+    );
+    let first = store.create_element("li");
+    store.insert_before(e, first, Some(li[0])).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, e, "inserted first"),
+        vec![first, li[0]]
+    );
+    store.remove_child(e, li[2]).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, e, "middle removed"),
+        vec![]
+    );
+    store.remove_child(e, appended).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, e, "last removed"),
+        vec![li[3]]
+    );
+    // A removed first child freed before the flush still moves the first position.
+    store.remove_child(e, first).unwrap();
+    store.reclaim_detached();
+    assert!(store.node(first).is_err());
+    assert_eq!(
+        restyled(&mut store, &mut engine, e, "first removed and freed"),
+        vec![li[0]]
+    );
+
+    // Freed text at either end of the old list doesn't hide the old first and last.
+    let w = by_id(&store, "w");
+    let li = children(&store, w);
+    let lead = store.node(w).unwrap().first_child.unwrap();
+    let trail = store.node(w).unwrap().last_child.unwrap();
+    store.remove_child(w, lead).unwrap();
+    store.remove_child(w, trail).unwrap();
+    let first = store.create_element("li");
+    store.insert_before(w, first, Some(li[0])).unwrap();
+    let last = store.create_element("li");
+    store.append_child(w, last).unwrap();
+    store.reclaim_detached();
+    assert!(store.node(lead).is_err() && store.node(trail).is_err());
+    assert_eq!(
+        restyled(&mut store, &mut engine, w, "inserted after freed text"),
+        vec![first, li[0], li[1], last]
+    );
+
+    // `.n + .n` matches by position from the start: the children from the insertion on.
+    let s = by_id(&store, "s");
+    let li = children(&store, s);
+    let middle = store.create_element("li");
+    store.set_attribute(middle, "class", "n").unwrap();
+    store.insert_before(s, middle, Some(li[2])).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, s, "inserted in the middle"),
+        vec![middle, li[2], li[3]]
+    );
+    // Every later position moved.
+    store.remove_child(s, li[0]).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, s, "first removed"),
+        vec![li[1], middle, li[2], li[3]]
+    );
+    // Children appended after the last change nothing before them but the old last.
+    let li = children(&store, s);
+    let appended = store.create_element("li");
+    store.set_attribute(appended, "class", "n").unwrap();
+    store.append_child(s, appended).unwrap();
+    assert_eq!(
+        restyled(&mut store, &mut engine, s, "appended"),
+        vec![li[3], appended]
+    );
+}
+
 /// Inserting and removing elements invalidates the `:has()` subjects they affect:
 /// ancestors, earlier siblings, and tree-structural pseudo-classes in the argument.
 #[test]

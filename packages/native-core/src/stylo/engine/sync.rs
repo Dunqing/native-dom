@@ -401,6 +401,7 @@ impl StyleEngine {
         let mut added;
         let mut custom_states_changed = Vec::new();
         let mut empty_changed = false;
+        let mut position_changed = Vec::new();
         if fresh {
             let selector_local = match selector_local_name(store, id, element) {
                 name if name == &*local => local.clone(),
@@ -580,16 +581,24 @@ impl StyleEngine {
                     .filter(|c| !sty.children.contains(c))
                     .collect();
                 // New children are styled because they have no data. Existing children
-                // only need restyling when a selector depends on sibling position or
-                // emptiness, which Stylo records as selector flags on this element.
-                // `:has()` subjects the change affects are invalidated at flush time
-                // (`invalidate_relative_selectors_for_child_lists`).
-                if !flags.is_empty() {
+                // only need restyling when a selector depends on their position, which
+                // Stylo records as selector flags on this element. Only `:nth-last-*()`,
+                // `:*-of-type` from the end and `sibling-index()` reach every child.
+                // `:empty` restyles the element when it flipped, and `:has()` subjects are
+                // invalidated at flush time (`invalidate_relative_selectors_for_child_lists`).
+                use selectors::matching::ElementSelectorFlags as Flags;
+                let every_child = flags
+                    .intersects(Flags::HAS_SLOW_SELECTOR | Flags::MAY_HAVE_TREE_COUNTING_FUNCTION);
+                if every_child || empty_changed {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::restyle_subtree());
                     }
                 }
                 let old = std::mem::replace(&mut sty.children, children);
+                if !every_child {
+                    position_changed =
+                        children_whose_position_changed(store, id, &old, &sty.children, flags);
+                }
                 self.left_children.extend(
                     old.iter()
                         .copied()
@@ -676,6 +685,12 @@ impl StyleEngine {
         }
         if children_changed && !fresh {
             self.relink_parents.push(id);
+        }
+        // This element's dirty bit, set with its child list, leads the traversal to them.
+        for c in position_changed {
+            if let Some(mut data) = self.sty(c).and_then(|sty| sty.element_data_mut()) {
+                data.hint.insert(RestyleHint::restyle_subtree());
+            }
         }
         for &c in &added {
             if !matches!(store.node(c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
@@ -1182,4 +1197,70 @@ fn same_name(
     sty: &StyNode,
 ) -> bool {
     sty.local == element.local_name || *sty.local == *selector_local_name(store, id, element)
+}
+
+/// The kept element children of `parent` that a change from `old` to `new` children can
+/// make match or stop matching a position selector, given the parent's selector flags:
+/// for `:first-child`, `:last-child` and `:only-child` (`HAS_EDGE_CHILD_SELECTOR`) the
+/// first and last element children before and after, and for sibling combinators,
+/// `:nth-child()` and `:*-of-type` counted from the start
+/// (`HAS_SLOW_SELECTOR_LATER_SIBLINGS`) every element child from the first one whose
+/// position changed, as Gecko's `RestyleManager::RestyleForInsertOrChange` does.
+/// Restyling the parent's whole subtree for these made each append restyle every
+/// earlier child: 20 CSS-in-JS components appended with a read after each took 38-54 ms
+/// under `main > div:first-child` or `main > div + div`, and take 6 and 2.3 ms now, as
+/// with neither rule (t905, release binding).
+fn children_whose_position_changed(
+    store: &DocumentStore,
+    parent: NodeId,
+    old: &[NodeId],
+    new: &[NodeId],
+    flags: selectors::matching::ElementSelectorFlags,
+) -> Vec<NodeId> {
+    use selectors::matching::ElementSelectorFlags as Flags;
+    let later = flags.contains(Flags::HAS_SLOW_SELECTOR_LATER_SIBLINGS);
+    let edge = flags.contains(Flags::HAS_EDGE_CHILD_SELECTOR);
+    if !later && !edge {
+        return Vec::new();
+    }
+    // A removed child can be freed before the flush (`DocumentStore::reclaim_detached`),
+    // and then nothing says whether it was an element. Counting it as one only ends the
+    // common prefix earlier and makes the first and last ids differ, which restyles more.
+    let maybe_element = |c: &&NodeId| {
+        store
+            .node(**c)
+            .map_or(true, |n| matches!(n.kind, NodeKind::Element(_)))
+    };
+    // A kept child resolves, so this is exact for it.
+    let kept_element = |c: &&NodeId| {
+        store
+            .node(**c)
+            .is_ok_and(|n| n.parent == Some(parent) && matches!(n.kind, NodeKind::Element(_)))
+    };
+    let new: Vec<NodeId> = new.iter().filter(maybe_element).copied().collect();
+    let mut out = Vec::new();
+    if later {
+        let same = old
+            .iter()
+            .filter(maybe_element)
+            .zip(&new)
+            .take_while(|(a, b)| a == b)
+            .count();
+        out.extend_from_slice(&new[same..]);
+    }
+    if edge {
+        // The old first and last elements, found among the kept children: a freed id at
+        // either end of `old` may have been text.
+        let old_first = old.iter().find(maybe_element);
+        let old_last = old.iter().rev().find(maybe_element);
+        if old_first != new.first() {
+            out.extend(old.iter().find(kept_element));
+            out.extend(new.first());
+        }
+        if old_last != new.last() {
+            out.extend(old.iter().rev().find(kept_element));
+            out.extend(new.last());
+        }
+    }
+    out
 }
