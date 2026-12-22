@@ -4,8 +4,8 @@
 //! legend when it is the taller.
 
 use taffy::{
-    compute_block_layout, AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree as _,
-    NodeId, RunMode, Size, SizingMode,
+    AvailableSpace, LayoutInput, LayoutOutput, LayoutPartialTree as _, NodeId, RunMode, Size,
+    SizingMode,
 };
 
 use super::tree::{resolve_calc, LayoutPass};
@@ -18,7 +18,7 @@ pub(crate) fn compute(
     inputs: LayoutInput,
 ) -> LayoutOutput {
     use taffy::{CoreStyle as _, MaybeResolve as _, ResolveOrZero as _};
-    let mut output = compute_block_layout(pass, node, inputs, None);
+    let mut output = super::tree::block_layout(pass, node, inputs, None);
     let Some(position) = pass
         .lbox(node)
         .children
