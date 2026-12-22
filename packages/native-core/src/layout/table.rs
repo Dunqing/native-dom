@@ -12,9 +12,10 @@ use style::values::computed::table::CaptionSide;
 use style::values::generics::length::GenericSize;
 use style::values::specified::box_::Display;
 use taffy::{
-    compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput,
-    LayoutOutput, LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, OofCandidates,
-    OofPositioningArea, Point, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
+    compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout,
+    LayoutContainingBlock as _, LayoutInput, LayoutOutput, LayoutPartialTree as _, MaybeMath as _,
+    MaybeResolve as _, NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis,
+    ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
 use stylo_taffy::CopyStyleGetters as _;
@@ -368,7 +369,10 @@ pub(crate) fn compute(
         let mut y = 0.0;
         // Row groups span their rows.
         let mut group_extent: Vec<(u32, f32, f32)> = Vec::new();
+        // Candidates from each row group's rows, from the group's border box.
+        let mut group_candidates: Vec<(u32, OofCandidates)> = Vec::new();
         for (row, height) in rows.iter().zip(&heights) {
+            let mut row_candidates = OofCandidates::new();
             for &(cell, col, span) in &row.cells {
                 let width = cell_width(col, span);
                 let mut out = pass.compute_child_layout(
@@ -381,11 +385,8 @@ pub(crate) fn compute(
                 } else {
                     cell_x(col)
                 };
-                out.oof_candidates.translate(Point {
-                    x: origin.x + x,
-                    y: origin.y + y,
-                });
-                oof_candidates.append(&mut out.oof_candidates);
+                out.oof_candidates.translate(Point { x, y: 0.0 });
+                row_candidates.append(&mut out.oof_candidates);
                 let style = pass.style(node(cell));
                 // The basis the cell's layout used (`cell_inputs`).
                 let padding = style
@@ -416,37 +417,54 @@ pub(crate) fn compute(
                 }
                 None => 0.0,
             };
-            let b = pass.lbox_mut(node(row.row));
-            b.layout = Layout {
-                location: Point {
-                    x: if row.group.is_some() { 0.0 } else { origin.x },
-                    y: if row.group.is_some() {
-                        y - group_y
-                    } else {
-                        origin.y + y
-                    },
+            let location = Point {
+                x: if row.group.is_some() { 0.0 } else { origin.x },
+                y: if row.group.is_some() {
+                    y - group_y
+                } else {
+                    origin.y + y
                 },
-                size: Size {
-                    width: row_width,
-                    height: *height,
-                },
+            };
+            let size = Size {
+                width: row_width,
+                height: *height,
+            };
+            pass.lbox_mut(node(row.row)).layout = Layout {
+                location,
+                size,
                 ..Layout::new()
             };
+            let mut unclaimed = claim_oof(pass, node(row.row), row_candidates, size);
+            unclaimed.translate(location);
+            match row.group {
+                Some(g) => match group_candidates.iter_mut().find(|e| e.0 == g) {
+                    Some(e) => e.1.append(&mut unclaimed),
+                    None => group_candidates.push((g, unclaimed)),
+                },
+                None => oof_candidates.append(&mut unclaimed),
+            }
             y += height + spacing_y;
         }
         for (group, top, bottom) in group_extent {
-            let b = pass.lbox_mut(node(group));
-            b.layout = Layout {
-                location: Point {
-                    x: origin.x,
-                    y: origin.y + top,
-                },
-                size: Size {
-                    width: row_width,
-                    height: bottom - top,
-                },
+            let location = Point {
+                x: origin.x,
+                y: origin.y + top,
+            };
+            let size = Size {
+                width: row_width,
+                height: bottom - top,
+            };
+            pass.lbox_mut(node(group)).layout = Layout {
+                location,
+                size,
                 ..Layout::new()
             };
+            if let Some(i) = group_candidates.iter().position(|e| e.0 == group) {
+                let candidates = group_candidates.swap_remove(i).1;
+                let mut unclaimed = claim_oof(pass, node(group), candidates, size);
+                unclaimed.translate(location);
+                oof_candidates.append(&mut unclaimed);
+            }
         }
         // Empty row groups.
         for g in groups {
@@ -497,15 +515,54 @@ pub(crate) fn compute(
     )
 }
 
+/// Lays out the absolutely positioned boxes from the cells of a row or row group `size`
+/// big that it is the containing block of, as Chromium does for a positioned row, and
+/// returns the others. Rows and row groups have no layout pass of their own, so this
+/// replaces `compute_oof_layout` for them.
+fn claim_oof(
+    pass: &mut LayoutPass<'_>,
+    part: NodeId,
+    candidates: OofCandidates,
+    size: Size<f32>,
+) -> OofCandidates {
+    pass.clear_hoisted_children(part);
+    if candidates.is_empty() {
+        return candidates;
+    }
+    let style = pass.style(part);
+    let (claims, direction) = (style.is_containing_block(), style.direction());
+    if !claims.absolute && !claims.fixed {
+        return candidates;
+    }
+    let result = taffy::compute_oof_layout_for_area(
+        pass,
+        part,
+        candidates.as_slice(),
+        OofPositioningArea {
+            size,
+            offset: Point::ZERO,
+        },
+        direction,
+        claims,
+    );
+    pass.add_hoisted_children(part, &result.hoisted);
+    result.unclaimed
+}
+
 /// A table's output with the absolutely positioned boxes from its cells and captions, which
 /// a positioned table lays out in its padding box (`compute_oof_layout` after this).
 fn with_oof(
     mut output: LayoutOutput,
     inputs: LayoutInput,
     border: taffy::Rect<f32>,
-    candidates: OofCandidates,
+    mut candidates: OofCandidates,
 ) -> LayoutOutput {
     if inputs.run_mode == RunMode::PerformLayout {
+        // In document order, which box indices follow, as their containing block's
+        // hoisted list keeps them: captions, `<thead>` and `<tfoot>` are visited out of it.
+        candidates
+            .as_mut_slice()
+            .sort_by_key(|c| usize::from(c.node));
         output.oof_candidates = candidates;
         output.oof_positioning_area = Some(OofPositioningArea {
             size: Size {
@@ -740,6 +797,16 @@ pub(crate) fn inline_content_inputs(
         (WidthKeyword::Stretch, AvailableSpace::Definite(available)) => available.max(min),
         (WidthKeyword::Stretch, _) => return inputs,
     };
+    // Clamped by `min-width` and `max-width`, which a known width skips in inline layout.
+    let style = pass.style(node);
+    let parent = inputs.parent_size.width;
+    let pb = style.padding().resolve_or_zero(parent, resolve_calc)
+        + style.border().resolve_or_zero(parent, resolve_calc);
+    let [_, min_width, max_width] = content_widths(&style, pb, parent);
+    let border_box = |w: Option<f32>| w.map(|w| w + pb.horizontal_axis_sum());
+    let width = width
+        .maybe_clamp(border_box(min_width), border_box(max_width))
+        .max(min);
     LayoutInput {
         known_dimensions: Size {
             width: Some(width),
