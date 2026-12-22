@@ -4997,3 +4997,118 @@ fn a_collapsing_table_taken_as_a_cell_keeps_its_collapsed_border() {
         }
     }
 }
+
+#[test]
+fn a_baseline_cell_without_in_flow_content_keeps_its_out_of_flow_static_position() {
+    // Measured in Chromium 159: a baseline-aligned cell without in-flow content is shifted
+    // to the row's baseline for the row's height (51), but its out-of-flow boxes keep their
+    // static position at the cell's top. Any in-flow content, an empty block or an empty
+    // line included, moves them with the shift, as a middle or bottom alignment does.
+    let css = "body { margin: 0; font: 16px/1 monospace } td, th { padding: 1px }";
+    let abs = "<div id=ab style='position:absolute'>x</div>";
+    let span = "<span id=ab style='position:absolute'>x</span>";
+    let cases: &[(&str, String, f32, Option<f32>)] = &[
+        ("baseline", abs.to_owned(), 3.0, None),
+        ("baseline", span.to_owned(), 3.0, None),
+        ("baseline", format!(" {abs} "), 3.0, None),
+        (
+            "baseline",
+            "<div id=ab style='position:fixed'>x</div>".to_owned(),
+            3.0,
+            None,
+        ),
+        (
+            "baseline",
+            format!("<div id=in style='height:10px'></div>{abs}"),
+            23.0,
+            Some(13.0),
+        ),
+        (
+            "baseline",
+            format!("{abs}<div id=in style='height:10px'></div>"),
+            13.0,
+            Some(13.0),
+        ),
+        (
+            "baseline",
+            format!("<div id=in></div>{abs}"),
+            23.0,
+            Some(23.0),
+        ),
+        (
+            "baseline",
+            format!("<div id=in>{abs}</div>"),
+            23.0,
+            Some(23.0),
+        ),
+        (
+            "baseline",
+            format!("<div id=in style='display:flex'>{abs}</div>"),
+            23.0,
+            Some(23.0),
+        ),
+        (
+            "baseline",
+            format!("<span id=in></span>{span}"),
+            23.0,
+            Some(23.0),
+        ),
+        ("middle", abs.to_owned(), 27.5, None),
+        ("middle", span.to_owned(), 27.5, None),
+        ("bottom", abs.to_owned(), 52.0, None),
+    ];
+    for (align, content, ab, inner) in cases {
+        let doc = layout(
+            &format!(
+                "<!DOCTYPE html><table><tbody><tr style='vertical-align:{align}'>\
+                 <td id=c1>{content}</td><td style='padding-bottom:30px'><div style='height:20px'></div></td></tr>\
+                 </tbody></table>"
+            ),
+            css,
+        );
+        assert_eq!(doc.rect("c1").3, 51.0, "{align} {content}");
+        assert_eq!(doc.rect("ab").1, *ab, "{align} {content}");
+        if let Some(y) = inner {
+            assert_eq!(doc.rect("in").1, *y, "{align} {content}");
+        }
+    }
+}
+
+#[test]
+fn a_block_level_out_of_flow_box_sits_below_its_line_only_after_content() {
+    // Measured in Chromium 159: a block-level absolutely positioned box's static position
+    // is its line's top unless text, an atomic inline or a span's end comes before it on
+    // the line; collapsible spaces, out-of-flow boxes and span starts don't count.
+    let abs = "<div id=ab style='position:absolute'>x</div>";
+    for (content, y) in [
+        (format!("{abs}y"), 0.0),
+        (format!("y{abs}"), 16.0),
+        (format!(" {abs} y"), 0.0),
+        (format!("<span></span>{abs}y"), 16.0),
+        (
+            format!("<b style='display:inline-block;width:4px;height:4px'></b>{abs}y"),
+            16.0,
+        ),
+        (format!("y<br>{abs}z"), 16.0),
+        (
+            format!("<span style='position:absolute'>q</span>{abs}y"),
+            0.0,
+        ),
+        (format!("<span>{abs}</span>y"), 0.0),
+    ] {
+        let doc = layout(
+            &format!("<!DOCTYPE html><div>{content}</div>"),
+            "body { margin: 0; font: 16px/1 monospace }",
+        );
+        assert_eq!(doc.rect("ab").1, y, "{content}");
+    }
+    // In a middle-aligned cell, the box moves with the cell's lines.
+    let doc = layout(
+        &format!(
+            "<!DOCTYPE html><table><tr><td>{abs}y</td>\
+             <td style='padding-bottom:30px'><div style='height:20px'></div></td></tr></table>"
+        ),
+        "body { margin: 0; font: 16px/1 monospace } td { padding: 1px }",
+    );
+    assert_eq!(doc.rect("ab").1, 3.0 + (49.0 - 16.0) / 2.0);
+}
