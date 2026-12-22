@@ -1,0 +1,14 @@
+{
+  "status": "landed",
+  "sha": "702a7602fd0614ab29b65ce178f5eac7dfde7cda",
+  "gate": "pass: full AGENTS.md gate (fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack, on 702a760 (8735696 rebased cleanly onto main 4fb4487).",
+  "summary": [
+    "Landed 8735696 (wip/perf-2-t948) as 702a760 on main, one push, no rebase conflicts. Files: packages/native-core/src/layout/{tree.rs,replaced.rs}, docs/design/layout-precision.md.",
+    "CI, WPT and CodSpeed all succeeded on 702a760: CI run 51064251450, WPT run https://github.com/Dunqing/native-dom/actions/runs/51064251369, CodSpeed run 51064251429.",
+    "CodSpeed 'getBoundingClientRect after width change' on 702a760: 142.92 ms (gql run 6b2a75fe) vs 145.75 ms on 4fb4487 (run 6b2a700c), -1.9%; 144.2 ms before per the task. CodSpeed marks it untouched (under its threshold), consistent with the measured -2.0% instructions."
+  ],
+  "gotchas": [
+    "CodSpeed's check summary omits absolute times for untouched benchmarks; use the gql.codspeed.io query in board.json with run ids from the compare URL."
+  ],
+  "wip_branch": "wip/perf-2-t949"
+}
