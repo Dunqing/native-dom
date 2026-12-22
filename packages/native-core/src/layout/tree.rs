@@ -825,12 +825,11 @@ pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option
         natural,
         styled_min,
     } = min_width_plan(pass.lbox(child), pass.in_float_context(child))?;
-    // Taffy overstates a min-content width through a compressible replaced box with a
-    // percentage size, so the box is left to Taffy, as before.
+    // Where Taffy overstates the box's min-content width, it is left to Taffy, as before.
     let min_content =
         |space: Option<taffy::AvailableSpace>| space == Some(taffy::AvailableSpace::MinContent);
     if (is_table || min_content(min_keyword) || min_content(width_keyword.map(|(space, _)| space)))
-        && has_compressible_replaced(pass, child)
+        && min_content_overstated(pass, child)
     {
         return None;
     }
@@ -879,15 +878,19 @@ pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option
     min.map(|m| if content_box { (m - pb).max(0.0) } else { m })
 }
 
-/// Whether a box in `node`'s subtree is a replaced box with a percentage `width` or
-/// `max-width`. Its min-content contribution is its size with the percentage resolved
-/// against zero (CSS Sizing 3 §5.2.2, compressible replaced elements; Chromium 159), but
-/// Taffy only caps it where it measures the box, not where the box has a length `width`
-/// (an `<img width>`), so a min-content width measured through it is its natural width.
-fn has_compressible_replaced(pass: &LayoutPass<'_>, node: NodeId) -> bool {
+/// Whether Taffy overstates the min-content width of `node`'s subtree, where Chromium 159
+/// sizes it from less than the content:
+///
+/// - A replaced box with a percentage `width` or `max-width` is compressible: its
+///   min-content contribution resolves the percentage against zero (CSS Sizing 3
+///   §5.2.2). Taffy caps it only where it measures the box, not where the box has a
+///   length `width` (an `<img width>`), so it contributes its natural width.
+/// - A grid item whose `min-width` isn't `auto` contributes that `min-width` to its grid
+///   container's min-content width in Chromium; Taffy measures its content.
+fn min_content_overstated(pass: &LayoutPass<'_>, node: NodeId) -> bool {
     use style::values::generics::length::{GenericMaxSize as M, GenericSize as S};
     let percent = |lp: &style::values::computed::LengthPercentage| lp.to_length().is_none();
-    let mut stack = vec![u32::try_from(usize::from(node)).unwrap_or(NONE)];
+    let mut stack = vec![usize::from(node) as u32];
     while let Some(i) = stack.pop() {
         let b = pass.lbox(NodeId::from(i as usize));
         if b.replaced().is_some() {
@@ -897,6 +900,15 @@ fn has_compressible_replaced(pass: &LayoutPass<'_>, node: NodeId) -> bool {
             {
                 return true;
             }
+        }
+        if b.style.clone_display().inside() == style::values::specified::box_::DisplayInside::Grid
+            && b.children.iter().any(|&c| {
+                let child = pass.lbox(NodeId::from(c as usize));
+                !child.out_of_flow
+                    && !matches!(child.layout_style().get_position().min_width, S::Auto)
+            })
+        {
+            return true;
         }
         stack.extend_from_slice(&b.children);
     }
