@@ -11,13 +11,14 @@
 
 use std::collections::HashMap;
 
+use style::computed_values::border_collapse::T as BorderCollapse;
 use style::computed_values::direction::T as Direction;
 use style::computed_values::table_layout::T as TableLayout;
 use style::properties::ComputedValues;
 use style::servo_arc::Arc;
 use style::values::computed::BorderStyle;
 use style::values::generics::length::GenericSize;
-use style::values::specified::box_::Display;
+use style::values::specified::box_::{Display, DisplayInside};
 
 use super::columns::{from_raw, lu, raw, Column};
 use super::{has_anonymous_cell, Grid};
@@ -255,14 +256,65 @@ impl Edges {
     }
 }
 
-/// Sets the collapsed borders of the cells of each table `tables` names, and of the table.
-/// Returns the boxes whose collapsed borders changed: a moved box among them must not
-/// keep its layout ([`super::super::reuse::carry_over`]). A built box starts without
-/// collapsed borders, so one that stopped being in a collapsing table has none.
-pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) -> Vec<u32> {
+/// Whether box `b`, a child of a table row, takes part in the collapsing border model as a
+/// cell. Chromium wraps any other child, and a replaced element whatever its display, in an
+/// anonymous cell without borders, so it keeps its own borders.
+fn is_cell(b: &LBox) -> bool {
+    b.style.get_box().display == Display::TableCell && b.replaced().is_none()
+}
+
+/// Sets the collapsed borders of the cells of each table in the collapsing border model
+/// among the built tables `tables`, and of the table. A built box starts without collapsed
+/// borders or an alignment shift, but a moved cell keeps those of the table it was in,
+/// which may have stopped collapsing or being a table: with `moved_state` (the previous
+/// tree had either and this build moved boxes from it), the cells outside a collapsing
+/// table lose their borders and those outside any table their shift. Returns the boxes
+/// whose borders or shift changed, of which a moved one must not keep its layout
+/// ([`super::super::reuse::carry_over`]), and whether a box of the tree still has either.
+pub(crate) fn apply(
+    boxes: &mut [LBox],
+    styles: &StyleEngine,
+    tables: &[u32],
+    moved_state: bool,
+) -> (Vec<u32>, bool) {
     let mut changed = Vec::new();
     let mut derived: HashMap<(usize, [u32; 4], bool), Arc<ComputedValues>> = HashMap::new();
+    let mut any = false;
+    if moved_state {
+        // One pass over the tree, only after a tree that had collapsed borders or aligned
+        // cells: most pages have neither, and their builds skip it.
+        for i in 0..boxes.len() {
+            let (border, shift) = (boxes[i].collapsed_border().is_some(), boxes[i].cell_shift());
+            if !border && shift == 0.0 {
+                continue;
+            }
+            let table = table_of(boxes, i);
+            let keep_border = border
+                && (is_table(&boxes[i])
+                    || (is_cell(&boxes[i]) && table.is_some_and(|t| collapses(&boxes[t]))));
+            let keep_shift = shift != 0.0 && table.is_some();
+            any |= keep_border || keep_shift;
+            if keep_border == border && keep_shift == (shift != 0.0) {
+                continue;
+            }
+            let rare = boxes[i].rare_mut();
+            if !keep_border {
+                // Only the collapsed borders gave a cell's box a layout style: a replaced
+                // box, which has its own, never gets them (`is_cell`).
+                rare.collapsed_border = None;
+                rare.layout_style = None;
+            }
+            if !keep_shift {
+                rare.cell_shift = 0.0;
+            }
+            changed.push(i as u32);
+        }
+    }
     for &table in tables {
+        if !collapses(&boxes[table as usize]) {
+            continue;
+        }
+        any = true;
         let children = boxes[table as usize].children.clone();
         let grid = Grid::of(boxes, &children);
         let table_style = boxes[table as usize].style.clone();
@@ -327,7 +379,11 @@ pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) ->
         };
         // Cells, rows, row groups, columns, column groups and the table, in that order.
         for (r, row) in grid.rows.iter().enumerate() {
-            for cell in &row.cells {
+            for cell in row
+                .cells
+                .iter()
+                .filter(|c| is_cell(&boxes[c.cell as usize]))
+            {
                 let style = boxes[cell.cell as usize].style.clone();
                 edges.merge_box(r, cell.col, cell.rows, cell.span, &style, true);
             }
@@ -367,6 +423,19 @@ pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) ->
 
         for (r, row) in grid.rows.iter().enumerate() {
             for cell in &row.cells {
+                if !is_cell(&boxes[cell.cell as usize]) {
+                    // A moved box may have been a cell.
+                    set(
+                        boxes,
+                        styles,
+                        &mut derived,
+                        &mut changed,
+                        cell.cell,
+                        None,
+                        false,
+                    );
+                    continue;
+                }
                 let half = edges.half_borders(r, cell.col, cell.rows, cell.span);
                 set(
                     boxes,
@@ -390,7 +459,34 @@ pub(crate) fn apply(boxes: &mut [LBox], styles: &StyleEngine, tables: &[u32]) ->
             true,
         );
     }
-    changed
+    (changed, any)
+}
+
+fn is_table(b: &LBox) -> bool {
+    b.style.get_box().display.inside() == DisplayInside::Table
+}
+
+fn collapses(b: &LBox) -> bool {
+    b.style.get_inherited_table().border_collapse == BorderCollapse::Collapse
+}
+
+/// The table box `child`, a child of a row, is in: directly in the row's table or in a row
+/// group of it. `None` when its parent isn't a row of a table (it was moved out of one).
+pub(super) fn table_of(boxes: &[LBox], child: usize) -> Option<usize> {
+    let parent = |i: usize| {
+        let p = boxes[i].parent as usize;
+        (p < boxes.len()).then_some(p)
+    };
+    let display = |i: usize| boxes[i].style.get_box().display;
+    let row = parent(child).filter(|&r| display(r) == Display::TableRow)?;
+    let mut table = parent(row)?;
+    if matches!(
+        display(table),
+        Display::TableRowGroup | Display::TableHeaderGroup | Display::TableFooterGroup
+    ) {
+        table = parent(table)?;
+    }
+    (is_table(&boxes[table]) && boxes[table].replaced().is_none()).then_some(table)
 }
 
 /// A `<col>` or `<colgroup>` box of a table.

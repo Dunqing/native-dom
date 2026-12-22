@@ -33,7 +33,7 @@ pub(super) fn build(
 ) -> Moved {
     engine.boxes.clear();
     engine.node_box.clear();
-    engine.collapsed_tables.clear();
+    engine.built_tables.clear();
     let root = store.document_element();
     let Some(style) = styles.computed_values(store, root) else {
         return Moved::default();
@@ -132,10 +132,8 @@ impl Builder<'_> {
         if !self.query
             && b.replaced().is_none()
             && b.style.get_box().display.inside() == DisplayInside::Table
-            && b.style.get_inherited_table().border_collapse
-                == style::computed_values::border_collapse::T::Collapse
         {
-            self.engine.collapsed_tables.push(index);
+            self.engine.built_tables.push(index);
         }
         self.engine.boxes.push(b);
         if self.old.is_some() {
