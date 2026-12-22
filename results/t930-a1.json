@@ -1,0 +1,8 @@
+{
+  "status": "landed",
+  "sha": "b61b71d03796aeb0f6e59b27c780ca83a72b0a81",
+  "gate": "Full gate + native-core commands + release:packages:pack passed on b61b71d (dbabd94 rebased cleanly on main f5d9d86). Main CI https://github.com/Dunqing/native-dom/actions/runs/51027201818 success; WPT https://github.com/Dunqing/native-dom/actions/runs/51027201808 success; CodSpeed run 51027201755 success, but its Performance Analysis check reports 1 regression.",
+  "summary": "Landed t890 (4 commits) plus t929's 3 fixes, the head t934 reviewed (dbabd94), as 7369502..b61b71d on main. No conflicts, no code change beyond the rebase. t913 not included. CodSpeed: 'getBoundingClientRect after width change' 139 ms -> 144.3 ms (-3.69%), 31 untouched; CodSpeed warns that this benchmark's base and head ran on different hardware and software, so it may be environment. t934's screen (835859b vs dbabd94, runs=3) showed no CHANGED counters. The second flex-row layout pass for viewBox-only svgs (996da22/b61b71d) is the plausible code cause if it reproduces.",
+  "gotchas": "CodSpeed compare: https://app.codspeed.io/Dunqing/native-dom/runs/compare/6b2a40819f79998f7b3523e1..6b2a4974dfa6ab497ab5fa72 . Worth checking on the next main run whether the -3.69% persists before queuing a follow-up.",
+  "wip_branch": "wip/perf-2-t930"
+}
