@@ -2,7 +2,7 @@
  "id": "t892",
  "title": "Stylo: restart CSS animations after display:none; border/outline shorthand serialization",
  "depends_on": [
-  "t875"
+  "t900"
  ],
  "files": [
   "packages/native-core/src/stylo/",
