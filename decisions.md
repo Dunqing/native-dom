@@ -1213,3 +1213,5 @@ Decision (2026-12-22 ~01:15 UTC, r22, performance exploration): the user said, q
 Coordinator's precaution (2026-12-22, r22; not a decision by the user, who can lift it): until v0.0.14 is tagged, workers don't push to main, because main's head is the release candidate t854 is re-auditing. They push gated work to wip/perf-2-<id> and report `blocked` with the plan "land <sha> on main after v0.0.14".
 
 Decision (2026-12-22 ~01:22 UTC, r22): the coordinator asked: "Should v0.0.14 wait until we know what's slowing Directus down?" The user answered: "Wait for Directus". v0.0.14 waits until t855 finds the cause of the Directus realmPool() slowdown (and, as before, for t854's go or no-go); the user then decides whether a fix goes in before the release. This does not approve landing any fix or lift the landing hold.
+
+2026-12-22 ~02:10 UTC (r22 pass 7): the landing hold (coordinator's precaution, not a user decision; the user can lift it) also covers t862 and its review t863, the fixes for the two non-blocking 9b60e45 findings from t854's re-audit: gated work goes to wip/perf-2-<id> and lands after v0.0.14 is tagged.
