@@ -1,0 +1,92 @@
+diff --git a/packages/native-core/src/stylo/engine/animation.rs b/packages/native-core/src/stylo/engine/animation.rs
+index ee7ff55..d371eb4 100644
+--- a/packages/native-core/src/stylo/engine/animation.rs
++++ b/packages/native-core/src/stylo/engine/animation.rs
+@@ -1265,6 +1265,87 @@ mod tests {
+         assert_eq!(doc.events(), ["animationstart:h:0", "animationstart:w:0"]);
+     }
+ 
++    #[test]
++    fn probe_t920_nested_hidden_ancestor() {
++        let mut doc = Doc::new(
++            "<section id=p><div><div id=a></div></div></section>",
++            "#a::before { content: 'x'; display: block; animation: h 1s linear forwards } \
++             .hide { display: none } .hide.red { color: red }",
++        );
++        doc.at(2.0);
++        assert_eq!(doc.events(), ["animationstart:h:0", "animationend:h:1"]);
++        doc.set("p", "class", "hide");
++        doc.set("p", "class", "hide red");
++        assert!(doc.events().is_empty());
++        assert!(doc.engine.css_animations(&doc.store, true).is_empty());
++        doc.set("p", "class", "");
++        assert_eq!(doc.events(), ["animationstart:h:0"]);
++        // Hidden ancestor and hidden host at once.
++        doc.at(2.5);
++        doc.set("p", "class", "hide");
++        doc.set("a", "class", "hide");
++        assert_eq!(doc.events(), ["animationcancel:h:0.5"]);
++        doc.set("p", "class", "");
++        assert!(doc.events().is_empty());
++        doc.set("a", "class", "");
++        assert_eq!(doc.events(), ["animationstart:h:0"]);
++    }
++
++    #[test]
++    fn probe_t920_display_contents_host() {
++        let mut doc = Doc::new(
++            "<div id=a class=c></div>",
++            "#a::before { content: 'x'; display: block; animation: h 1s linear forwards } \
++             .c { display: contents } .hide { display: none }",
++        );
++        doc.at(2.0);
++        assert_eq!(doc.events(), ["animationstart:h:0", "animationend:h:1"]);
++        // contents -> contents restyle keeps it.
++        doc.set("a", "title", "t");
++        assert!(doc.events().is_empty());
++        assert_eq!(doc.engine.css_animations(&doc.store, true).len(), 1);
++        doc.set("a", "class", "hide");
++        doc.set("a", "class", "c");
++        assert_eq!(doc.events(), ["animationstart:h:0"]);
++        // none -> block from contents
++        doc.at(3.5);
++        doc.events();
++        doc.set("a", "class", "hide");
++        doc.set("a", "class", "");
++        assert_eq!(doc.events(), ["animationstart:h:0"]);
++    }
++
++    #[test]
++    fn probe_t920_no_transition_on_show() {
++        let mut doc = Doc::new(
++            "<div id=a></div>",
++            "#a::before { content: 'x'; display: block; width: 10px; transition: width 1s linear } \
++             #a.hide { display: none } #a.hide::before { width: 50px }",
++        );
++        doc.set("a", "class", "hide");
++        doc.at(1.0);
++        doc.events();
++        doc.set("a", "class", "");
++        let events = doc.events();
++        assert!(events.is_empty(), "{events:?}");
++        let a = doc.id("a");
++        assert_eq!(doc.engine.pseudo_value(&doc.store, a, "::before", "width").unwrap(), "10px");
++    }
++
++    #[test]
++    fn probe_t920_pseudo_without_animation_on_show() {
++        let mut doc = Doc::new(
++            "<div id=a></div>",
++            "#a::before { content: 'x' } #a { animation: w 1s } .hide { display: none }",
++        );
++        doc.at(2.0);
++        doc.events();
++        doc.set("a", "class", "hide");
++        doc.set("a", "class", "");
++        assert_eq!(doc.events(), ["animationstart:w:0"]);
++        assert_eq!(doc.engine.css_animations(&doc.store, true).len(), 1);
++    }
++
+     #[test]
+     fn events_have_their_elapsed_times() {
+         let mut doc = Doc::new(

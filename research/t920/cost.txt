@@ -1,0 +1,21 @@
+element.getAnimations() median per call (5 batches of 200), release bindings, Node 22, 4-core container,
+3 interleaved rounds per side. n <p> elements with an ended `animation: g 1ms` (no fill), one
+`.i { animation: g 1s infinite <fill> }` whose object is held, and a `.s` spinner (fill none,
+its object made by the same listing, so `holding` is true in both fill cases).
+
+side  n     heldFill   round1   round2   round3   (us)
+base  0     none       13.8     14.5     13.8
+base  0     forwards   11.3     11.3     11.1
+base  200   none       11.4     11.5     10.2
+base  200   forwards   10.9     10.6     10.6
+base  1000  none       21.4     21.1     20.7
+base  1000  forwards   20.5     23.3     20.3
+head  0     none       14.8     14.6     13.5
+head  0     forwards   11.7     11.9     19.1
+head  200   none      332.4    334.0    328.4
+head  200   forwards  321.7    321.0    322.8
+head  1000  none     1750.2   1764.4   1795.2
+head  1000  forwards 1780.1   1787.8   1880.8
+
+base = f58785e, head = 3b40b04 (wip/perf-2-t919). n=5000 on head didn't finish within the
+test's 5 s timeout in an earlier run (base: 225-313 us).
