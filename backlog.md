@@ -726,3 +726,11 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 ## From t957, 2026-12-22 (candidate, recorded, not queued)
 
 - A ratio-only svg with horizontal % padding differs from Chromium 159 on fresh layout (brief repro with the svg `padding:0 5%`, row `padding:0 10%`, wrapper 400px): native-dom 239.09x119.55, Chromium 245.77x106.88. The ratio is applied to the border box and the padding resolves differently. Predates t957; v0.0.14 not checked.
+
+## From t937, 2026-12-22 (candidates, recorded, not queued)
+
+- Collapsing tables with huge span products allocate a dense rows x columns border grid, copied whole on each column growth: 100 `td colspan=1000` over 1,000 bordered rows takes 2.9 s on 091d3c8 vs 27 ms on base (Chromium 159 crashes); 200 rows of `rowspan=65534 colspan=1000` takes 65.7 s vs 5 ms on base and 28.8 s in Chromium. Idea: grow a storage stride geometrically, or keep edges sparse.
+- A row child that isn't a cell gets no share of the row, column and table edges; Chromium's anonymous cell takes half. Not new.
+- table-layout:fixed collapsing table with colspan=99999 cells: widths 250/248.5 vs Chromium 234.4/264.1. `colgroup span=4` with borders plus an empty tbody: cells 2px narrower.
+- No anonymous table around orphan table parts, and `img` with display:table-cell in a row is sized as a cell; same on 305a1f1.
+- `rowspan=0` over 3,000 rows takes 112 ms (Chromium 165 ms).

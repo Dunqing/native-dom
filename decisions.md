@@ -1369,3 +1369,7 @@ For whoever resumes it:
 Coordinator's instruction (not a user quote). A fix a reviewer writes gets its own review by another session before it lands, unless it is a small correction of a few lines; a new mechanism or API is never small. It applies to every landing task, including t943, t954 and t959.
 
 So: t952 (landing 1c44b6e, t951's own fix, about 80 lines with a new napi call) was stopped before any code and is postponed until after v0.0.15; t960 reviews aea70db..1c44b6e then, by another session. t937's own fixes (44ffb59, 091d3c8, not small) get review t961 before t943 lands.
+
+## 2026-12-22 ~13:27 UTC (r22 pass 82): t961 is the last review round of t937's fixes
+
+Coordinator's instruction (not a user quote). t961 reviews 44ffb59 and 091d3c8 only, one round, the last one. Must-fix means worse than main or wrong after a relayout; on one, it reports and stops, and the coordinator decides with the user. t943 then lands the reviewed, rebased head; one landing at a time.
