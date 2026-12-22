@@ -3616,7 +3616,8 @@ fn table_width_keywords_size_the_table() {
     }
 }
 
-/// `min-width` and `max-width` clamp a table's width, never below its columns' minimum.
+/// `min-width` and `max-width` clamp a table's width, never below its columns' minimum, also
+/// one with inline content and a width keyword.
 // Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
 #[test]
 fn min_and_max_width_clamp_a_table() {
@@ -3701,6 +3702,18 @@ fn min_and_max_width_clamp_a_table() {
                 ("a", (0.0, 0.0, 150.0, 20.0)),
             ],
         ),
+        (
+            "<div style='width:300px'><div id=f style='display:table;width:max-content;max-width:150px;font-size:0;padding:5px;box-sizing:border-box'><u></u> <u></u> <u></u></div></div>",
+            &[
+                ("f", (0.0, 0.0, 150.0, 40.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><div id=f style='display:table;width:min-content;min-width:150px;font-size:0;border:2px solid'><u></u> <u></u></div></div>",
+            &[
+                ("f", (0.0, 0.0, 154.0, 24.0)),
+            ],
+        ),
     ];
     for (html, expected) in cases {
         let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_WIDTH_CSS);
@@ -3753,8 +3766,8 @@ fn a_table_without_columns_has_no_border_spacing() {
 }
 
 /// Absolutely positioned boxes in cells and captions reach their containing block through the
-/// table (they were 0x0), and a positioned table contains them in its border box less its
-/// borders, captions included.
+/// table (they were 0x0): a positioned row or row group, or the table, which contains them in
+/// its border box less its borders, captions included.
 // Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
 #[test]
 fn absolutely_positioned_boxes_in_table_cells_and_captions() {
@@ -3825,6 +3838,30 @@ fn absolutely_positioned_boxes_in_table_cells_and_captions() {
                 ("t", (0.0, 0.0, 142.0, 18.0)),
                 ("a", (4.0, 4.0, 100.0, 10.0)),
                 ("x", (74.0, 14.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative;height:5px'></div><div style='position:relative'><table id=t style='border-spacing:4px'><tr><td><i></i></td></tr><tr id=r style='position:relative'><td><i></i></td><td><i></i><div id=x style='position:absolute;top:0;left:0'><i></i></div><div id=y style='position:absolute;bottom:0;right:0'><i></i></div></td></tr></table></div>",
+            &[
+                ("t", (0.0, 5.0, 72.0, 32.0)),
+                ("r", (4.0, 23.0, 64.0, 10.0)),
+                ("x", (4.0, 23.0, 30.0, 10.0)),
+                ("y", (38.0, 23.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative'><table id=t style='border-spacing:4px'><tr><td><i></i></td></tr><tbody id=g style='position:relative'><tr><td><i></i></td></tr><tr><td><i></i></td><td><i></i><div id=x style='position:absolute;top:0;left:0'><i></i></div></td></tr></tbody></table></div>",
+            &[
+                ("t", (0.0, 0.0, 72.0, 46.0)),
+                ("g", (4.0, 18.0, 64.0, 24.0)),
+                ("x", (4.0, 18.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative'><table id=t style='border-spacing:4px'><tbody style='transform:translateX(0)'><tr><td><i></i></td><td><i></i><div id=x style='position:absolute;top:0;right:0'><i></i></div></td></tr></tbody></table></div>",
+            &[
+                ("t", (0.0, 0.0, 72.0, 18.0)),
+                ("x", (38.0, 4.0, 30.0, 10.0)),
             ],
         ),
     ];
