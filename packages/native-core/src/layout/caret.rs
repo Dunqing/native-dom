@@ -6,11 +6,15 @@
 //! As in Chromium, the caret goes to the caret position nearest its x on the line after or
 //! before its own, in the next or previous inline formatting context in document order once
 //! its own has no such line. Positions inside an atomic inline (an image) go before it, as
-//! Chromium's hit test places a point above a replaced box shorter than the line.
+//! Chromium's hit test places a point above a replaced box shorter than the line. Only
+//! leaves as editable as the caret give positions (`docs/design/editing.md`).
+
+use std::cell::Cell;
 
 use super::build;
 use super::inline::{place_lines, transform_text, Atom, AtomKind, PlacedLines, TextSource};
 use super::text::FontMetrics;
+use super::text_geometry::is_editable;
 use super::{Kind, LayoutEngine, NONE};
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, NodeId, NodeKind};
@@ -30,7 +34,9 @@ pub enum LineMove {
     /// To this DOM point.
     To(NodeId, u32),
     /// Nowhere: the caret is on the first (moving back) or last line. With the start (or
-    /// end) of its line, where Chromium moves it.
+    /// end) of its line, where Chromium moves it, or `None` for the start (end) of the
+    /// editing host: Chromium's move when the line before (after) the caret's in its block
+    /// has no position as editable as the caret.
     Edge(Option<(NodeId, u32)>),
 }
 
@@ -96,6 +102,9 @@ impl LayoutEngine {
     ) -> Option<(LineMove, f32)> {
         let (mut context, located) = self.locate(store, styles, node, offset, downstream)?;
         let x = x.unwrap_or(located.x);
+        // As in Chromium, the caret goes only to leaves as editable as its own node. Under
+        // designMode, which `is_editable` doesn't read, to all of them, as before.
+        let editable = (!store.design_mode()).then(|| is_editable(store, node));
         // Just past the end (or before the start) of the caret's line: a finite x, as
         // every candidate is infinitely far from an infinite one.
         let (first, last) = context.placed.lines[located.line];
@@ -110,12 +119,15 @@ impl LayoutEngine {
                 .fold(f32::INFINITY, f32::min)
                 - 1.0
         };
-        let edge = match context.point_at(store, located.line, far) {
+        let edge = match context.point_in(store, located.line, far, editable) {
             Some(Hit::Point(node, offset)) => Some((node, offset)),
             Some(Hit::Atomic(_, before)) => Some(before),
             None => None,
         };
         let mut line = Some(located.line);
+        // Past the caret's own context, lines without such a leaf are passed over, as
+        // Chromium goes to the line of the next (previous) one.
+        let mut pass_over = false;
         loop {
             // The lines after (or before) `line` in this context, or all of them.
             let lines = context.placed.lines.len();
@@ -126,10 +138,19 @@ impl LayoutEngine {
                 (None, false) => (0..lines).rev().collect(),
             };
             for l in order {
-                if let Some(point) = self.point_on_line(store, styles, &context, l, x, forward) {
+                if let Some(point) =
+                    self.point_on_line(store, styles, &context, l, x, forward, editable)
+                {
                     return Some((LineMove::To(point.0, point.1), x));
                 }
+                // The next (previous) line of its own context has only leaves of another
+                // editability (a contenteditable=false widget): Chromium finds no line and
+                // goes to the end (start) of the editing host.
+                if !pass_over && context.point_at(store, l, x).is_some() {
+                    return Some((LineMove::Edge(None), x));
+                }
             }
+            pass_over = true;
             // Out of an atomic inline (an inline-block): the lines after (before) its own. Out
             // of an absolutely positioned box in inline content: from the line where it
             // would be, as Chromium continues with the content after it.
@@ -164,8 +185,10 @@ impl LayoutEngine {
         Some((LineMove::Edge(edge), x))
     }
 
-    /// The caret position nearest `x` on line `line` of `context`; one over an atomic inline
-    /// with lines of its own is on its first (`forward`) or last line.
+    /// The caret position nearest `x` on line `line` of `context` in a leaf whose editability
+    /// is `editable` (`None`: any); one over an atomic inline with lines of its own is on its
+    /// first (`forward`) or last line.
+    #[allow(clippy::too_many_arguments)]
     fn point_on_line(
         &mut self,
         store: &DocumentStore,
@@ -174,8 +197,9 @@ impl LayoutEngine {
         line: usize,
         x: f32,
         forward: bool,
+        editable: Option<bool>,
     ) -> Option<(NodeId, u32)> {
-        match context.point_at(store, line, x)? {
+        match context.point_in(store, line, x, editable)? {
             Hit::Point(node, offset) => Some((node, offset)),
             Hit::Atomic(atomic, before) => {
                 let inner = self.inner_contexts(atomic);
@@ -195,7 +219,7 @@ impl LayoutEngine {
                     }
                     for l in order {
                         if let Some(point) =
-                            self.point_on_line(store, styles, &inner, l, x, forward)
+                            self.point_on_line(store, styles, &inner, l, x, forward, editable)
                         {
                             return Some(point);
                         }
@@ -537,8 +561,23 @@ impl Context {
     /// one at the same x, and the later of two text positions (as a hit test finds the box
     /// starting there). A point over an atomic inline is before it.
     pub(super) fn point_at(&self, store: &DocumentStore, line: usize, x: f32) -> Option<Hit> {
+        self.point_in(store, line, x, None)
+    }
+
+    /// [`Self::point_at`] over the leaves (text, `<br>`s and atomic inlines) whose
+    /// editability is `editable`, or over all of them with `None`. As in Chromium, a point
+    /// halfway across left-out content goes after it.
+    fn point_in(
+        &self,
+        store: &DocumentStore,
+        line: usize,
+        x: f32,
+        editable: Option<bool>,
+    ) -> Option<Hit> {
         const EPSILON: f32 = 0.01;
         let (start, end) = self.placed.lines[line];
+        // Whether a leaf was left out since the best position.
+        let left_out = Cell::new(false);
         // (distance, x, is text, node, offset)
         let mut best: Option<(f32, f32, bool, NodeId, u32)> = None;
         let mut consider = |cx: f32, text: bool, node: NodeId, offset: u32| {
@@ -551,14 +590,23 @@ impl Context {
                             // At one x, text before an element, and of two text positions
                             // the later unless the point is left of them (it is then in
                             // the earlier one's text); halfway between two, the earlier
-                            // (Chromium).
+                            // (Chromium), or the later across left-out content.
                             && ((text && !t)
+                                || left_out.get()
                                 || (text == t && (cx - bx).abs() <= EPSILON && x >= cx - EPSILON)))
                 }
             };
             if better {
                 best = Some((distance, cx, text, node, offset));
+                left_out.set(false);
             }
+        };
+        let kept = |node: NodeId| {
+            let kept = editable.is_none_or(|e| is_editable(store, node) == e);
+            if !kept {
+                left_out.set(true);
+            }
+            kept
         };
         for k in start..end {
             if self.placed.hanging[k] {
@@ -572,6 +620,9 @@ impl Context {
                     let Ok(NodeKind::Text(text)) = store.node(source.node).map(|d| &d.kind) else {
                         continue;
                     };
+                    if !kept(source.node) {
+                        continue;
+                    }
                     let left = self.x_of(k);
                     let mut offset = source.start;
                     consider(left, true, source.node, offset);
@@ -587,17 +638,25 @@ impl Context {
                 }
                 AtomKind::Break => {
                     if let Some(source) = &self.sources[k] {
-                        consider(self.x_of(k), true, source.node, source.start);
-                    } else if let Some((parent, index)) =
-                        self.nodes[k].and_then(|n| place(store, n))
-                    {
-                        consider(self.x_of(k), false, parent, index);
+                        if kept(source.node) {
+                            consider(self.x_of(k), true, source.node, source.start);
+                        }
+                    } else if let Some(node) = self.nodes[k] {
+                        if let Some((parent, index)) = place(store, node).filter(|_| kept(node)) {
+                            consider(self.x_of(k), false, parent, index);
+                        }
                     }
                 }
                 AtomKind::Atomic if !self.placed.out_of_flow[k] => {
-                    let Some((parent, index)) = self.nodes[k].and_then(|n| place(store, n)) else {
+                    let Some(node) = self.nodes[k] else {
                         continue;
                     };
+                    let Some((parent, index)) = place(store, node) else {
+                        continue;
+                    };
+                    if !kept(node) {
+                        continue;
+                    }
                     let before = self.text_before(k).unwrap_or((parent, index));
                     let (left, right) = (self.x_of(k), self.x_of(k) + self.placed.advances[k]);
                     // Chromium finds the box at its right edge too.

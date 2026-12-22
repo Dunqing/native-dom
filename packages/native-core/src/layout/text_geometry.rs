@@ -652,7 +652,7 @@ impl Context {
 /// Whether `node` is editable by its own or its nearest HTML ancestor's `contenteditable`
 /// attribute, as HTMLElement's `isContentEditable` reads it (not `designMode`, which the
 /// runtime keeps).
-fn is_editable(store: &DocumentStore, node: NodeId) -> bool {
+pub(super) fn is_editable(store: &DocumentStore, node: NodeId) -> bool {
     let mut current = Some(node);
     while let Some(id) = current {
         let Ok(data) = store.node(id) else {

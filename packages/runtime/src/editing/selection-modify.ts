@@ -389,7 +389,8 @@ export function caretLine(
  * `x` (null: its own x) on the next or previous line, and the x used; null without layout
  * or when the caret is on no line. As in Chromium, past the last line in the editing host
  * (or the body) the caret goes to the end of its line, and before the first to its start;
- * when that line's position is outside the host (an inline host), to the host's end (start).
+ * when that line's position is outside the host (an inline host), or the next (previous)
+ * line has no position as editable as the caret, to the host's end (start).
  */
 export function moveByLine(
   document: Document,
@@ -428,8 +429,9 @@ export function moveByLine(
       ? { point: { node: edge, offset: moved.edgeOffset }, x: moved.x }
       : toScopeEdge();
   }
-  const end = moveCaret(document, node, offset, forward, "lineboundary");
-  return end ? { point: end, x: moved.x } : null;
+  // Without one (the next line holds only content of another editability, such as a
+  // contenteditable=false widget): the scope's end (start), as in Chromium.
+  return toScopeEdge();
 }
 
 function moveIndex(
@@ -459,8 +461,18 @@ function moveIndex(
       }
       return target;
     }
-    case "documentboundary":
-      return forward ? length : 0;
+    case "documentboundary": {
+      if (!forward) {
+        return 0;
+      }
+      // Before the boundary that closes the scope's last block: Chromium's canonical
+      // end is the last caret position in that block, not the scope's end.
+      let target = length;
+      while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
+        target--;
+      }
+      return target;
+    }
   }
 }
 
