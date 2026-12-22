@@ -159,6 +159,7 @@ impl LayoutPass<'_> {
             return output;
         }
         if b.inline.is_some() {
+            let inputs = super::table::inline_content_inputs(self, node, inputs);
             return super::inline::compute(self, node, inputs);
         }
         if self.lbox(node).style.clone_display().inside()
