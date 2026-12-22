@@ -642,6 +642,27 @@ const CASES: Case[] = [
     steps: [["move forward", [[0], 3], [[0], 3]]]
   },
   {
+    // A last block holding only a widget: the host's end, after the widget.
+    name: "widget-last-block",
+    html: '<div contenteditable style="width:300px"><p>ab</p><p><span contenteditable="false">chip</span></p><p><span contenteditable="false">w2</span></p></div>',
+    start: [[0, 0, 0], 1],
+    steps: [["move forward", [[0, 2], 1], [[0, 2], 1]]]
+  },
+  {
+    // The same with content after the host, which the move doesn't reach.
+    name: "widget-last-block-content-after",
+    html: '<div contenteditable style="width:300px"><p>ab</p><p><span contenteditable="false">chip</span></p></div><p>static after</p><p>more static</p>',
+    start: [[0, 0, 0], 1],
+    steps: [["move forward", [[0, 1], 1], [[0, 1], 1]]]
+  },
+  {
+    // A first block holding only a widget: the host's start, before the widget.
+    name: "widget-first-block",
+    html: '<div contenteditable style="width:300px"><p><span contenteditable="false">chip</span></p><p>ab</p></div>',
+    start: [[0, 1, 0], 1],
+    steps: [["move backward", [[0, 0], 0], [[0, 0], 0]]]
+  },
+  {
     // An inline-block's line ending with a widget, on the host's last line: the host's end.
     name: "widget-in-inline-block",
     html: '<div contenteditable style="width: 300px">x<br><span style="display:inline-block">ab <span contenteditable=false>w</span></span>cd</div>',

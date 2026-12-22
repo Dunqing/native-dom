@@ -434,6 +434,28 @@ export function moveByLine(
   return toScopeEdge();
 }
 
+// Whether the scope's rendered content ends inside a block-level table.
+function endsInTable(model: TextModel): boolean {
+  let node = model.scope.lastChild;
+  while (node) {
+    if (node.nodeType === ELEMENT_NODE) {
+      const display = model.getStyle(node as Element).display;
+      if (display === "table") {
+        return true;
+      }
+      if (display !== "none") {
+        node = node.lastChild;
+        continue;
+      }
+    } else if (isTextNode(node) && /[^ \t\n\r\f]/.test((node as unknown as { data: string }).data)) {
+      return false;
+    }
+    // Hidden elements, white space and comments render nothing.
+    node = node.previousSibling;
+  }
+  return false;
+}
+
 function moveIndex(
   model: TextModel,
   index: number,
@@ -466,8 +488,12 @@ function moveIndex(
         return 0;
       }
       // Before the boundary that closes the scope's last block: Chromium's canonical
-      // end is the last caret position in that block, not the scope's end.
+      // end is the last caret position in that block, not the scope's end. After a table
+      // that ends the scope, it is after the table, not in its last cell.
       let target = length;
+      if (endsInTable(model)) {
+        return target;
+      }
       while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
         target--;
       }

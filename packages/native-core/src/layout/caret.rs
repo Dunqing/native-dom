@@ -106,6 +106,9 @@ impl LayoutEngine {
         // caret in non-editable content, or under designMode, which `is_editable` doesn't
         // read, goes to any leaf.
         let editable = (!store.design_mode() && is_editable(store, node)).then_some(true);
+        // Its editing host, which the runtime clamps the move to: the search for a line
+        // stops there rather than going on through the rest of the document.
+        let host = editable.map(|_| editing_host(store, node));
         // Just past the end (or before the start) of the caret's line: a finite x, as
         // every candidate is infinitely far from an infinite one.
         let (first, last) = context.placed.lines[located.line];
@@ -133,6 +136,8 @@ impl LayoutEngine {
         // Past the caret's own context, lines without such a leaf are passed over, as
         // Chromium goes to the line of the next (previous) one.
         let mut pass_over = false;
+        // Whether such a line holding content of another editability was passed over.
+        let mut passed_over = false;
         loop {
             // The lines after (or before) `line` in this context, or all of them.
             let lines = context.placed.lines.len();
@@ -151,8 +156,11 @@ impl LayoutEngine {
                 // The next (previous) line of its own context has only leaves of another
                 // editability (a contenteditable=false widget): Chromium finds no line and
                 // goes to the end (start) of the editing host.
-                if !pass_over && context.point_at(store, l, x).is_some() {
-                    return Some((LineMove::Edge(None), x));
+                if context.point_at(store, l, x).is_some() {
+                    if !pass_over {
+                        return Some((LineMove::Edge(None), x));
+                    }
+                    passed_over = true;
                 }
             }
             pass_over = true;
@@ -180,12 +188,27 @@ impl LayoutEngine {
             }
             // Then the next (or previous) context in document order.
             match self.adjacent_context(store, styles, context.root, forward) {
+                // Out of the editing host: it has no line with an editable leaf left.
+                Some(next)
+                    if host.is_some_and(|host| {
+                        !self
+                            .box_node(next.root)
+                            .is_some_and(|n| is_inclusive_descendant(store, n, host))
+                    }) =>
+                {
+                    break
+                }
                 Some(next) => {
                     context = next;
                     line = None;
                 }
                 None => break,
             }
+        }
+        // Past lines with only left-out content (a block holding only a widget) up to the
+        // host's last (first) line: Chromium finds no line and goes to the host's end (start).
+        if passed_over {
+            return Some((LineMove::Edge(None), x));
         }
         Some((LineMove::Edge(edge), x))
     }
@@ -271,6 +294,18 @@ impl LayoutEngine {
                     return Some(point);
                 }
             }
+        }
+        None
+    }
+
+    /// The node of box `b`, or of its nearest ancestor box with one (an anonymous box).
+    fn box_node(&self, mut b: u32) -> Option<NodeId> {
+        while b != NONE {
+            let lbox = &self.boxes[b as usize];
+            if lbox.node.is_some() {
+                return lbox.node;
+            }
+            b = lbox.parent;
         }
         None
     }
@@ -798,6 +833,20 @@ fn child_index(store: &DocumentStore, node: NodeId) -> u32 {
         sibling = store.node(s).ok().and_then(|d| d.previous_sibling);
     }
     index
+}
+
+/// The editing host of editable `node`: its highest inclusive ancestor that is editable.
+fn editing_host(store: &DocumentStore, node: NodeId) -> NodeId {
+    let mut host = node;
+    let mut current = store.node(node).ok().and_then(|d| d.parent);
+    while let Some(id) = current {
+        if !is_editable(store, id) {
+            break;
+        }
+        host = id;
+        current = store.node(id).ok().and_then(|d| d.parent);
+    }
+    host
 }
 
 /// Whether `node` is `ancestor` or inside it.
