@@ -4462,6 +4462,16 @@ fn collapsed_borders_split_between_cells_and_table() {
             ("c", 148.06, 3.5, 51.94, 29.0),
         ],
     );
+    // Content in an anonymous cell keeps the table's border, half of it the cell's.
+    let doc = layout(
+        "<!DOCTYPE html><div id=t style='display:table;border-collapse:collapse;\
+         border:4px solid;padding:5px'><div id=a>text</div></div>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[("t", 0.0, 0.0, 33.8, 28.0), ("a", 4.0, 4.0, 25.8, 20.0)],
+    );
     // Chromium's edge grid only reaches the columns with borders, and the table's end
     // border reads the next row's start edge: here `c`'s left border.
     let mut doc = layout(
