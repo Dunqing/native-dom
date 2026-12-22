@@ -673,7 +673,13 @@ impl StyleEngine {
             }
             keep
         });
-        marks.0.retain(|_, set_marks| !set_marks.is_empty());
+        // A set can also leave without passing through here: the second pass restyles
+        // an element that became display: none after `settle_first_pass` emptied its set, and
+        // Stylo drops the empty set. Its ended marks must go with it, or the animation
+        // Stylo starts when the element shows again would be held at its end.
+        marks
+            .0
+            .retain(|key, set_marks| !set_marks.is_empty() && sets.contains_key(key));
         for node in finished {
             if sets.keys().any(|key| key.node == node) {
                 continue;
@@ -1134,6 +1140,44 @@ mod tests {
         // The element itself becoming display: none.
         doc.set("a", "class", "hide");
         assert_eq!(doc.events(), ["animationcancel:w:0.5"]);
+    }
+
+    #[test]
+    fn display_none_drops_ended_animations_so_they_restart() {
+        let mut doc = Doc::new(
+            "<section id=p><div id=a></div><div id=f></div></section>",
+            "#a { animation: w 1s linear } #f { animation: h 1s linear forwards } \
+             .hide { display: none }",
+        );
+        doc.at(2.0);
+        assert_eq!(
+            doc.events(),
+            [
+                "animationstart:w:0",
+                "animationstart:h:0",
+                "animationend:w:1",
+                "animationend:h:1"
+            ]
+        );
+        assert_eq!(doc.engine.css_animations(&doc.store).len(), 1);
+        // Hiding the element itself drops its ended animation silently; shown again,
+        // it starts over (Chromium).
+        doc.set("f", "class", "hide");
+        assert!(doc.events().is_empty());
+        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        doc.set("f", "class", "");
+        assert_eq!(doc.events(), ["animationstart:h:0"]);
+        assert_eq!(doc.value("f", "height"), "0px");
+        doc.at(4.0);
+        assert_eq!(doc.events(), ["animationend:h:1"]);
+        // So does hiding an ancestor, for both.
+        doc.set("p", "class", "hide");
+        assert!(doc.events().is_empty());
+        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        doc.set("p", "class", "");
+        assert_eq!(doc.events(), ["animationstart:w:0", "animationstart:h:0"]);
+        assert_eq!(doc.engine.css_animations(&doc.store).len(), 2);
+        assert_eq!(doc.value("a", "width"), "0px");
     }
 
     #[test]

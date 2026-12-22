@@ -1003,6 +1003,30 @@ it("starts a CSS animation pending at 0 whatever the timeline's time", () => {
   window.close();
 });
 
+it("restarts a finished CSS animation when its element is shown again, as Chromium 159", () => {
+  vi.useFakeTimers();
+  try {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>@keyframes g { from { opacity: 0 } } div { animation: g 100ms } .hide { display: none }</style>";
+    document.body.innerHTML = "<div></div>";
+    const element = document.body.firstElementChild as HTMLElement;
+    expect(element.getAnimations()).toHaveLength(1);
+    vi.advanceTimersByTime(300);
+    expect(element.getAnimations()).toEqual([]);
+    // display: none drops the ended animation, so showing the element starts it again.
+    element.className = "hide";
+    expect(element.getAnimations()).toEqual([]);
+    element.className = "";
+    expect(element.getAnimations().map((animation) => animation.playState)).toEqual(["running"]);
+    expect(window.getComputedStyle(element).opacity).toBe("0");
+    window.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps a CSS transition's object while it runs, whatever the timeline's time", async () => {
   // The runtime tells a transition from an earlier one of the same property by its
   // creation time. 1001 ms is 1.001 s, which reads back as 1000.9999999999999 ms: the
