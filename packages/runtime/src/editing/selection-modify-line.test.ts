@@ -633,6 +633,20 @@ const CASES: Case[] = [
     html: '<div contenteditable style="width: 300px"><p>a</p><p><span contenteditable=false style="display:inline-block">lorem <span contenteditable>ed it</span> lorem</span><br></p><p>b</p></div>',
     start: [[0, 0, 0], 1],
     steps: [["move forward", [[0, 1, 0, 1, 0], 0], [[0, 1, 0, 1, 0], 0]]]
+  },
+  {
+    // Beside a contenteditable=false inline-block, not over its island: the <br> after it.
+    name: "widget-inline-block-beside",
+    html: '<div contenteditable style="width: 300px">aaaaaaaaaaaaaaaaaaaaaaaa<br><span contenteditable=false style="display:inline-block">lo <span contenteditable>isl</span></span><br>bbb</div>',
+    start: [[0, 0], 24],
+    steps: [["move forward", [[0], 3], [[0], 3]]]
+  },
+  {
+    // An inline-block's line ending with a widget, on the host's last line: the host's end.
+    name: "widget-in-inline-block",
+    html: '<div contenteditable style="width: 300px">x<br><span style="display:inline-block">ab <span contenteditable=false>w</span></span>cd</div>',
+    start: [[0, 2, 0], 1],
+    steps: [["move forward", [[0, 3], 2], [[0, 3], 2]]]
   }
 ];
 
