@@ -1,0 +1,29 @@
+{
+ "task": "t970",
+ "attempt": "a1",
+ "status": "blocked",
+ "question": "No must-fix. Land 18024db on main? (b2bd9ee plus one doc sentence.)",
+ "plan": "land 18024db on main: wip/perf-2-t970 = wip/perf-2-t969 (14f32ac 2b646e6 06628f0 5fc23f7 08d40f8 9413a05 03ecfe8 871c006 b2bd9ee) + 18024db (docs only), on main 1950207 (unchanged at writing), all Dunqing %an/%cn. If main moves: git rebase origin/main and rerun what AGENTS.md asks.",
+ "sha": "18024db",
+ "base": "1950207",
+ "wip_branch": "wip/perf-2-t970",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on 18024db: cargo fmt, check, docs:links, fmt, typecheck, test, build, pack:js:check, test:consumer, clippy, napi release build, runtime build+test, native-core cargo test (480 passed), build, typecheck:dts, pack --dry-run, release:packages:pack.",
+ "summary": [
+  "1. Own generator (gen970.py: tree model, op class first; display:table anonymous cells, floats in table cells, nested floats, width/min-width/max-width keywords, canvas/img with attributes and % max-width, shrink-to-fit roots; moves, insertBefore, hide), 2,250 sequences (seeds 701-705 x 450), release-profile test binaries. NATIVE_DOM_LAYOUT_VERIFY=1: main 19 verify panics, head 15, head-only 0. Verify off, every step against a fresh full layout: stale main 19, head 15, head-only 0.",
+  "2. Final layouts vs Chromium 159.0.8154.112: worse than main 0 cases. Partly worse 92 (head wrong on 249 elements main gets right, main wrong on 697 head gets right). Heuristic: 77 have a shrink-to-fit ancestor narrower than in Chromium (Taffy's block max-content with floats; sampled ones confirm), 4 inline-level (atomic inline beside a float or a knock-on), 11 other (a zero-width float Chromium ignores, a float native-dom already places after the preceding line, knock-ons where main was right by coincidence).",
+  "3. Callgrind LayoutEngine::update, t953's blocks.mjs, main 1950207 vs b2bd9ee, two runs each. Without floats: release 615.11/614.61M vs 616.74/616.72M (+0.26%/+0.34%), dist 603.79/603.81M vs 606.46/606.47M (+0.44%/+0.44%). With a float: release 606.89/607.56M vs 608.99/609.02M (+0.35%/+0.24%), dist 596.53/596.52M vs 599.79/599.79M (+0.55%/+0.55%). Screen 1950207 vs b2bd9ee, runs=3: no CHANGED row (59 within spread).",
+  "4. /code-review high on 1950207..b2bd9ee: one finding, a block canvas with max-width (or a percentage height that computes to auto) beside a float: AVOIDS_FLOATS without a natural minimum, so it is placed in the too-narrow slot and overflows (150px canvas, max-width:100%, 200px float, 300px box: head x=200, main x=0 over the float, Chromium below). Same element wrong on both sides, and already t953's recorded finding (a); the doc still said the percentage-height case lies over floats, corrected in 18024db. <img width=N> is unaffected (presentational width): head matches Chromium there.",
+  "5. Trilium ckeditor5 (monitor-native-dom 76cb650, Trilium 11f3e3fe, same JS, release bindings): main 3300/3337 and head 3300/3337, 1 failed (the accepted scrollable-bar hold) and 36 skipped each.",
+  "Judgment on t969's two causes: both leave the same element wrong on main and head (main lays the avoider over the float, head moves it below), never worse outright. Cause 1 needs a float plus a float-avoiding sibling (block image, table, flow-root/overflow box) in a box sized by max-content (float, inline-block, auto-width abspos, width:max-content/fit-content, flex/grid items sized to content): a media-object pattern inside a shrink-to-fit box, plausible but uncommon, and test suites rarely assert that geometry. Head's error makes the box taller where main's kept its height, which can shift later content. Recommendation: keep both as known differences for v0.0.15, and queue a follow-up to fix cause 1 at its cause (vendored Taffy, summing floats with the following avoider in determine_content_based_container_width), which fixes main's error too. Cause 2 (4 of 92) is pre-existing inline layout, low priority."
+ ],
+ "known_gaps": [
+  "Block-level replaced box with an auto width and a max-width or a computing-to-auto percentage height beside floats: placed beside and overflows (Chromium: below; main: over). A few-line alternative, AVOIDS_FLOATS only when a natural minimum or a non-auto width exists, would restore main's overlap but lose the correct placement where it fits; not applied.",
+  "t969's two causes as above; layout-precision.md Known differences records them."
+ ],
+ "data": "wip/perf-2-t970-data 8a9e53b, research/t970/ (README, gen970.py, probe.rs, chrome970*.cjs, fz/ inputs and outputs, cmp/elem/classify results, repro/cr.txt, perf.txt, screen.log, tri.txt, gate.log)",
+ "gotchas": [
+  "Callgrind with a checkout that never ran napi build fails to load native-core (index.js is generated): copy index.js/index.d.ts from a checkout that built it; and never run two binding-swapping callgrind loops at once (they share one .node path).",
+  "Most fuzz cases mismatch Chromium on text width (monospace metrics), so compare element-level (head wrong where main is right), not case-level.",
+  "Seen once (fz s1 case 246, unverified mechanism): Chromium places a float-avoider beside a zero-width float where head moves it below."
+ ]
+}
