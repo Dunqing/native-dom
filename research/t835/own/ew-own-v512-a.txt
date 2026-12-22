@@ -1,0 +1,6 @@
+warmup wall=475.580799286s treeCpu=1539.68s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]
+round=1 side=base-own wall=504.480363151s treeCpu=1640.69s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]
+round=1 side=aa-own wall=557.442460598s treeCpu=1828.13s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]
+round=1 side=ship512-own wall=494.027184354s treeCpu=1611.29s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]
+round=2 side=aa-own wall=473.533106931s treeCpu=1543.51s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]
+round=2 side=ship512-own wall=432.521046247s treeCpu=1405.38s tests=[ Tests 2 failed | 8511 passed | 24 skipped (8537)]

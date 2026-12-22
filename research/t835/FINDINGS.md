@@ -131,3 +131,15 @@ VueUse `vitest run --project unit` (its own jsdom environment, forks), 3 rounds,
 | 3 | 0.932 | 0.960 | 0.925 | 0.961 |
 
 Element Web's own `vitest run --project unit` doesn't run in this checkout: 630 of 815 files fail to load on the upstream build too (`matrix-js-sdk`, built locally by the harness setup, gets an undefined `EventEmitter` base class), so no Element Web number.
+
+### Element Web on its own config
+
+Element Web's own `vitest run --project unit` (happy-dom from the test files' docblocks, threads) fails to load 630 of 815 files with upstream main `eb03e649` overlaid, on the unchanged build too; with the suite's own Vitest 5.1.2 it loads. So the change was backported onto v5.1.2 (`wip/perf-2-t835-entry-512`, `15cb655b`) and compared with a clean build of v5.1.2 (`a718e121`). 8511 passed, 2 failed of 8537 on every run (`own/ew-own-v512-*.txt`). The container restarted after round 2's A/A and branch runs; round 3 ran after a new warmup.
+
+| round | base wall s | A/A wall | branch wall | A/A CPU | branch CPU |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 504.5 | 1.105 | 0.979 | 1.114 | 0.982 |
+| 2 (no base run; branch / A/A) | – | – | 0.913 | – | 0.911 |
+| 3 (after restart) | 588.1 | 1.085 | 1.036 | 1.086 | 1.036 |
+
+The A/A spread is 8-11%, larger than any effect here. Against the mean of the base and A/A runs of the same round, the branch is 0.930 (round 1) and 0.994 (round 3). Not established on Element Web.
