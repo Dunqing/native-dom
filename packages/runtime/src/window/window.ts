@@ -2818,6 +2818,8 @@ function freeRemovedTreesAfterClose(document: Document): void {
   }
   const sweep = (): void => document._sweepDetachedWrappers();
   document._links.afterReleasePins = sweep;
-  sweep();
+  // Freeing first: a removed tree whose root has no wrapper reaches the sweep's list only
+  // when a reclaim finds wrapped nodes in it.
   native.freeAfterClose();
+  sweep();
 }
