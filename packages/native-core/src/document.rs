@@ -120,6 +120,16 @@ pub(crate) struct TopLayerEntry {
     pub(crate) modal: bool,
 }
 
+/// The natural size of an available image, in CSS pixels. A raster image has a width and a
+/// height; an SVG image may lack either (its `width` or `height` is missing or a
+/// percentage) and may have a natural ratio without them (its `viewBox`'s).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct NaturalSize {
+    pub(crate) width: Option<f32>,
+    pub(crate) height: Option<f32>,
+    pub(crate) ratio: Option<f32>,
+}
+
 #[derive(Clone, Debug)]
 pub struct DocumentStore {
     nodes: Vec<NodeSlot>,
@@ -132,9 +142,9 @@ pub struct DocumentStore {
     tag_index: NodeIndex,
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     control_states: FxHashMap<NodeId, ControlState>,
-    /// The natural width and height of the image each `<img>` has loaded, in CSS pixels
+    /// The natural size of the image each `<img>` or `<input type=image>` has available
     /// (the runtime loads images; see `set_image_natural_size`).
-    image_natural_sizes: FxHashMap<NodeId, (f32, f32)>,
+    image_natural_sizes: FxHashMap<NodeId, NaturalSize>,
     selector_focus: Vec<NodeId>,
     /// The elements `:active` matches, as the runtime sets them (document/active.rs).
     selector_active: Vec<NodeId>,
@@ -799,18 +809,18 @@ impl DocumentStore {
         Ok(true)
     }
 
-    /// The natural size of the image the `<img>` `id` has loaded, if it has one.
-    pub(crate) fn image_natural_size(&self, id: NodeId) -> Option<(f32, f32)> {
+    /// The natural size of the image the element `id` has available, if one is.
+    pub(crate) fn image_natural_size(&self, id: NodeId) -> Option<NaturalSize> {
         self.image_natural_sizes.get(&id).copied()
     }
 
-    /// Mirrors the natural size of the image the runtime loaded for the `<img>` `id`
+    /// Mirrors the natural size of the image the runtime loaded for the element `id`
     /// (`None` while none is available), which layout sizes it by; returns whether it
     /// changed.
     pub(crate) fn set_image_natural_size(
         &mut self,
         id: NodeId,
-        size: Option<(f32, f32)>,
+        size: Option<NaturalSize>,
     ) -> Result<bool, StoreError> {
         if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
             return Err(StoreError::InvalidNode(id));
@@ -997,6 +1007,9 @@ impl DocumentStore {
         // optgroup's.
         let read = if name == "label" {
             self.is_html_element_named(id, "option") || self.is_html_element_named(id, "optgroup")
+        } else if name == "alt" || name == "title" {
+            // An image input's fallback text (`layout/replaced.rs`).
+            self.is_html_element_named(id, "input")
         } else {
             layout_reads_attribute(name)
         };

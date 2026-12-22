@@ -16,6 +16,17 @@ pub(crate) enum Replaced {
         default_height: f32,
         /// A natural aspect ratio without a natural size (an `<svg>`'s viewBox).
         ratio: Option<f32>,
+        /// Whether a missing natural dimension follows the present one through the
+        /// default size's ratio. An SVG's missing dimension is the default's own (300 or
+        /// 150), with or without an `<img>` (Chromium).
+        scale_default: bool,
+    },
+    /// An `<input type=image>` without an available image: its alt text after a 16px
+    /// broken-image icon, as Chromium's fallback content lays it out. `text_width` is the
+    /// text's width, 0 for white space alone (the icon alone); `None` for an empty alt
+    /// text, which shows nothing.
+    ImageAlt {
+        text_width: Option<f32>,
     },
     /// A single-line text field `size` characters wide.
     TextField {
@@ -190,22 +201,28 @@ pub(crate) fn classify(
         default_width,
         default_height,
         ratio: None,
+        scale_default: true,
+    };
+    // The natural size of the image the runtime loaded. An SVG image without a width or a
+    // height takes the default object size's (300x150), as an inline <svg> does.
+    let available = |natural: crate::document::NaturalSize| Replaced::Image {
+        width: natural.width,
+        height: natural.height,
+        default_width: 300.0,
+        default_height: 150.0,
+        ratio: natural.ratio,
+        scale_default: false,
     };
     Some(match local {
-        // The natural size of the image the runtime loaded; until one loads, the width
-        // and height attributes stand in for it.
-        "img" => match store.image_natural_size(id) {
-            Some((width, height)) => Replaced::Image {
-                width: Some(width),
-                height: Some(height),
-                default_width: 0.0,
-                default_height: 0.0,
-                ratio: None,
-            },
-            None => image(0.0, 0.0),
-        },
+        // Until an image is available, the width and height attributes stand in for it.
+        "img" => store
+            .image_natural_size(id)
+            .map_or_else(|| image(0.0, 0.0), available),
         "svg" => {
-            // The viewBox gives an outer <svg> a natural aspect ratio.
+            // The viewBox gives an outer <svg> a natural aspect ratio. Its width and
+            // height attributes are presentational hints for the CSS width and height
+            // (stylo/hints.rs), not a natural size, so `max-width` doesn't scale the
+            // height they set (Chromium).
             let view_box: Vec<f32> = attr(store, id, "viewBox")
                 .unwrap_or("")
                 .split(|c: char| c.is_whitespace() || c == ',')
@@ -214,13 +231,11 @@ pub(crate) fn classify(
                 .collect();
             let ratio = (view_box.len() == 4 && view_box[2] > 0.0 && view_box[3] > 0.0)
                 .then(|| view_box[2] / view_box[3]);
-            Replaced::Image {
-                width: attr_px(store, id, "width"),
-                height: attr_px(store, id, "height"),
-                default_width: 300.0,
-                default_height: 150.0,
+            available(crate::document::NaturalSize {
+                width: None,
+                height: None,
                 ratio,
-            }
+            })
         }
         // A canvas's width and height are non-negative integers (`10.5` is 10).
         "canvas" => Replaced::Image {
@@ -229,6 +244,7 @@ pub(crate) fn classify(
             default_width: 300.0,
             default_height: 150.0,
             ratio: None,
+            scale_default: true,
         },
         "video" | "iframe" | "embed" | "object" => image(300.0, 150.0),
         "textarea" => Replaced::TextArea {
@@ -301,7 +317,36 @@ pub(crate) fn classify(
                 "file" => Replaced::File {
                     zero_width: zero_width(&font()),
                 },
-                "image" => image(0.0, 0.0),
+                "image" => match store.image_natural_size(id) {
+                    Some(natural) => available(natural),
+                    // The fallback shows Chromium's alt text: the alt attribute, else the
+                    // title, else the value, else the default label; an empty one shows
+                    // nothing.
+                    None => {
+                        let text = attr(store, id, "alt")
+                            .or_else(|| attr(store, id, "title"))
+                            .or_else(|| attr(store, id, "value"))
+                            .unwrap_or("Submit");
+                        use style::computed_values::white_space_collapse::T as Collapse;
+                        let collapsed;
+                        let shown = match style.get_inherited_text().white_space_collapse {
+                            Collapse::Collapse | Collapse::PreserveBreaks => {
+                                collapsed = collapse_white_space(text);
+                                collapsed.as_str()
+                            }
+                            _ => text,
+                        };
+                        Replaced::ImageAlt {
+                            text_width: (!text.is_empty()).then(|| {
+                                if shown.is_empty() {
+                                    0.0
+                                } else {
+                                    font().measure(shown)
+                                }
+                            }),
+                        }
+                    }
+                },
                 // An input button has no child nodes; its label is its value, or the
                 // default label of a submit or reset button (Chromium's "Submit" and
                 // "Reset"). The UA sheet gives it `white-space: pre`.
@@ -520,10 +565,15 @@ pub(crate) fn compute(
             | Replaced::TextArea { .. }
             | Replaced::Button { .. }
             | Replaced::File { .. }
-    ) {
+    ) || matches!(replaced, Replaced::ImageAlt { text_width: Some(w) } if w > 0.0)
+    {
         let content =
             output.size.height - (padding.top + padding.bottom + border.top + border.bottom);
-        let first_line = if matches!(replaced, Replaced::TextArea { .. }) {
+        // An image input's alt text starts at the top, beside the icon.
+        let first_line = if matches!(
+            replaced,
+            Replaced::TextArea { .. } | Replaced::ImageAlt { .. }
+        ) {
             0.0
         } else {
             (content - line) / 2.0
@@ -768,6 +818,7 @@ fn intrinsic_size(
             default_width,
             default_height,
             ratio,
+            scale_default,
         } => match (width, height) {
             (Some(w), Some(h)) => Size {
                 width: w,
@@ -779,6 +830,14 @@ fn intrinsic_size(
             },
             (None, Some(h)) if ratio.is_some() => Size {
                 width: h * ratio.unwrap_or(1.0),
+                height: h,
+            },
+            (Some(w), None) if !scale_default => Size {
+                width: w,
+                height: default_height,
+            },
+            (None, Some(h)) if !scale_default => Size {
+                width: default_width,
                 height: h,
             },
             (Some(w), None) => Size {
@@ -802,6 +861,18 @@ fn intrinsic_size(
                 height: default_height,
             },
         },
+        // The icon is a 16x16 float beside the text; without text there is no content.
+        Replaced::ImageAlt {
+            text_width: Some(text_width),
+        } => Size {
+            width: 16.0 + text_width,
+            height: if text_width > 0.0 {
+                line.max(16.0)
+            } else {
+                16.0
+            },
+        },
+        Replaced::ImageAlt { text_width: None } => Size::ZERO,
         Replaced::TextField { size } => Size {
             width: text_field_width(font, size),
             height: line,

@@ -13,7 +13,7 @@ import { Event, trustedEvent } from "../events/event.js";
 import { require } from "../dom/node-helpers.js";
 import { hostQueueMicrotask, hostScheduleTask } from "../window/host-timers.js";
 import { percentDecode } from "./resource-loading.js";
-import { imageSize, needMoreBytes, type ImageSize } from "./image-size.js";
+import { imageSize, needMoreBytes, type ImageSize, type SvgNaturalSize } from "./image-size.js";
 import type { Document } from "../dom/document.js";
 import type { NodeId } from "../node-id.js";
 import type { Element } from "../dom/element.js";
@@ -31,6 +31,8 @@ export class ImageRequest {
   url = "";
   width = 0;
   height = 0;
+  /** An SVG image's natural size for layout, which may lack width or height (image-size.ts). */
+  svg: SvgNaturalSize | null = null;
   /** The density the URL was selected for (srcset); natural sizes divide by it. */
   density = 1;
   /** decode() calls waiting for this request to settle. */
@@ -342,25 +344,33 @@ function encodingError(): DOMException {
 /**
  * Mirrors the natural size of the element's available image into the store, which lays the
  * img out at that size (native-core's `layout/replaced.rs`), or clears it with `request`
- * null. Sets it only in windows with native layout; an image without a natural size (0, as
- * an SVG without width and height reports) keeps the attributes' size.
+ * null. Sets it only in windows with native layout. An SVG image passes the size it has,
+ * which may lack a width or a height; a raster image without a natural size (0) keeps the
+ * attributes' size.
  */
 function mirrorNaturalSize(element: ImageElement, request: ImageRequest | null): void {
   const document = element.ownerDocument;
-  const sized = request !== null && request.width > 0 && request.height > 0;
+  const svg = request?.svg ?? null;
+  const sized = request !== null && (svg !== null || (request.width > 0 && request.height > 0));
   // Clearing doesn't check the window: the store copies the size when the element is
   // adopted, so a document without layout can hold one.
   if (document === null || (sized && document._associatedWindow?._nativeLayout !== true)) {
     return;
   }
   const id = (element as unknown as { [NODE_ID]: NodeId })[NODE_ID];
-  if (
-    document._native.setImageNaturalSize(
-      id,
-      sized ? request.width / request.density : null,
-      sized ? request.height / request.density : null
-    )
-  ) {
+  const native = document._native;
+  const density = request?.density ?? 1;
+  const changed = !sized
+    ? native.clearImageNaturalSize(id)
+    : svg === null
+      ? native.setImageNaturalSize(id, request.width / density, request.height / density, null)
+      : native.setImageNaturalSize(
+          id,
+          svg.width === null ? null : svg.width / density,
+          svg.height === null ? null : svg.height / density,
+          svg.ratio
+        );
+  if (changed) {
     document._bumpMutationVersion(true, false);
   }
 }
@@ -428,6 +438,7 @@ function updateImageData(element: ImageElement): void {
       request.state = completelyAvailable;
       request.width = size.width;
       request.height = size.height;
+      request.svg = size.svg ?? null;
       mirrorNaturalSize(element, request);
       queueImageEvent(element, request, "load");
       return;
@@ -524,6 +535,7 @@ function finishRequest(
   request.state = completelyAvailable;
   request.width = size.width;
   request.height = size.height;
+  request.svg = size.svg ?? null;
   if (request.url.length <= availableImageUrlLimit) {
     const available = documentImages(document).available;
     available.delete(request.url);

@@ -1,9 +1,24 @@
 // The natural size of an image from its header, without decoding pixels.
 
-/** Width and height in image pixels; -1 when the header needs more bytes. */
+/**
+ * Width and height in image pixels, which naturalWidth and naturalHeight report; -1 when
+ * the header needs more bytes. An SVG image also has `svg`, the natural size layout uses.
+ */
 export interface ImageSize {
   width: number;
   height: number;
+  svg?: SvgNaturalSize;
+}
+
+/**
+ * An SVG image's natural width and height, null where it has none (a missing or percentage
+ * `width` or `height` without a viewBox to follow), and its viewBox's ratio, null without
+ * one.
+ */
+export interface SvgNaturalSize {
+  width: number | null;
+  height: number | null;
+  ratio: number | null;
 }
 
 /** Returned when the bytes so far end before the size. */
@@ -150,12 +165,15 @@ const svgLengthUnits: Record<string, number> = {
   cm: 96 / 2.54,
   mm: 96 / 25.4,
   pt: 4 / 3,
-  pc: 16
+  pc: 16,
+  // The SVG document's default font size.
+  em: 16
 };
 
-// An SVG image's size from the root element's width and height, or one of them and the
-// viewBox's ratio. Without both an absolute size the image has no natural size, and
-// Chromium reports 0 for each dimension it lacks (spec: naturalWidth "or else 0").
+// An SVG image's size from the root element's width and height, and the viewBox's ratio for
+// a missing one. naturalWidth and naturalHeight are Chromium's concrete object size: a
+// dimension the image lacks is the default object size's (300x150), or follows the ratio,
+// and with neither dimension the ratio fits inside 300x150.
 const utf8Decoder = new TextDecoder();
 
 function svgSize(bytes: Uint8Array): ImageSize | null {
@@ -170,8 +188,8 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
     return needMoreBytes;
   }
   const tag = text.slice(start, end);
-  const width = svgLength(svgAttribute(tag, "width"));
-  const height = svgLength(svgAttribute(tag, "height"));
+  let width = svgLength(svgAttribute(tag, "width"));
+  let height = svgLength(svgAttribute(tag, "height"));
   const viewBox = svgAttribute(tag, "viewBox")
     ?.trim()
     .split(/[\s,]+/)
@@ -179,17 +197,18 @@ function svgSize(bytes: Uint8Array): ImageSize | null {
   const ratio =
     viewBox && viewBox.length === 4 && viewBox[2] > 0 && viewBox[3] > 0
       ? viewBox[2] / viewBox[3]
-      : 0;
-  if (width !== null && height !== null) {
-    return { width, height };
+      : null;
+  if (ratio !== null && (width === null) !== (height === null)) {
+    width ??= height! * ratio;
+    height ??= width / ratio;
   }
-  if (width !== null) {
-    return { width, height: ratio ? width / ratio : 0 };
+  const svg = { width, height, ratio };
+  if (width === null && height === null && ratio !== null) {
+    return ratio > 2
+      ? { width: 300, height: 300 / ratio, svg }
+      : { width: 150 * ratio, height: 150, svg };
   }
-  if (height !== null) {
-    return { width: ratio ? height * ratio : 0, height };
-  }
-  return { width: 0, height: 0 };
+  return { width: width ?? 300, height: height ?? 150, svg };
 }
 
 function svgAttribute(tag: string, name: string): string | undefined {
@@ -198,11 +217,15 @@ function svgAttribute(tag: string, name: string): string | undefined {
 }
 
 function svgLength(value: string | undefined): number | null {
-  const match = value === undefined ? null : /^\s*([0-9]*\.?[0-9]+)\s*([a-z]*)\s*$/i.exec(value);
+  const match =
+    value === undefined
+      ? null
+      : /^\s*([-+]?(?:[0-9]*\.)?[0-9]+(?:e[-+]?[0-9]+)?)\s*([a-z]*)\s*$/i.exec(value);
   const scale = match ? svgLengthUnits[match[2].toLowerCase()] : undefined;
   const length = match && scale !== undefined ? Number(match[1]) * scale : null;
-  // A length too long for a double (hundreds of digits) gives no size, not Infinity.
-  return length !== null && Number.isFinite(length) ? length : null;
+  // A negative length is 0, and a longer one than Chromium's layout holds is its maximum,
+  // which Chromium 159 reports as 33554428 (also for hundreds of digits, past a double).
+  return length === null ? null : Math.min(Math.max(0, length), 33554428);
 }
 
 function ascii(bytes: Uint8Array, offset: number, text: string): boolean {

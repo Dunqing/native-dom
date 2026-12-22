@@ -400,7 +400,85 @@ it("reads natural sizes from image headers", () => {
   const svg = new TextEncoder().encode(
     '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="2in" viewBox="0 0 4 2">'
   );
-  expect(imageSize(svg, true)).toEqual({ width: 192, height: 96 });
+  expect(imageSize(svg, true)).toEqual({
+    width: 192,
+    height: 96,
+    svg: { width: 192, height: 96, ratio: 2 }
+  });
   expect(imageSize(new TextEncoder().encode("hello world, not an image"), true)).toBeNull();
   expect(imageSize(pngBytes(1, 1).subarray(0, 20), true)).toBeNull();
+});
+
+it("reports an SVG's natural size as Chromium does", () => {
+  // naturalWidth and naturalHeight: a missing dimension is the default object size's
+  // (300x150) or follows the viewBox; a viewBox alone fits inside 300x150 (Chromium 159).
+  const size = (attributes: string) =>
+    imageSize(
+      new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>`),
+      true
+    );
+  const cases: [string, number, number, (number | null)[]][] = [
+    ['viewBox="0 0 20 10"', 300, 150, [null, null, 2]],
+    ['viewBox="0 0 10 10"', 150, 150, [null, null, 1]],
+    ['viewBox="0 0 10 20"', 75, 150, [null, null, 0.5]],
+    ['viewBox="0 0 40 10"', 300, 75, [null, null, 4]],
+    ['width="50"', 50, 150, [50, null, null]],
+    ['height="40"', 300, 40, [null, 40, null]],
+    ["", 300, 150, [null, null, null]],
+    ['width="50" viewBox="0 0 10 20"', 50, 100, [50, 100, 0.5]],
+    ['height="40" viewBox="0 0 20 10"', 80, 40, [80, 40, 2]],
+    ['width="50" height="40" viewBox="0 0 10 10"', 50, 40, [50, 40, 1]],
+    ['width="50%" viewBox="0 0 20 10"', 300, 150, [null, null, 2]],
+    ['width="10em"', 160, 150, [160, null, null]],
+    ['width="2e1"', 20, 150, [20, null, null]],
+    ['width=" 30 "', 30, 150, [30, null, null]],
+    ['width="-5" height="10"', 0, 10, [0, 10, null]],
+    ['width="10" viewBox="0 0 0 1"', 10, 150, [10, null, null]],
+    [`width="${"9".repeat(400)}" height="40"`, 33554428, 40, [33554428, 40, null]]
+  ];
+  for (const [attributes, width, height, [w, h, ratio]] of cases) {
+    expect(size(attributes), attributes).toEqual({
+      width,
+      height,
+      svg: { width: w, height: h, ratio }
+    });
+  }
+});
+
+it("lays out an SVG image at the natural size it has", async () => {
+  // Chromium 159, in a 400px wide block: a missing dimension is the default object
+  // size's, and a viewBox alone fills the width.
+  const svg = (attributes: string) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}/>`)}`;
+  const window = new Window({ width: 800, height: 600, layout: true });
+  const cases: [string, string, number, number][] = [
+    ['viewBox="0 0 20 10"', "", 400, 200],
+    ['viewBox="0 0 20 10"', "height:80px", 160, 80],
+    ['width="50"', "", 50, 150],
+    ['width="50"', "height:80px", 50, 80],
+    ['height="40"', "max-width:100px", 100, 40],
+    ["", "", 300, 150],
+    ["", "width:50%", 200, 150],
+    ['width="50" viewBox="0 0 20 10"', "", 50, 25],
+    ['width="500" height="100"', "max-width:100%", 400, 80],
+    ['width="500"', "max-width:100%", 400, 150]
+  ];
+  window.document.body.innerHTML = cases
+    .map(
+      ([svgAttributes, style]) =>
+        `<div style="width:400px"><img src='${svg(svgAttributes)}' style="${style}"></div>`
+    )
+    .join("");
+  const images = [...window.document.querySelectorAll("img")] as unknown as HTMLImageElement[];
+  await Promise.all(images.map((image) => image.decode()));
+  cases.forEach(([svgAttributes, style, width, height], index) => {
+    const rect = (images[index] as unknown as Element).getBoundingClientRect();
+    expect([rect.width, rect.height], `${svgAttributes} ${style}`).toEqual([width, height]);
+  });
+  // A new request clears the size until its image is available.
+  images[0].src = svg('width="20" height="20"');
+  expect((images[0] as unknown as Element).getBoundingClientRect().width).toBe(0);
+  await images[0].decode();
+  expect((images[0] as unknown as Element).getBoundingClientRect().width).toBe(20);
+  window.close();
 });
