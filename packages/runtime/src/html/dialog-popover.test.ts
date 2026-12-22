@@ -61,3 +61,36 @@ it("matches :modal and :open as Chromium does", () => {
   expect(width(details)).toBe("auto");
   expect(document.createElement("select").matches(":open")).toBe(false);
 });
+
+it("queues a details toggle event for each change of its open attribute, as Chromium does", async () => {
+  const window = new Window();
+  const { document } = window;
+  const details = document.createElement("details");
+  document.body.append(details);
+  const events: string[] = [];
+  details.addEventListener("toggle", (event) => {
+    const { oldState, newState } = event as unknown as { oldState: string; newState: string };
+    events.push(`${event.constructor.name} ${oldState}->${newState}`);
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  details.setAttribute("open", "");
+  expect(events).toEqual([]);
+  await settle();
+  details.setAttribute("open", "again");
+  await settle();
+  details.removeAttribute("open");
+  await settle();
+  details.toggleAttribute("OPEN");
+  await settle();
+  // Changes before the event fires coalesce into one that keeps the first old state.
+  details.open = false;
+  details.open = true;
+  await settle();
+  expect(events).toEqual([
+    "ToggleEvent closed->open",
+    "ToggleEvent open->closed",
+    "ToggleEvent closed->open",
+    "ToggleEvent open->open"
+  ]);
+});

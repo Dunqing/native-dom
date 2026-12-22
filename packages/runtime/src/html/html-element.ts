@@ -158,7 +158,6 @@ import {
   type HTMLSelectElement,
   HTMLUnknownElement
 } from "../index.js";
-import { hostClearTimeout, hostSetTimeout } from "../window/host-timers.js";
 import {
   childTextContent,
   chromiumValidationMessage,
@@ -582,11 +581,8 @@ export class HTMLElement extends Element {
   }
 
   set open(value: boolean) {
-    const wasOpen = this.open;
+    // On a details element, setAttribute and removeAttribute queue the toggle event.
     this.#toggleBooleanAttribute("open", value);
-    if (this.localName === "details" && wasOpen !== this.open) {
-      queueDetailsToggleEvent(this);
-    }
   }
 
   get returnValue(): string {
@@ -1691,29 +1687,6 @@ export function defineHTMLElementForwarders(prototype: object, names: readonly s
       });
     }
   }
-}
-
-// The task that fires a details element's queued toggle event (HTML "details toggle task
-// tracker"). Without ToggleEvent, the old state it would carry is not kept.
-const detailsToggleTasks = new WeakMap<Element, ReturnType<typeof hostSetTimeout>>();
-
-/**
- * Queues the toggle event for an open state change, as a task rather than during the
- * change, as in Chromium. Changes before it fires coalesce into one event, and the host's
- * timer is used so a test's fake timers do not hold it back.
- */
-function queueDetailsToggleEvent(details: Element): void {
-  const pending = detailsToggleTasks.get(details);
-  if (pending !== undefined) {
-    hostClearTimeout(pending);
-  }
-  detailsToggleTasks.set(
-    details,
-    hostSetTimeout(() => {
-      detailsToggleTasks.delete(details);
-      details.dispatchEvent(trustedEvent(new Event("toggle")));
-    }, 0)
-  );
 }
 
 // nonce belongs to the HTMLOrSVGElement mixin, which SVG and MathML elements include too.

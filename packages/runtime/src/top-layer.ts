@@ -291,6 +291,37 @@ function queueToggleEvent(
   }, 0);
 }
 
+// A details element's queued toggle event (HTML "details toggle task tracker"): its
+// task and the old state of the first change it coalesces.
+const detailsToggleTasks = new WeakMap<
+  Element,
+  { timer: ReturnType<typeof hostSetTimeout>; oldState: string }
+>();
+
+/**
+ * The details element's attribute change steps for `open`: queues the toggle event as a task,
+ * as in Chromium. Changes before it fires coalesce into one event that keeps the first old
+ * state. The host's timer is used so a test's fake timers don't hold it back.
+ */
+export function queueDetailsToggleEvent(
+  details: Element,
+  oldState: string,
+  newState: string
+): void {
+  const pending = detailsToggleTasks.get(details);
+  if (pending !== undefined) {
+    hostClearTimeout(pending.timer);
+  }
+  const firstOldState = pending?.oldState ?? oldState;
+  const timer = hostSetTimeout(() => {
+    detailsToggleTasks.delete(details);
+    details.dispatchEvent(
+      trustedEvent(new ToggleEvent("toggle", { oldState: firstOldState, newState }))
+    );
+  }, 0);
+  detailsToggleTasks.set(details, { timer, oldState: firstOldState });
+}
+
 // Popovers ---------------------------------------------------------------------------
 
 /** The HTML Standard's "check popover validity". */
