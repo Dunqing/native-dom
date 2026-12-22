@@ -1,0 +1,7 @@
+body { margin: 0; font: 16px/1 monospace } td, th { padding: 0 } i { display: inline-block; width: 30px; height: 10px; vertical-align: top } u { display: inline-block; width: 10px; height: 40px; vertical-align: top }
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px'>A</div></td><td id=b style='vertical-align:baseline'><span id=y style='font-size:10px'>b</span></td></tr></table>
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px'>A</div></td><td id=b style='vertical-align:baseline'><span id=y style='font-size:10px'>b</span></td></tr></table>	y	font-size:20px
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px'>A</div></td><td id=b style='vertical-align:baseline'><span id=y style='font-size:40px'>b</span></td></tr></table>
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px'>A</div></td><td id=b style='vertical-align:top'><span id=y style='font-size:10px'>b</span></td></tr></table>
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px;line-height:30px'>A</div></td><td id=b style='vertical-align:baseline'><span id=y style='font-size:10px'>b</span></td></tr></table>
+<table id=t><tr><td id=a style='vertical-align:baseline'><div id=x style='height:10px;font-size:30px'>A</div><div>z</div></td><td id=b style='vertical-align:baseline'><span id=y style='font-size:10px'>b</span></td></tr></table>
