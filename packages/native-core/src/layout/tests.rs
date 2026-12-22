@@ -5112,3 +5112,67 @@ fn a_block_level_out_of_flow_box_sits_below_its_line_only_after_content() {
     );
     assert_eq!(doc.rect("ab").1, 3.0 + (49.0 - 16.0) / 2.0);
 }
+
+#[test]
+fn a_table_taking_a_cells_place_moves_only_the_parts_it_places() {
+    // A table moved into another table's row takes a cell's place there and is aligned as
+    // one, which moves the rows, row groups, captions and columns its own pass places. A
+    // child it doesn't place (a display:block caption, a display:flex row group) keeps
+    // its position, which a later layout must not move once more.
+    let css = "body { margin: 0; font: 16px/1 monospace } td, th { padding: 1px }";
+    for (html, steps, ids) in [
+        (
+            "<table><tfoot><tr><td></td></tr><tr id=r><td id=c style='vertical-align:super'>\
+             word</td></tr></tfoot></table><div><table id=i><caption id=cap \
+             style='display:block'></caption><tbody id=g></tbody></table></div>",
+            vec![
+                vec![("ib", "r", "i", Some("c"))],
+                vec![("ap", "r", "i", None)],
+            ],
+            &["r", "c", "i", "cap", "g"][..],
+        ),
+        (
+            "<div><table id=i><colgroup id=cg></colgroup><tbody id=g></tbody></table></div>\
+             <table><tbody><tr><td><canvas id=v></canvas></td></tr><tr id=r>\
+             <td id=c style='vertical-align:baseline'>a b c</td></tr></tbody></table>",
+            vec![
+                vec![
+                    ("s", "g", "vertical-align:-3px;display:flex", None),
+                    ("ap", "r", "i", None),
+                ],
+                vec![("s", "v", "float:left;display:flex", None)],
+            ],
+            &["r", "c", "i", "cg", "g", "v"][..],
+        ),
+    ] {
+        let mut doc = layout(&format!("<!DOCTYPE html>{html}"), css);
+        let mut version = 2.0;
+        for step in steps {
+            for (op, a, b, c) in step {
+                let node = doc.id(a);
+                if op == "s" {
+                    doc.store.set_attribute(node, "style", b).unwrap();
+                } else {
+                    let child = doc.id(b);
+                    let before = c.map(|c| doc.id(c));
+                    doc.store.insert_before(node, child, before).unwrap();
+                }
+            }
+            doc.relayout(version);
+            let mut fresh = LayoutEngine::new();
+            fresh.update(&doc.store, &doc.styles, version, (800, 600));
+            for id in ids {
+                let node = doc.id(id);
+                let rect = |layout: &LayoutEngine| {
+                    layout.geometry(node).map(|g| (g.x, g.y, g.width, g.height))
+                };
+                assert_eq!(
+                    rect(&doc.layout),
+                    rect(&fresh),
+                    "#{id} at {version} in {html}"
+                );
+            }
+            version += 1.0;
+        }
+    }
+}

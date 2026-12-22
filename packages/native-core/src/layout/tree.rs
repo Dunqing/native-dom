@@ -67,13 +67,21 @@ fn shift_cell_content(pass: &mut LayoutPass<'_>, node: NodeId, output: &mut Layo
     if shift == 0.0 || pass.lbox(node).inline.is_some() {
         return;
     }
+    // A table taking a cell's place in its parent table's grid moves only the children its
+    // own pass places again on each layout: one it doesn't visit keeps its moved position,
+    // which a later layout would move once more.
+    let table = pass.lbox(node).table;
+    let every = !table || super::table::places_every_child(&pass.engine.boxes, node);
     let mut in_flow = false;
     for i in 0..pass.lbox(node).children.len() {
         let child = pass.lbox(node).children[i] as usize;
         let b = &mut pass.engine.boxes[child];
-        if !b.out_of_flow {
+        if b.out_of_flow {
+            continue;
+        }
+        in_flow = true;
+        if every || super::table::is_placed_part(b) {
             b.layout.location.y += shift;
-            in_flow = true;
         }
     }
     if super::table::shift_moves_out_of_flow(pass, node, in_flow) {
