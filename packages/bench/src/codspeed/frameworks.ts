@@ -2,7 +2,7 @@
 // whose globals are installed as a test environment installs them.
 import { afterAll, beforeAll } from "vitest";
 import { register, unregister } from "@native-dom/runtime/register";
-import { benchEach, benchShared, consume } from "./shared.js";
+import { benchEach, consume } from "./shared.js";
 
 // Typed as the DOM lib window: React and Testing Library take DOM lib nodes.
 let window: Window & typeof globalThis;
@@ -96,7 +96,9 @@ export function frameworkBenchmarks(): void {
     }
   );
 
-  benchShared(
+  // Fresh state per call, as after a render: at an unchanged document version, the
+  // matches() results and computed styles the query reads are cached.
+  benchEach(
     "Testing Library getByRole button by name",
     {
       setup: () => {
