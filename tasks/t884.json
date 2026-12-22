@@ -1,21 +1,21 @@
 {
- "id": "t884",
- "title": "Land t873 (lazy Path2D, code-cache check) after its review",
- "depends_on": [
-  "t874",
-  "t889",
-  "t878",
-  "t888"
- ],
- "files": [],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main the SHA in the latest results/t889-a*.json (4e58821 on wip/perf-2-t874 if t889 found nothing: a9fb4db, ef7e699, d68ffdc, 4e58821, based on b02410a). Rebase on the latest main, rerun the gate per the AGENTS.md rebase rule, push, and check CI, WPT and CodSpeed on the pushed head. The screen moves on purpose (t874 measured b02410a vs 4e58821: import-runtime jsAllocatedBytes -1.7%, retained -1.8%, runtime dist closure +7.0%); ef7e699's message says so. Verified pushes to main need no approval. Already reviewed: no new /code-review. Commits stay authored and committed by the user.",
- "model": null,
- "effort": "medium",
- "status": "todo",
- "session": null,
- "attempts": 0,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
- "blocked_by": null,
- "archived": false
+  "id": "t884",
+  "title": "Land t873 (lazy Path2D, code-cache check) after its review",
+  "depends_on": [
+    "t874",
+    "t889",
+    "t878",
+    "t888"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main 00d23d1 (wip/perf-2-t889; results/t889-a1.json): a9fb4db, ef7e699, d68ffdc, 4e58821, 00d23d1, based on b02410a. Second and last review round done, no must-fix left. t889 measured the xorshift digest at about 0.15 ms per process over ef7e699's (not 0.01 ms), so don't repeat t874's load-time figure. Rebase on the latest main, rerun the gate per the AGENTS.md rebase rule, push, and check CI, WPT and CodSpeed on the pushed head. The screen moves on purpose (t874 measured b02410a vs 4e58821: import-runtime jsAllocatedBytes -1.7%, retained -1.8%, runtime dist closure +7.0%); ef7e699's message says so. Verified pushes to main need no approval. Already reviewed: no new /code-review. Commits stay authored and committed by the user.",
+  "model": null,
+  "effort": "medium",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
+  "blocked_by": null,
+  "archived": false
 }
