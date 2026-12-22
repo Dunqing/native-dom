@@ -42,8 +42,8 @@ Head: `wip/perf-2-t968` = `wip/perf-2-t967` 0b0b4b8. Main: 1950207 (unchanged du
    512, overflow:hidden 504 vs 504); extra layouts 2-4 per level; restore never reached.
    Restore: `rs.txt` (120 cases, table in shrink-to-fit/flex/grid/abspos/cell wrappers with
    width and sibling changes) reaches the restore 16 times; with it disabled
-   (`T968_NORESTORE=1`) geometry and verify results are identical. See also outnr (whole sweep
-   with the restore disabled).
+   (`T968_NORESTORE=1`) geometry and verify results are identical. Whole sweep with the restore disabled (outputs/sweep-norestore.tgz): restore reached 1,809
+   times, 0 outputs differ from head's (verify and fresh).
 3. Chromium 159 (`bc.txt`, 39 baseline and collapsed-border cases incl. 3 mutation sequences):
    head matches in 36, main in 9; head never further from Chromium than main; no verify panic.
 4. Screen, runs=3, twice (outputs/screen*.log): no counter CHANGED; run 1 flagged one time row
@@ -55,3 +55,7 @@ Head: `wip/perf-2-t968` = `wip/perf-2-t967` 0b0b4b8. Main: 1950207 (unchanged du
 7. Real-world (monitor-native-dom 76cb650, release bindings): antd --layout 1893/2011 both, the
    same 85 failing tests; Trilium ckeditor5 browser mode head 3301/3337 0 failed, main 3300/3337
    with the accepted flaky scrollable-bar failure.
+
+Gate on 0b0b4b8 (main 1950207): cargo fmt check, check, docs:links, typecheck, test, build,
+pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test,
+native-core test (484 passed), build, typecheck:dts, pack --dry-run, release:packages:pack: all passed.

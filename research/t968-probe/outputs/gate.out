@@ -1,0 +1,33 @@
+=== cargo fmt --all -- --check
+exit 0
+=== pnpm -w check
+exit 0
+=== pnpm -w docs:links
+exit 0
+=== pnpm -w typecheck
+exit 0
+=== pnpm -w test
+exit 0
+=== pnpm -w build
+exit 0
+=== pnpm -w pack:js:check
+exit 0
+=== pnpm -w test:consumer
+exit 0
+=== cargo clippy -p native_dom_native_core -- -D warnings
+exit 0
+=== bash -c cd packages/native-core && pnpm exec napi build --platform --release
+exit 0
+=== bash -c pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+exit 0
+=== pnpm --filter @native-dom/native-core test
+exit 0
+=== pnpm --filter @native-dom/native-core build
+exit 0
+=== pnpm --filter @native-dom/native-core typecheck:dts
+exit 0
+=== pnpm --filter @native-dom/native-core pack --dry-run
+exit 0
+=== pnpm -w release:packages:pack
+exit 0
+GATE-DONE
