@@ -1,0 +1,16 @@
+{
+ "task": "t900",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "1e67b41",
+ "wip_branch": "wip/perf-2-t900",
+ "gate": "a681ecc rebased cleanly on main 18b724b (incoming commits touch none of its files, native-core, Cargo or workspace config) and amended with t876's nit. Full AGENTS.md gate plus the native-core commands on 1e67b41 (Node 22): cargo fmt --check, check, docs:links, fmt, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack: all pass. Pushed 18b724b..1e67b41 to main. On 1e67b41: CI https://github.com/Dunqing/native-dom/actions/runs/50984521656, WPT https://github.com/Dunqing/native-dom/actions/runs/50984521552 and CodSpeed https://github.com/Dunqing/native-dom/actions/runs/50984521721 all success.",
+ "summary": [
+  "Landed t875 (stylesheet type selectors match by the created local name, Chromium's case rules) on main as 1e67b41; t876's review had no must-fix findings.",
+  "Folded in t876's nit in the same commit: html_local_name's doc comment in packages/native-core/src/stylo/dom.rs now sits directly above `pub(crate) fn html_local_name`, not above has_local_name_ignoring_case."
+ ],
+ "gotchas": [
+  "vp isn't on PATH in a fresh container; `setup-repo <checkout>` installs the workspace dependencies, after which the pnpm -w scripts run.",
+  "wip/perf-2-t900 holds the same commit as a backup push (pushed before the gate finished); it can be deleted."
+ ]
+}
