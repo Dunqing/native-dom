@@ -4259,3 +4259,172 @@ fn cells_align_their_content_vertically() {
         ],
     );
 }
+
+/// A box that avoids floats moves below a float when its used width doesn't fit beside
+/// it, and an intrinsic `min-width` keyword applies, as Chromium 159 lays these out
+/// (trilium-ckeditor5: a flow-root `<h2>` with `min-width: min-content` after a 250px
+/// right float in a 300px box).
+#[test]
+fn boxes_that_avoid_floats_move_below_floats_they_do_not_fit_beside() {
+    const CSS: &str = "body { margin: 0; font: 16px sans-serif } \
+        .c { display: flow-root; width: 300px } \
+        .f { float: right; width: 250px; height: 100px } \
+        .t { margin: 0 }";
+    let doc = layout(
+        "<div class=c><div class=f></div>\
+           <h2 id=h class=t style='display:flow-root; min-width:min-content; font:16px sans-serif'>Unbreakable</h2>\
+           <div class=f style='clear:both'></div>\
+           <div id=control style='display:flow-root; width:100px; height:10px'></div></div>",
+        CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("h", 0.0, 100.0, 300.0, 18.0),
+            ("control", 0.0, 218.0, 100.0, 10.0),
+        ],
+    );
+    // Each case in its own 300px box with the float, so each box's top is 100 when it
+    // moved below the float.
+    let cases = [
+        // Without a minimum an `auto` width narrows into the space beside the float.
+        ("display:flow-root", "Unbreakable", (0.0, 50.0, 18.0)),
+        (
+            "overflow:hidden; min-width:min-content",
+            "Unbreakable",
+            (100.0, 300.0, 18.0),
+        ),
+        (
+            "display:flex; min-width:min-content",
+            "Unbreakable",
+            (100.0, 300.0, 18.0),
+        ),
+        (
+            "display:grid; min-width:min-content",
+            "Unbreakable",
+            (100.0, 300.0, 18.0),
+        ),
+        (
+            "display:flow-root; min-width:max-content",
+            "Unbreakable",
+            (100.0, 300.0, 18.0),
+        ),
+        (
+            "display:flow-root; min-width:min-content",
+            "a b",
+            (0.0, 50.0, 18.0),
+        ),
+        (
+            "display:flow-root; width:min-content",
+            "Unbreakable",
+            (100.0, 90.73, 18.0),
+        ),
+        (
+            "display:flow-root; width:fit-content",
+            "Unbreakable",
+            (100.0, 90.73, 18.0),
+        ),
+        // `max-width` caps the keyword width, which then fits.
+        (
+            "display:flow-root; width:max-content; max-width:40px",
+            "Unbreakable",
+            (0.0, 40.0, 18.0),
+        ),
+        ("display:table", "Unbreakable", (100.0, 90.73, 18.0)),
+        ("display:table", "a", (0.0, 8.91, 18.0)),
+    ];
+    for (style, text, (y, w, h)) in cases {
+        let doc = layout(
+            &format!("<div class=c><div class=f></div><div id=t class=t style='{style}'>{text}</div></div>"),
+            CSS,
+        );
+        let r = doc.rect("t");
+        let close = |a: f32, b: f32| (a - b).abs() < 0.006;
+        assert!(
+            close(r.0, 0.0) && close(r.1, y) && close(r.2, w) && close(r.3, h),
+            "{style}: {r:?}, expected (0, {y}, {w}, {h})"
+        );
+    }
+    // A table is never narrower than its min-content width, whatever its `width` and
+    // `max-width`; a block-level replaced box keeps its natural or styled width.
+    let doc = layout(
+        "<div class=c><div class=f></div><table id=a class=t><tr><td>Unbreakable</td></tr></table></div>\
+         <div class=c><div class=f></div><table id=b class=t style='width:30px; max-width:40px'><tr><td>Unbreakable</td></tr></table></div>\
+         <div class=c><div class=f></div><table id=c class=t><tr><td>a</td></tr></table></div>\
+         <div class=c><div class=f></div><canvas id=d class=t width=100 height=10 style='display:block'></canvas></div>\
+         <div class=c><div class=f></div><canvas id=e class=t height=10 style='display:block; width:100px'></canvas></div>",
+        CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("a", 0.0, 100.0, 96.73, 24.0),
+            ("b", 0.0, 224.0, 96.73, 24.0),
+            ("c", 0.0, 248.0, 14.91, 24.0),
+            ("d", 0.0, 448.0, 100.0, 10.0),
+            ("e", 0.0, 558.0, 100.0, 3.33),
+        ],
+    );
+    // A percentage height gives a replaced box a narrower width through its ratio, which
+    // fits beside the float.
+    let doc = layout(
+        "<div class=c style='height:200px'><div class=f></div>\
+           <canvas id=p width=200 height=100 style='display:block; height:10%'></canvas></div>",
+        CSS,
+    );
+    assert_rects(&doc, &[("p", 0.0, 0.0, 40.0, 20.0)]);
+}
+
+/// An intrinsic `min-width` keyword applies without floats too, in the box's
+/// `box-sizing` box (Chromium 159).
+#[test]
+fn intrinsic_min_width_keywords_widen_blocks() {
+    let doc = layout(
+        "<div style='width:50px'>\
+           <div id=a style='min-width:min-content'>Unbreakable</div>\
+           <div id=b style='min-width:min-content; padding:0 5px; border-left:3px solid'>Unbreakable</div>\
+           <div id=c style='min-width:min-content; box-sizing:border-box; padding:0 5px'>Unbreakable</div>\
+           <div id=d style='min-width:max-content'>Unbreak able</div>\
+           <fieldset style='width:50px; margin:0; padding:0; border:0'>\
+             <div id=e style='min-width:min-content'>Unbreakable</div></fieldset></div>",
+        "body { margin: 0; font: 16px sans-serif }",
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("a", 0.0, 0.0, 90.73, 18.0),
+            ("b", 0.0, 18.0, 103.73, 18.0),
+            ("c", 0.0, 36.0, 100.73, 18.0),
+            ("d", 0.0, 54.0, 95.17, 18.0),
+            ("e", 0.0, 72.0, 90.73, 18.0),
+        ],
+    );
+}
+
+/// A float added before a box with `min-width: min-content` moves it below the float,
+/// and removing the float moves it back, in incremental layouts.
+#[test]
+fn a_box_moves_below_a_float_added_before_it() {
+    let mut doc = layout(
+        "<div id=c style='display:flow-root; width:300px'>\
+           <div id=t style='display:flow-root; min-width:min-content'>Unbreakable</div></div>",
+        "body { margin: 0; font: 16px sans-serif }",
+    );
+    assert_eq!(doc.rect("t"), (0.0, 0.0, 300.0, 18.0));
+    let (c, t) = (doc.id("c"), doc.id("t"));
+    let f = doc.store.create_element("div");
+    doc.store
+        .set_attribute(f, "style", "float:right; width:250px; height:100px")
+        .unwrap();
+    doc.store.insert_before(c, f, Some(t)).unwrap();
+    doc.relayout(2.0);
+    assert_eq!(doc.rect("t"), (0.0, 100.0, 300.0, 18.0));
+    doc.store
+        .set_attribute(f, "style", "float:right; width:150px; height:100px")
+        .unwrap();
+    doc.relayout(3.0);
+    assert_eq!(doc.rect("t"), (0.0, 0.0, 150.0, 18.0));
+    doc.store.remove_child(c, f).unwrap();
+    doc.relayout(4.0);
+    assert_eq!(doc.rect("t"), (0.0, 0.0, 300.0, 18.0));
+}

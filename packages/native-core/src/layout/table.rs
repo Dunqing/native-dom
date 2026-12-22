@@ -12,10 +12,10 @@ use style::values::computed::table::CaptionSide;
 use style::values::generics::length::GenericSize;
 use style::values::specified::box_::Display;
 use taffy::{
-    compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout,
-    LayoutContainingBlock as _, LayoutInput, LayoutOutput, LayoutPartialTree as _, MaybeMath as _,
-    MaybeResolve as _, NodeId, OofCandidates, OofPositioningArea, Point, RequestedAxis,
-    ResolveOrZero as _, RunMode, ScrollableOverflow, Size, SizingMode,
+    AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutContainingBlock as _, LayoutInput,
+    LayoutOutput, LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, OofCandidates,
+    OofPositioningArea, Point, RequestedAxis, ResolveOrZero as _, RunMode, ScrollableOverflow,
+    Size, SizingMode,
 };
 
 use stylo_taffy::CopyStyleGetters as _;
@@ -1158,7 +1158,7 @@ fn anonymous_cell(
     // The cell is a block formatting context root: no margin collapses through the table.
     // Block layout sees the cell's children only; the captions are placed below.
     let all = std::mem::replace(&mut pass.lbox_mut(table).children, cell_children);
-    let mut out = compute_block_layout(
+    let mut out = super::tree::block_layout(
         pass,
         table,
         LayoutInput {

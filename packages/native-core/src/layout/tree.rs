@@ -171,7 +171,7 @@ impl LayoutPass<'_> {
             // A list box select sizes as a replaced element, then lays its rows out as a
             // block container of that size ([`super::build`]).
             if has_children && inputs.run_mode == RunMode::PerformLayout {
-                let rows = compute_block_layout(
+                let rows = block_layout(
                     self,
                     node,
                     LayoutInput {
@@ -295,7 +295,7 @@ impl LayoutPass<'_> {
                 output
             }
             Display::Grid => compute_grid_layout(self, node, inputs),
-            Display::FlowRoot => compute_block_layout(self, node, inputs, None),
+            Display::FlowRoot => block_layout(self, node, inputs, None),
             Display::None => LayoutOutput::HIDDEN,
             Display::Block if self.lbox(node).fieldset => {
                 super::fieldset::compute(self, node, inputs)
@@ -304,9 +304,9 @@ impl LayoutPass<'_> {
                 // Block containers that establish a formatting context of their own do not
                 // share floats or margins with their parent's.
                 if establishes_bfc(&self.lbox(node).style) {
-                    compute_block_layout(self, node, inputs, None)
+                    block_layout(self, node, inputs, None)
                 } else {
-                    compute_block_layout(self, node, inputs, block_ctx)
+                    block_layout(self, node, inputs, block_ctx)
                 }
             }
         }
@@ -540,7 +540,7 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
     where
         Self: 'a;
     type BlockItemStyle<'a>
-        = BoxStyle<'a>
+        = BlockChildStyle<'a>
     where
         Self: 'a;
 
@@ -549,7 +549,18 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
     }
 
     fn get_block_child_style(&self, child: NodeId) -> Self::BlockItemStyle<'_> {
-        self.style(child)
+        let b = self.lbox(child);
+        BlockChildStyle {
+            style: self.style(child),
+            min_width: b.rare.as_ref().and_then(|r| r.item_min_width),
+            // A block-level replaced box avoids floats (CSS 2 §9.5), where Taffy lays a
+            // block-level box out in its parent's formatting context, over the floats.
+            // Only where the context may have floats (`float_hazard` is conservative);
+            // elsewhere Taffy lays it out as before. Its margins come out the same either
+            // way (collapsing with a parent's and siblings' margins, checked against
+            // Chromium 159).
+            avoids_floats: b.replaced().is_some() && self.in_float_context(child),
+        }
     }
 
     fn compute_block_child_layout(
@@ -562,6 +573,286 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, block_ctx)
         })
+    }
+}
+
+impl LayoutPass<'_> {
+    /// Whether `node` lays out in a block formatting context that has floats
+    /// ([`super::reuse::float_hazard`], which is conservative: it can be true for a box
+    /// whose context has no floats).
+    fn in_float_context(&self, node: NodeId) -> bool {
+        self.engine
+            .float_hazard
+            .get(usize::from(node))
+            .copied()
+            .unwrap_or(false)
+    }
+}
+
+/// Taffy's block layout of `node`, with [`super::Rare::item_min_width`] set on its
+/// children first, which [`BlockChildStyle`] reads. Every block layout goes through it.
+pub(super) fn block_layout(
+    pass: &mut LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+    block_ctx: Option<&mut BlockContext<'_>>,
+) -> LayoutOutput {
+    resolve_item_min_widths(pass, node);
+    compute_block_layout(pass, node, inputs, block_ctx)
+}
+
+fn resolve_item_min_widths(pass: &mut LayoutPass<'_>, node: NodeId) {
+    for i in 0..pass.lbox(node).children.len() {
+        let child = NodeId::from(pass.lbox(node).children[i] as usize);
+        let min_width = item_min_width(pass, child);
+        let b = pass.lbox_mut(child);
+        if min_width.is_some() {
+            b.rare_mut().item_min_width = min_width;
+        } else if let Some(rare) = b.rare.as_mut() {
+            rare.item_min_width = None;
+        }
+    }
+}
+
+/// The intrinsic size an intrinsic sizing keyword names, as the available width to
+/// measure the box with; `fit-content` (and `fit-content()`) as `min-content`, the least
+/// it can be.
+fn content_keyword_space(size: &style::values::computed::Size) -> Option<taffy::AvailableSpace> {
+    use style::values::generics::length::GenericSize as S;
+    match size {
+        S::MinContent | S::FitContent | S::FitContentFunction(_) => {
+            Some(taffy::AvailableSpace::MinContent)
+        }
+        S::MaxContent => Some(taffy::AvailableSpace::MaxContent),
+        _ => None,
+    }
+}
+
+/// The `min-width`, in the box's `box-sizing` box, that the block layout of `child`'s
+/// parent reads in place of the styled one, or `None` to read the styled one.
+///
+/// - An intrinsic `min-width` keyword (`min-content`, `max-content`, `fit-content`),
+///   which stylo_taffy reads as `auto`, is the size it names, as Chromium applies it
+///   (CSS Sizing 3 §3.1): an `auto`-width box with `min-width: min-content` is never
+///   narrower than its content. `fit-content` is taken as `min-content`, which the
+///   stretched `auto` width it clamps is at least whenever it applies.
+/// - In a block formatting context with floats, a box that avoids floats (CSS 2 §9.5) and
+///   whose width comes from its content (a `width` keyword, or a table, which is never
+///   narrower than its min-content width) gets that narrowest width as its minimum. Taffy
+///   decides whether such a box fits beside the floats from its styled sizes, so it
+///   narrowed it into the space beside them, where Chromium moves it below the floats
+///   (trilium-ckeditor5: a 300px box with a 250px right float). The minimum doesn't
+///   change the box's width, which is at least as wide, only that decision. Elsewhere
+///   it isn't measured. A block-level replaced box with an `auto` width gets its natural
+///   width the same way.
+///
+/// The box is measured as Taffy measures a `width: min-content` box, with its own styled
+/// width (so a box with a fixed-length `width` keeps the styled `min-width`, a known gap)
+/// and percentages of an unknown containing block, so its percentage padding doesn't
+/// count; Taffy adds it back to a `content-box` minimum.
+pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option<f32> {
+    use style::values::generics::length::{GenericMaxSize as M, GenericSize as S};
+    use taffy::{BlockItemStyle as _, CoreStyle as _, ResolveOrZero as _};
+    let b = pass.lbox(child);
+    if b.out_of_flow || b.kind == Kind::Span || b.style.clone_float().is_floating() {
+        return None;
+    }
+    let position = b.layout_style().get_position();
+    let floats = pass.in_float_context(child);
+    // This runs for each child of each block container Taffy lays out. Outside a context
+    // with floats only an intrinsic `min-width` keyword needs anything, so other boxes
+    // return here, before any style is converted or measured.
+    let min_keyword = content_keyword_space(&position.min_width);
+    if !floats && min_keyword.is_none() {
+        return None;
+    }
+    let replaced = b.replaced().is_some();
+    // A replaced box resolves its own width; with an `auto` width and no `max-width` it
+    // is its natural width wherever it is placed. (With a `max-width`, Taffy takes the
+    // `min-width` as the box's min-content contribution, so it isn't given one.)
+    // A percentage height can give it another width through its ratio, which the
+    // measurement below, without the containing block, doesn't see. Whether it resolves
+    // depends on the containing block's height as Taffy's block layout works it out, so
+    // any percentage height leaves the box to Taffy, as before (a known gap when the
+    // percentage is `auto`).
+    let percent_height = |size: &style::values::computed::Size| matches!(size, S::LengthPercentage(lp) if lp.0.to_length().is_none());
+    let natural = replaced
+        && floats
+        && matches!(position.width, S::Auto)
+        && matches!(position.max_width, M::None)
+        && !percent_height(&position.height)
+        && !percent_height(&position.min_height)
+        && !matches!(&position.max_height, M::LengthPercentage(lp) if lp.0.to_length().is_none());
+    if replaced && !natural {
+        return None;
+    }
+    // Taffy measures the box with its own `width`, which a fixed length makes the
+    // measured width.
+    let own_width_is_length =
+        matches!(&position.width, S::LengthPercentage(lp) if lp.0.to_length().is_some());
+    let min_keyword = min_keyword.filter(|_| !replaced && !own_width_is_length);
+    let style = pass.style(child);
+    // The narrowest width the box's `width` gives it, capped by a length `max-width`.
+    let width_keyword = if floats {
+        content_keyword_space(&position.width).and_then(|space| match &position.max_width {
+            M::None => Some((space, None)),
+            M::LengthPercentage(lp) => lp.0.to_length().map(|l| (space, Some(l.px()))),
+            _ => None,
+        })
+    } else {
+        None
+    };
+    let is_table = floats && style.is_table();
+    if min_keyword.is_none() && width_keyword.is_none() && !is_table && !natural {
+        return None;
+    }
+    // A length `min-width` still applies with the lower bounds; a percentage one can't
+    // be combined with them here, so it is left to Taffy.
+    let styled_min = match &position.min_width {
+        S::Auto => Some(0.0),
+        S::LengthPercentage(lp) => Some(lp.0.to_length()?.px()),
+        _ => None,
+    };
+    let pb = (style.padding().resolve_or_zero(None, resolve_calc)
+        + style.border().resolve_or_zero(None, resolve_calc))
+    .horizontal_axis_sum();
+    let content_box = style.box_sizing() == taffy::BoxSizing::ContentBox;
+    let mut measure = |space| {
+        let inputs = LayoutInput {
+            known_dimensions: taffy::Size::NONE,
+            known_dimensions_are_definite: taffy::Size {
+                width: true,
+                height: true,
+            },
+            parent_size: taffy::Size::NONE,
+            available_space: taffy::Size {
+                width: space,
+                height: taffy::AvailableSpace::MaxContent,
+            },
+            sizing_mode: taffy::SizingMode::InherentSize,
+            axis: taffy::RequestedAxis::Horizontal,
+            run_mode: RunMode::ComputeSize,
+            vertical_margins_are_collapsible: taffy::Line::FALSE,
+        };
+        pass.compute_child_layout(child, inputs).size.width
+    };
+    // Border-box widths.
+    let mut min = styled_min.map(|m| if content_box { m + pb } else { m });
+    if let Some(space) = min_keyword {
+        min = Some(measure(space));
+    }
+    if let Some((space, max)) = width_keyword {
+        let width =
+            measure(space).min(max.map_or(f32::INFINITY, |m| if content_box { m + pb } else { m }));
+        min = Some(min.map_or(width, |m| m.max(width)));
+    }
+    if natural {
+        let width = measure(taffy::AvailableSpace::MaxContent);
+        min = Some(min.map_or(width, |m| m.max(width)));
+    }
+    if is_table {
+        let width = measure(taffy::AvailableSpace::MinContent);
+        min = Some(min.map_or(width, |m| m.max(width)));
+    }
+    min.map(|m| if content_box { (m - pb).max(0.0) } else { m })
+}
+
+/// A block-level box's style as its parent's block layout reads it: a `min-width` from
+/// [`item_min_width`], and a block-level replaced box in a context with floats as a box
+/// that avoids them.
+pub(crate) struct BlockChildStyle<'a> {
+    style: BoxStyle<'a>,
+    /// The `min-width` in place of the styled one.
+    min_width: Option<f32>,
+    /// Whether the box avoids floats where Taffy would lay it out over them.
+    avoids_floats: bool,
+}
+
+impl taffy::CoreStyle for BlockChildStyle<'_> {
+    type CustomIdent = <BoxStyle<'static> as taffy::CoreStyle>::CustomIdent;
+    fn box_generation_mode(&self) -> taffy::BoxGenerationMode {
+        self.style.box_generation_mode()
+    }
+    fn is_block(&self) -> bool {
+        // Taffy lays a box out in its parent's formatting context, over its floats, only
+        // when it is a block box.
+        !self.avoids_floats && self.style.is_block()
+    }
+    fn is_compressible_replaced(&self) -> bool {
+        self.style.is_compressible_replaced()
+    }
+    fn is_replaced(&self) -> bool {
+        self.style.is_replaced()
+    }
+    fn box_sizing(&self) -> taffy::BoxSizing {
+        self.style.box_sizing()
+    }
+    fn direction(&self) -> taffy::Direction {
+        self.style.direction()
+    }
+    fn overflow(&self) -> taffy::Point<taffy::Overflow> {
+        self.style.overflow()
+    }
+    fn scrollbar_width(&self) -> f32 {
+        self.style.scrollbar_width()
+    }
+    fn position(&self) -> taffy::Position {
+        self.style.position()
+    }
+    fn inset(&self) -> taffy::Rect<taffy::LengthPercentageAuto> {
+        self.style.inset()
+    }
+    fn is_containing_block(&self) -> taffy::ContainingBlockClaims {
+        self.style.is_containing_block()
+    }
+    fn size(&self) -> taffy::Size<taffy::Dimension> {
+        self.style.size()
+    }
+    fn min_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
+        let mut min = self.style.min_size();
+        if let Some(width) = self.min_width {
+            min.width = taffy::LengthPercentageAuto::length(width);
+        }
+        min
+    }
+    fn max_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
+        self.style.max_size()
+    }
+    fn aspect_ratio(&self) -> Option<f32> {
+        self.style.aspect_ratio()
+    }
+    fn margin(&self) -> taffy::Rect<taffy::LengthPercentageAuto> {
+        self.style.margin()
+    }
+    fn padding(&self) -> taffy::Rect<taffy::LengthPercentage> {
+        self.style.padding()
+    }
+    fn border(&self) -> taffy::Rect<taffy::LengthPercentage> {
+        self.style.border()
+    }
+    fn contain(&self) -> taffy::Contain {
+        self.style.contain()
+    }
+}
+
+impl taffy::BlockItemStyle for BlockChildStyle<'_> {
+    fn is_table(&self) -> bool {
+        taffy::BlockItemStyle::is_table(&self.style)
+    }
+    fn align_self(&self) -> Option<taffy::AlignSelf> {
+        taffy::BlockItemStyle::align_self(&self.style)
+    }
+    fn justify_self(&self) -> Option<taffy::AlignSelf> {
+        taffy::BlockItemStyle::justify_self(&self.style)
+    }
+    fn align_content(&self) -> taffy::AlignContent {
+        taffy::BlockItemStyle::align_content(&self.style)
+    }
+    fn float(&self) -> taffy::Float {
+        taffy::BlockItemStyle::float(&self.style)
+    }
+    fn clear(&self) -> taffy::Clear {
+        taffy::BlockItemStyle::clear(&self.style)
     }
 }
 

@@ -120,6 +120,10 @@ pub(crate) struct Rare {
     pub control_text: Option<Box<str>>,
     /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
     pub control_placeholder: Option<Box<str>>,
+    /// For a child of a block container: the `min-width` its parent's block layout reads,
+    /// in the box's `box-sizing` box, when it replaces the styled one
+    /// ([`tree::item_min_width`]). Set before each block layout of the parent.
+    pub item_min_width: Option<f32>,
 }
 
 impl Default for Rare {
@@ -135,6 +139,7 @@ impl Default for Rare {
             collapsed_border: None,
             control_text: None,
             control_placeholder: None,
+            item_min_width: None,
         }
     }
 }
