@@ -23,6 +23,9 @@
 // - Pointer events carry fractional coordinates, pressure 0.5 while a button is down and
 //   button -1 unless a button changed; mouse events, click and contextmenu carry whole
 //   pixels.
+// - With layout, a move with the left button held after a press that started a selection
+//   extends the selection from the press point to the mouse (drag-to-select), whether or not
+//   mousemove was cancelled.
 import { microtaskCheckpoint } from "../commands/support.js";
 
 const w = globalThis as any;
@@ -56,6 +59,9 @@ let buttonsDown = 0;
 // A cancelled pointerdown: Chromium sends no mousemove or mouseup until the release.
 let mouseHeldBack = false;
 let modifierState: Modifiers = {};
+// Where the left press that started a selection was, and the editing host it was in: a
+// move with the button held selects from there to the mouse (extendSelection()).
+let selectionDrag: { node: Node; offset: number; host: Element | null } | null = null;
 // Where the last move went, which the next move's movementX/Y count from. Chromium's
 // mouse stays where it was across tests and documents, so resetPointer keeps it.
 let lastMove: Point | null = null;
@@ -87,6 +93,7 @@ export function resetPointer() {
   buttonsDown = 0;
   mouseHeldBack = false;
   modifierState = {};
+  selectionDrag = null;
 }
 
 /**
@@ -556,6 +563,7 @@ function* moveEvents(target: Element, point: Point, mouseOnly: boolean): Generat
     fire(mouseTarget, "mousemove", init(point, movement), false);
     yield;
   }
+  if (selectionDrag && buttonsDown & 1) extendSelection(at.ownerDocument, point);
 }
 
 // Where a press or release at `point` goes (hitAgain()), after a move there when the
@@ -658,10 +666,89 @@ function keepsPressSelection(
   return (button === 2 || tap) && selection[1] === (target as any).value.length;
 }
 
+/**
+ * The element a press on `target` would drag (an HTML drag source), or null. In editable
+ * content only an image drags: a press on editable text selects, also inside a draggable
+ * element, as in Chromium 160.
+ */
+export function dragSource(target: Element): Element | null {
+  if ((target as HTMLElement).isContentEditable && target.localName !== "img") return null;
+  for (const el of ancestors(target)) {
+    const value = el.getAttribute("draggable")?.toLowerCase();
+    if (value === "false") return null;
+    if ((el as any).draggable === true) return el;
+  }
+  return null;
+}
+
+// The selection position under `point`, before a text control rather than in its value.
+function caretAt(doc: Document, point: Point): { node: Node; offset: number } | null {
+  const position = (doc as any).caretPositionFromPoint?.(point.x, point.y);
+  const node: Node | undefined = position?.offsetNode;
+  if (!node) return null;
+  if (node.nodeType === 1 && isTextControl(node as Element) && node.parentNode) {
+    const parent = node.parentNode;
+    return { node: parent, offset: Array.prototype.indexOf.call(parent.childNodes, node) };
+  }
+  return { node, offset: position.offset };
+}
+
+// The editing host `node` is in: its outermost editable ancestor, or null outside one.
+function editingHost(node: Node): Element | null {
+  let host = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  if (!(host as HTMLElement | null)?.isContentEditable) return null;
+  while ((host!.parentElement as HTMLElement | null)?.isContentEditable) host = host!.parentElement;
+  return host;
+}
+
+// The first text node under `root` with more than white space.
+function firstText(root: Node): Text | null {
+  for (let n = root.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType === 3) {
+      if ((n as Text).data.trim()) return n as Text;
+    } else if (n.nodeType === 1) {
+      const text = firstText(n);
+      if (text) return text;
+    }
+  }
+  return null;
+}
+
+// Drag-to-select: the selection runs from the press point to the mouse at `point`. A press in
+// an editing host keeps the selection in it, as Chromium does: past its end, the selection
+// ends at the end of its last text, before its start at the start of its first.
+function extendSelection(doc: Document, point: Point) {
+  const from = selectionDrag!;
+  if (from.node.ownerDocument !== doc || !from.node.isConnected) return;
+  let to = caretAt(doc, point);
+  if (!to) return;
+  // A handler may have moved the pressed text into another editing host since.
+  const host = from.host?.isConnected ? from.host : editingHost(from.node);
+  if (host && !host.contains(to.node)) {
+    // By boundary point: an ancestor of the host, as over blank space below it, comes before
+    // it in tree order.
+    const contents = doc.createRange();
+    contents.selectNodeContents(host);
+    const after = contents.comparePoint(to.node, to.offset) > 0;
+    const text = after ? lastText(host) : firstText(host);
+    to = text
+      ? { node: text, offset: after ? text.data.length : 0 }
+      : { node: host, offset: after ? host.childNodes.length : 0 };
+  }
+  // A handler may have shortened the press's node since.
+  const length =
+    from.node.nodeType === 1 ? from.node.childNodes.length : (from.node as Text).length;
+  doc
+    .getSelection?.()
+    ?.setBaseAndExtent(from.node, Math.min(from.offset, length), to.node, to.offset);
+}
+
 // With `keep` (keepsPressSelection), a text control keeps its selection. The page's selection
 // moves into the control either way: the press's focus (or, already focused, the press
-// itself) moves it there in the runtime, as in Chromium 158.
-function placeCaret(target: Element, pressCount: number, keep: boolean) {
+// itself) moves it there in the runtime, as in Chromium 158. A single left press at `point`
+// that starts a selection outside a text control and a draggable element is where a drag
+// selects from (extendSelection()).
+function placeCaret(target: Element, pressCount: number, keep: boolean, point?: Point) {
   // A CDP press without clickCount sends 0, which Chromium treats as a single press.
   const clickCount = Math.max(pressCount, 1);
   const el = target as any;
@@ -694,6 +781,10 @@ function placeCaret(target: Element, pressCount: number, keep: boolean) {
   if (!dispatchInput(target, new w.Event("selectstart", { bubbles: true, cancelable: true }))) {
     return;
   }
+  if (point && clickCount % 3 === 1 && !dragSource(target) && hasLayout(target.ownerDocument)) {
+    const at = caretAt(target.ownerDocument, point);
+    if (at) selectionDrag = { ...at, host: editingHost(at.node) };
+  }
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
     return;
@@ -720,6 +811,7 @@ function placeCaret(target: Element, pressCount: number, keep: boolean) {
 export function press(target: Element, point: Point, button = 0, clickCount = 1): boolean {
   ({ target, point } = pressTarget(target, point));
   buttonsDown |= buttonBit(button);
+  if (button === 0) selectionDrag = null;
   pressedTarget = target;
   lastPressTarget = target;
   const chain = ancestors(target);
@@ -742,7 +834,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
     const selectionSet = focusForPress(mouseTarget);
     // Only repeated left presses select a word or everything in Chromium 158.
     const keep = keepsPressSelection(mouseTarget, button, wasFocused, selectionSet);
-    placeCaret(mouseTarget, button === 0 ? clickCount : 1, keep);
+    placeCaret(mouseTarget, button === 0 ? clickCount : 1, keep, button === 0 ? point : undefined);
   }
   // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
   if (button === 2) {
@@ -761,6 +853,7 @@ export function cancelPointerForDrag() {
   const target = hovered && hovered.isConnected ? hovered : null;
   cancelledForDrag = true;
   buttonsDown = 0;
+  selectionDrag = null;
   pressedTarget = null;
   mouseHeldBack = false;
   clearHover();
@@ -784,6 +877,7 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   const under = target;
   ({ target, point } = pressTarget(target, point));
   buttonsDown &= ~buttonBit(button);
+  if (!(buttonsDown & 1)) selectionDrag = null;
   pressedTarget = null;
   const captured = captureTarget;
   const chain = ancestors(target);
