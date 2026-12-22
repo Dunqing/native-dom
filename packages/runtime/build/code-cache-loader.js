@@ -10,10 +10,12 @@
 // exports, and node:fs's reads its lazy `promises` (performance.md, "Runtime load").
 const {
   closeSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   writeFileSync
@@ -23,12 +25,9 @@ const { tmpdir } = process.getBuiltinModule("node:os");
 const { dirname, join, sep } = process.getBuiltinModule("node:path");
 const { fileURLToPath, pathToFileURL } = process.getBuiltinModule("node:url");
 const { Script } = process.getBuiltinModule("node:vm");
-// CRC-32, not node:crypto: Vitest's workers haven't loaded node:crypto when the runtime loads, and
-// loading it and hashing the cache with SHA-1 took about 2.6 ms per worker, zlib about 1 ms.
-const { crc32 } = process.getBuiltinModule("node:zlib");
 
-const magic = "native-dom code cache 2\n";
-const digestLength = 8;
+const magic = "native-dom code cache 3\n";
+const digestLength = 64;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
@@ -89,10 +88,19 @@ export function loadRuntime(entryUrl, bundle) {
 }
 
 function codeCacheEnabled(hazard) {
-  if (!hazard) return true;
-  // V8 aac159d7de4a (13.7) fixed the miscompile; Node 22 and 24 ship older V8s.
-  const [major, minor] = process.versions.v8.split(".").map(Number);
-  return major > 13 || (major === 13 && minor >= 7);
+  if (hazard) {
+    // V8 aac159d7de4a (13.7) fixed the miscompile; Node 22 and 24 ship older V8s.
+    const [major, minor] = process.versions.v8.split(".").map(Number);
+    if (major < 13 || (major === 13 && minor < 7)) return false;
+  }
+  // The digest needs WebAssembly: --jitless and --no-expose-wasm remove it, and an embedder can
+  // refuse to compile it (a vm context's codeGeneration.wasm). Then neither read nor write a cache.
+  try {
+    digestModule ??= new WebAssembly.Module(Buffer.from(digestWasm, "base64"));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Cache directories, most preferred first. */
@@ -119,28 +127,53 @@ function findCache(directory, hash) {
     process.env.NODE_OPTIONS ?? ""
   ]);
   // The header holds the key's material itself, compared in full, so a file name shared by two
-  // configurations (a CRC-32 collision) only makes them overwrite each other's cache.
-  const key = `${hash.slice(0, 24)}${hex32(crc32(material))}`;
+  // configurations (an FNV-1a collision) only makes them overwrite each other's cache.
+  const key = `${hash.slice(0, 24)}${fnv1a(material)}`;
   // UTF-8: execArgv can hold paths with any character.
   const header = Buffer.from(`${magic}${material}\n`, "utf8");
-  // Then the CRC-32 of the data: V8 checks the data's length but not its contents, and a
+  // Then the digest of the data: V8 checks the data's length but not its contents, and a
   // damaged cache crashes the process.
   const directories = cacheDirectories(directory);
   let bad = false;
   for (const candidate of directories) {
     if (!trustedDirectory(candidate, false)) continue;
-    let file;
+    let fd;
     try {
-      file = readFileSync(join(candidate, `runtime-${key}.cache`));
+      fd = openSync(join(candidate, `runtime-${key}.cache`), "r");
     } catch {
       continue;
     }
+    let memory;
+    let size;
+    try {
+      // Read straight into the digest's memory, which V8 then reads the data from.
+      size = fstatSync(fd).size;
+      memory = digestMemory(size);
+      const file = new Uint8Array(memory.buffer, 0, size);
+      for (let read = 0, n; read < size; read += n) {
+        n = readSync(fd, file, read, size - read, read);
+        if (n === 0) size = read;
+      }
+    } catch (error) {
+      // No address space for the memory: compile without a cache this time.
+      if (error instanceof RangeError) return;
+      bad = true;
+      continue;
+    } finally {
+      closeSync(fd);
+    }
     const dataStart = header.length + digestLength + 1;
-    if (file.length > dataStart && file.subarray(0, header.length).equals(header)) {
-      const data = file.subarray(dataStart);
-      const digest = file.toString("latin1", header.length, dataStart - 1);
-      if (digest === hex32(crc32(data))) {
-        return { directories, key, header, data };
+    const file = Buffer.from(memory.buffer, 0, size);
+    if (size > dataStart && file.subarray(0, header.length).equals(header)) {
+      let expected;
+      try {
+        expected = digestOf(memory, dataStart, size - dataStart);
+      } catch {
+        // The embedder can refuse to compile WebAssembly (a vm context's codeGeneration.wasm).
+        return;
+      }
+      if (file.toString("latin1", header.length, dataStart - 1) === expected) {
+        return { directories, key, header, data: file.subarray(dataStart) };
       }
     }
     bad = true;
@@ -148,8 +181,55 @@ function findCache(directory, hash) {
   return { directories, key, header, data: undefined, bad };
 }
 
-function hex32(value) {
-  return value.toString(16).padStart(8, "0");
+// The data's digest runs in WebAssembly, which V8 has built in, so no module loads for it. With
+// node:zlib's CRC-32, loading node:zlib and checking the 1.1 MB cache took 3.2 ms per test file in
+// Vitest's workers; with this module, 2.3 ms (t873: medians of 96 loads each, Node 22.24, 8 files
+// on 4 vCPUs). node:crypto cost 1.6 ms more than node:zlib.
+// The module is this text format, assembled:
+//
+//   (module (import "m" "m" (memory 0))
+//     (func (export "h") (param $p i32) (param $end i32) (param $length i32)
+//       (local $a i64) (local $b i64) (local $c i64) (local $d i64)
+//       (local.set $a (i64.xor (i64.extend_i32_u (local.get $length)) (i64.const 0x243f6a8885a308d3)))
+//       (local.set $b (i64.const 0x13198a2e03707344))
+//       (local.set $c (i64.const 0xa4093822299f31d0))
+//       (local.set $d (i64.const 0x082efa98ec4e6c89))
+//       (loop $step
+//         (local.set $a (i64.mul (i64.xor (local.get $a) (i64.load offset=0 align=1 (local.get $p)))
+//           (i64.const 0x9e3779b97f4a7c15)))
+//         ;; $b, $c and $d likewise at offsets 8, 16 and 24, times 0xc2b2ae3d27d4eb4f,
+//         ;; 0x165667b19e3779f9 and 0xd6e8feb86659fd93
+//         (br_if $step (i32.lt_u (local.tee $p (i32.add (local.get $p) (i32.const 32)))
+//           (local.get $end))))
+//       (i64.store offset=0 align=1 (local.get $end) (local.get $a))
+//       ;; $b, $c and $d at offsets 8, 16 and 24
+//     ))
+//
+// Each step is a bijection of a lane, so a change confined to one 8-byte word always changes the
+// digest; consecutive words go to different lanes.
+const digestWasm =
+  "AGFzbQEAAAABBwFgA39/fwACCAEBbQFtAgAAAwIBAAcFAQFoAAAKvAEBuQEBBH4gAq1C05GMrYjR2p8khSEDQsTmwZvgxeKMEyEEQtDj/MyihM6EpH8hBUKJ2bnijtO+lwghBgNAIAMgACkAAIVClfip+pe33puef34hAyAEIAApAAiFQs/W077Sx6vZQn4hBCAFIAApABCFQvnz3fGZ9pmrFn4hBSAGIAApABiFQpP757KG17/0Vn4hBiAAQSBqIgAgAUkNAAsgASADNwAAIAEgBDcACCABIAU3ABAgASAGNwAYCw==";
+let digestModule;
+
+/** Zeroed memory for `size` bytes, the zero padding to a 32-byte step and the 32-byte digest. */
+function digestMemory(size) {
+  return new WebAssembly.Memory({ initial: Math.ceil((size + 64) / 65536) });
+}
+
+function digestOf(memory, start, length) {
+  const { h } = new WebAssembly.Instance(digestModule, { m: { m: memory } }).exports;
+  const end = start + Math.max(32, (length + 31) & ~31);
+  h(start, end, length);
+  return Buffer.from(memory.buffer, end, 32).toString("hex");
+}
+
+/** FNV-1a over the UTF-16 code units, for the file name only. */
+function fnv1a(text) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index++) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 /**
@@ -260,7 +340,9 @@ function writeCache(script, cache) {
     // A temporary file renamed into place: concurrent workers read a whole file or none.
     const temporary = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`;
     try {
-      const digest = Buffer.from(`${hex32(crc32(data))}\n`, "latin1");
+      const memory = digestMemory(data.length);
+      new Uint8Array(memory.buffer).set(data);
+      const digest = Buffer.from(`${digestOf(memory, 0, data.length)}\n`, "latin1");
       writeFileSync(temporary, Buffer.concat([cache.header, digest, data]), { mode: 0o600 });
       renameSync(temporary, file);
       return;
