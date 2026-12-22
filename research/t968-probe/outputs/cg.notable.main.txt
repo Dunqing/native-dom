@@ -1,0 +1,60 @@
+--------------------------------------------------------------------------------
+Profile data file 'cg.notable.main' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 188590957
+Trigger: Program termination
+Profiled target:  /opt/node22/bin/node --expose-gc time.mjs /home/user/wt-main notable 3 (PID 20956, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+984,520,312 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                       file:function
+--------------------------------------------------------------------------------
+20,536,384,666 (2085.9%)  ???:Builtins_WideHandler'2 [/opt/node22/bin/node]
+11,015,139,942 (1118.8%)  ???:Builtins_InterpreterEntryTrampoline'2 [/opt/node22/bin/node]
+ 9,816,547,136 (997.1%)  ???:Builtins_Call_ReceiverIsAny'2 [/opt/node22/bin/node]
+ 9,800,487,634 (995.5%)  ???:Builtins_CallFunction_ReceiverIsAny'2 [/opt/node22/bin/node]
+ 6,617,009,308 (672.1%)  ???:Builtins_AdaptorWithBuiltinExitFrame'2 [/opt/node22/bin/node]
+ 6,616,926,866 (672.1%)  ???:Builtins_CEntry_Return1_ArgvOnStack_BuiltinExit'2 [/opt/node22/bin/node]
+ 6,615,098,547 (671.9%)  ???:Builtins_ObjectDefineProperty'2 [/opt/node22/bin/node]
+ 5,124,538,007 (520.5%)  ???:Builtins_StarWideHandler'2 [/opt/node22/bin/node]
+ 3,359,905,915 (341.3%)  ???:Builtins_MovHandler'2 [/opt/node22/bin/node]
+ 2,353,360,087 (239.0%)  ???:Builtins_CreateClosureWideHandler'2 [/opt/node22/bin/node]
+ 2,204,820,933 (223.9%)  ???:Builtins_LdaConstantWideHandler'2 [/opt/node22/bin/node]
+ 1,950,114,911 (198.1%)  ???:Builtins_GetNamedPropertyHandler'2 [/opt/node22/bin/node]
+ 1,790,267,313 (181.8%)  ???:Builtins_DefineNamedOwnPropertyWideHandler'2 [/opt/node22/bin/node]
+ 1,789,755,108 (181.8%)  ???:Builtins_ShortStarHandler'2 [/opt/node22/bin/node]
+ 1,533,569,207 (155.8%)  ???:Builtins_LdarHandler'2 [/opt/node22/bin/node]
+ 1,497,851,212 (152.1%)  ???:Builtins_StarHandler'2 [/opt/node22/bin/node]
+ 1,383,955,830 (140.6%)  ???:Builtins_LdaImmutableContextSlotWideHandler'2 [/opt/node22/bin/node]
+ 1,377,203,019 (139.9%)  ???:Builtins_CallRuntimeWideHandler'2 [/opt/node22/bin/node]
+ 1,333,429,670 (135.4%)  ???:Builtins_StaCurrentContextSlotHandler'2 [/opt/node22/bin/node]
+ 1,271,825,272 (129.2%)  ???:Builtins_CompileLazy'2 [/opt/node22/bin/node]
+ 1,226,304,438 (124.6%)  ???:Builtins_Call_ReceiverIsNullOrUndefined'2 [/opt/node22/bin/node]
+ 1,214,732,669 (123.4%)  ???:Builtins_CallFunction_ReceiverIsNullOrUndefined'2 [/opt/node22/bin/node]
+ 1,122,026,646 (114.0%)  ???:<native_dom_native_core::layout::tree::LayoutPass>::compute_internal'2 [/home/user/wt-main/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 1,086,618,909 (110.4%)  ???:Builtins_StaCurrentContextSlotWideHandler'2 [/opt/node22/bin/node]
+   994,674,590 (101.0%)  ???:Builtins_LdaImmutableCurrentContextSlotWideHandler'2 [/opt/node22/bin/node]
+   973,058,327 (98.84%)  ???:0x000000000001f530 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+   972,264,745 (98.76%)  ???:(below main) [/opt/node22/bin/node]
+   972,264,733 (98.76%)  ./csu/../csu/libc-start.c:__libc_start_main@@GLIBC_2.34 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   970,694,855 (98.60%)  ./csu/../sysdeps/nptl/libc_start_call_main.h:(below main) [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   969,050,308 (98.43%)  ???:main [/opt/node22/bin/node]
+   969,050,304 (98.43%)  ???:node::Start(int, char**) [/opt/node22/bin/node]
+   929,909,208 (94.45%)  ???:node::NodeMainInstance::Run() [/opt/node22/bin/node]
+   907,676,270 (92.19%)  ???:Builtins_InterpreterEntryTrampoline [/opt/node22/bin/node]
+   905,995,304 (92.02%)  ???:node::LoadEnvironment(node::Environment*, std::function<v8::MaybeLocal<v8::Value> (node::StartExecutionCallbackInfo const&)>, std::function<void (node::Environment*, v8::Local<v8::Value>, v8::Local<v8::Value>)>) [/opt/node22/bin/node]
+   905,992,389 (92.02%)  ???:node::StartExecution(node::Environment*, std::function<v8::MaybeLocal<v8::Value> (node::StartExecutionCallbackInfo const&)>) [/opt/node22/bin/node]

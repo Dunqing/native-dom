@@ -1,0 +1,80 @@
+--------------------------------------------------------------------------------
+Profile data file 'cg.notable.head' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 189948902
+Trigger: Program termination
+Profiled target:  /opt/node22/bin/node --expose-gc time.mjs /home/user/wt-head notable 3 (PID 20266, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+990,224,879 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+77,219,465 ( 7.80%)  ???:v8::internal::Scanner::Next() [/opt/node22/bin/node]
+68,730,000 ( 6.94%)  ???:native_dom_native_core::layout::inline::compute [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+61,893,000 ( 6.25%)  ???:taffy::compute::flexbox::compute_preliminary::<native_dom_native_core::layout::tree::LayoutPass> [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+23,140,183 ( 2.34%)  ???:v8::internal::Scanner::CurrentSymbol(v8::internal::AstValueFactory*) const [/opt/node22/bin/node]
+21,498,019 ( 2.17%)  ???:int v8::internal::Deserializer<v8::internal::Isolate>::ReadSingleBytecodeData<v8::internal::SlotAccessorForHeapObject>(unsigned char, v8::internal::SlotAccessorForHeapObject)'2 [/opt/node22/bin/node]
+20,970,862 ( 2.12%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+14,880,000 ( 1.50%)  ???:native_dom_native_core::layout::inline::place_line [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+14,711,000 ( 1.49%)  ???:native_dom_native_core::layout::inline::break_lines [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+14,026,000 ( 1.42%)  ???:native_dom_native_core::layout::cache::same_input [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+13,835,958 ( 1.40%)  ???:v8::internal::CodeSerializer::SerializeObjectImpl(v8::internal::Handle<v8::internal::HeapObject>, v8::internal::SerializerDeserializer::SlotType)'2 [/opt/node22/bin/node]
+12,936,000 ( 1.31%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+12,224,000 ( 1.23%)  ???:native_dom_native_core::layout::inline::line_width [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+10,669,369 ( 1.08%)  ???:v8::internal::Scavenger::Process(v8::JobDelegate*) [/opt/node22/bin/node]
+ 9,531,000 ( 0.96%)  ???:taffy::compute::flexbox::calculate_flex_item::<native_dom_native_core::layout::tree::LayoutPass> [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 9,138,727 ( 0.92%)  ???:v8::internal::Map::CopyAddDescriptor(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Descriptor*, v8::internal::TransitionFlag) [/opt/node22/bin/node]
+ 8,646,480 ( 0.87%)  ???:truncf [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 8,597,558 ( 0.87%)  ???:v8::internal::Serializer::ObjectSerializer::VisitPointers(v8::internal::Tagged<v8::internal::HeapObject>, v8::internal::FullMaybeObjectSlot, v8::internal::FullMaybeObjectSlot)'2 [/opt/node22/bin/node]
+ 8,538,399 ( 0.86%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::set_unrounded_layout [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 7,560,000 ( 0.76%)  ???:ceilf [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 7,422,900 ( 0.75%)  ???:<native_dom_native_core::layout::cache::ExactCache>::get [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 7,088,954 ( 0.72%)  ???:mi_malloc_aligned [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,718,936 ( 0.68%)  ???:v8::internal::HashSeed::InitializeRoots(v8::internal::Isolate*) [/opt/node22/bin/node]
+ 6,428,790 ( 0.65%)  ???:<native_dom_native_core::layout::tree::LayoutPass>::compute_internal'2 [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,003,094 ( 0.61%)  ???:v8::internal::Serializer::ObjectSerializer::SerializePrologue(v8::internal::SnapshotSpace, int, v8::internal::Tagged<v8::internal::Map>) [/opt/node22/bin/node]
+ 5,697,887 ( 0.58%)  ???:<native_dom_native_core::layout::build::Builder>::element_box'2 [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,687,786 ( 0.57%)  ???:mi_free [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,585,177 ( 0.56%)  ???:taffy::compute::block::compute_inner::<native_dom_native_core::layout::tree::LayoutPass>'2 [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,567,502 ( 0.56%)  ???:v8::internal::ParserBase<v8::internal::PreParser>::ParsePrimaryExpression() [/opt/node22/bin/node]
+ 5,348,862 ( 0.54%)  ???:<core::iter::adapters::map::Map<core::iter::adapters::enumerate::Enumerate<core::iter::adapters::filter::Filter<core::iter::adapters::map::Map<native_dom_native_core::layout::tree::ChildIter, taffy::compute::block::generate_item_list<native_dom_native_core::layout::tree::LayoutPass>::{closure#0}>, taffy::compute::block::generate_item_list<native_dom_native_core::layout::tree::LayoutPass>::{closure#1}>>, taffy::compute::block::generate_item_list<native_dom_native_core::layout::tree::LayoutPass>::{closure#2}> as core::iter::traits::iterator::Iterator>::next [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,260,695 ( 0.53%)  ???:<alloc::raw_vec::RawVecInner>::finish_grow [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,241,161 ( 0.53%)  ???:v8::internal::Scavenger::ScavengePage(v8::internal::MutablePageMetadata*) [/opt/node22/bin/node]
+ 5,149,188 ( 0.52%)  ???:native_dom_native_core::layout::tree::size_containment [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,099,080 ( 0.51%)  ???:native_dom_native_core::layout::reuse::carry_over [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,057,107 ( 0.51%)  ???:v8::internal::interpreter::BytecodeArrayWriter::EmitBytecode(v8::internal::interpreter::BytecodeNode const*) [/opt/node22/bin/node]
+ 4,761,004 ( 0.48%)  ???:v8::internal::Serializer::ObjectSerializer::OutputRawData(unsigned long) [/opt/node22/bin/node]
+ 4,663,323 ( 0.47%)  ???:<native_dom_native_core::layout::cache::ExactCache>::store [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 4,608,006 ( 0.47%)  ???:<native_dom_native_core::layout::text::FontMetrics>::from_style [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 4,397,513 ( 0.44%)  ???:v8::internal::Scope::AnalyzePartially(v8::internal::DeclarationScope*, v8::internal::AstNodeFactory*, v8::base::ThreadedListBase<v8::internal::VariableProxy, v8::base::EmptyBase, v8::internal::VariableProxy::UnresolvedNext, false>*, bool) [/opt/node22/bin/node]
+ 4,123,223 ( 0.42%)  ???:v8::internal::ExpressionScope<v8::internal::ParserTypes<v8::internal::PreParser> >::NewVariable(v8::internal::AstRawString const*, int) [/opt/node22/bin/node]
+ 3,957,429 ( 0.40%)  ???:<native_dom_native_core::stylo::engine::StyleEngine>::sync_node [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,898,728 ( 0.39%)  ???:v8::internal::JSObject::DefineOwnPropertyIgnoreAttributes(v8::internal::LookupIterator*, v8::internal::Handle<v8::internal::Object>, v8::internal::PropertyAttributes, v8::Maybe<v8::internal::ShouldThrow>, v8::internal::JSObject::AccessorInfoHandling, v8::internal::EnforceDefineSemantics, v8::internal::StoreOrigin) [/opt/node22/bin/node]
+ 3,887,078 ( 0.39%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,851,096 ( 0.39%)  ???:v8::internal::Serializer::ObjectSerializer::Serialize(v8::internal::SerializerDeserializer::SlotType)'2 [/opt/node22/bin/node]
+ 3,658,459 ( 0.37%)  ???:v8::internal::IdentityMapBase::Resize(int) [/opt/node22/bin/node]
+ 3,517,619 ( 0.36%)  ???:int v8::internal::Deserializer<v8::internal::Isolate>::ReadSingleBytecodeData<v8::internal::SlotAccessorForHeapObject>(unsigned char, v8::internal::SlotAccessorForHeapObject) [/opt/node22/bin/node]
+ 3,481,659 ( 0.35%)  ???:v8::internal::IdentityMapBase::InsertEntry(unsigned long) [/opt/node22/bin/node]
+ 3,452,109 ( 0.35%)  ???:<html5ever::tokenizer::Tokenizer<html5ever::tree_builder::TreeBuilder<native_dom_native_core::node::NodeId, native_dom_native_core::parser::sink::HtmlSink>>>::step [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,416,041 ( 0.34%)  ???:<tendril::tendril::Tendril<tendril::fmt::UTF8>>::pop_front_char [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,407,592 ( 0.34%)  ???:<stylo_taffy::wrapper::TaffyStyloStyle<&style::properties::generated::ComputedValues> as taffy::style::CoreStyle>::padding [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,357,120 ( 0.34%)  ./elf/../sysdeps/x86_64/tls_get_addr.S:__tls_get_addr [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+ 3,312,254 ( 0.33%)  ???:v8::internal::JSReceiver::DefineProperty(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>, v8::internal::Handle<v8::internal::Object>) [/opt/node22/bin/node]
+ 3,263,986 ( 0.33%)  ???:<native_dom_native_core::stylo::device::Face>::of_with::<native_dom_native_core::layout::text::face_of::{closure#0}::{closure#0}> [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,246,454 ( 0.33%)  ./string/../sysdeps/x86_64/multiarch/memcmp-avx2-movbe.S:__memcmp_avx2_movbe [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,218,769 ( 0.33%)  ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,195,385 ( 0.32%)  ???:void v8::internal::LookupIterator::Start<false>() [/opt/node22/bin/node]

@@ -1,0 +1,199 @@
+diff --git a/packages/native-core/src/layout/mod.rs b/packages/native-core/src/layout/mod.rs
+index ff73e99..511b25b 100644
+--- a/packages/native-core/src/layout/mod.rs
++++ b/packages/native-core/src/layout/mod.rs
+@@ -1496,3 +1496,7 @@ fn clamp_scroll_offset(layout: &taffy::Layout, range: (f32, f32), x: f32, y: f32
+     };
+     (clamp(x, range.0, reversed.x), clamp(y, range.1, reversed.y))
+ }
++
++pub(crate) static T968_RESTORES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub(crate) static T968_EXTRA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++pub(crate) static T968_COMPUTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+diff --git a/packages/native-core/src/layout/table.rs b/packages/native-core/src/layout/table.rs
+index 316398a..4ac2540 100644
+--- a/packages/native-core/src/layout/table.rs
++++ b/packages/native-core/src/layout/table.rs
+@@ -1553,12 +1553,16 @@ fn laid_out_baseline(
+         if shift != 0.0 {
+             pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
+         }
++        crate::layout::T968_EXTRA.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         baseline = pass.compute_child_layout(cell, layout).baselines.first;
+         if shift != 0.0 {
+             pass.lbox_mut(cell).rare_mut().cell_shift = shift;
+         }
+         if let (false, Some(last)) = (layout_follows, last) {
+-            pass.compute_child_layout(cell, last);
++            crate::layout::T968_RESTORES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++            if std::env::var_os("T968_NORESTORE").is_none() {
++                pass.compute_child_layout(cell, last);
++            }
+         }
+     }
+     let baseline = baseline.unwrap_or(content_end);
+diff --git a/packages/native-core/src/layout/tests.rs b/packages/native-core/src/layout/tests.rs
+index 9a43613..4e00557 100644
+--- a/packages/native-core/src/layout/tests.rs
++++ b/packages/native-core/src/layout/tests.rs
+@@ -4552,3 +4552,148 @@ fn cells_align_their_content_vertically() {
+         ],
+     );
+ }
++
++// t968 probe (review harness, not committed). Cases file: first line CSS, then one case per
++// line: html, then tab-separated steps; a step is ops joined by " ;; ", an op's fields by '|'.
++// Ops: s|id|style, a|id|name|value, r|id|name, ap|parent|child, ib|parent|child|ref,
++// rm|id, tx|id|text. T968_MODE=verify keeps debug verify on; fresh turns it off and compares
++// every element with a fresh engine after each relayout.
++#[test]
++#[ignore]
++fn zz_t968() {
++    let text = std::fs::read_to_string(std::env::var("T968_CASES").unwrap()).unwrap();
++    let fresh_mode = std::env::var("T968_MODE").as_deref() == Ok("fresh");
++    let mut lines = text.lines();
++    let css = lines.next().unwrap().to_owned();
++    let mut out = String::new();
++    let geom = |e: &LayoutEngine, id: NodeId| e.geometry(id).map(|g| (g.x, g.y, g.width, g.height));
++    for (n, line) in lines.enumerate() {
++        if line.trim().is_empty() {
++            continue;
++        }
++        let step_at = std::cell::Cell::new(0usize);
++        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            let mut fields = line.split('\t');
++            let html = fields.next().unwrap();
++            let mut doc = layout(&format!("<!DOCTYPE html>{html}"), &css);
++            if fresh_mode {
++                doc.layout.verify = false;
++            }
++            let mut first_diff = None;
++            let mut detached: std::collections::HashMap<String, NodeId> = Default::default();
++            let mut v = 2.0;
++            for (k, step) in fields.enumerate() {
++                step_at.set(k + 1);
++                for op in step.split(" ;; ").filter(|o| !o.is_empty()) {
++                    let f: Vec<&str> = op.split('|').collect();
++                    match f[0] {
++                        "s" => doc.store.set_attribute(doc.id(f[1]), "style", f[2]).unwrap(),
++                        "a" => doc.store.set_attribute(doc.id(f[1]), f[2], f[3]).unwrap(),
++                        "r" => {
++                            doc.store.remove_attribute(doc.id(f[1]), f[2]).unwrap();
++                        }
++                        "ap" => {
++                            let (p, c) = (doc.id(f[1]), detached.get(f[2]).copied().unwrap_or_else(|| doc.id(f[2])));
++                            doc.store.append_child(p, c).unwrap();
++                        }
++                        "ib" => {
++                            let (p, c, r) = (doc.id(f[1]), detached.get(f[2]).copied().unwrap_or_else(|| doc.id(f[2])), doc.id(f[3]));
++                            doc.store.insert_before(p, c, Some(r)).unwrap();
++                        }
++                        "rm" => {
++                            let c = doc.id(f[1]);
++                            let p = doc.store.node(c).unwrap().parent.unwrap();
++                            doc.store.remove_child(p, c).unwrap();
++                            detached.insert(f[1].to_owned(), c);
++                        }
++                        "tx" => doc.store.set_text_content(doc.id(f[1]), f[2]).unwrap(),
++                        o => panic!("bad op {o}"),
++                    }
++                }
++                doc.relayout(v);
++                if fresh_mode && first_diff.is_none() {
++                    let mut fresh = LayoutEngine::new();
++                    fresh.verify = false;
++                    fresh.update(&doc.store, &doc.styles, v, (800, 600));
++                    let all = crate::query_selector_all(&doc.store, doc.store.document_node(), "*").unwrap();
++                    for &id in &all {
++                        let (a, b) = (geom(&doc.layout, id), geom(&fresh, id));
++                        if a != b {
++                            let name = doc.store.attribute(id, "id").ok().flatten().unwrap_or("?").to_owned();
++                            first_diff = Some(format!("diff step {} {name} {a:?} fresh {b:?}", k + 1));
++                            break;
++                        }
++                    }
++                }
++                v += 1.0;
++            }
++            let all = crate::query_selector_all(&doc.store, doc.store.document_node(), "[id]").unwrap();
++            let mut final_geom = String::new();
++            for &id in &all {
++                let name = doc.store.attribute(id, "id").unwrap().unwrap();
++                final_geom.push_str(&format!("{name}={:?};", geom(&doc.layout, id)));
++            }
++            (first_diff, final_geom)
++        }));
++        match r {
++            Ok((Some(d), g)) => out.push_str(&format!("{n}\t{d}\t{g}\n")),
++            Ok((None, g)) => out.push_str(&format!("{n}\tok\t{g}\n")),
++            Err(e) => {
++                let m = e
++                    .downcast_ref::<String>()
++                    .cloned()
++                    .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
++                    .unwrap_or_default();
++                let m: String = m.replace(['\n', '\t'], " ").chars().take(240).collect();
++                out.push_str(&format!("{n}\tpanic step {} {m}\t\n", step_at.get()));
++            }
++        }
++    }
++    use std::sync::atomic::Ordering::Relaxed;
++    out.push_str(&format!("#counters extra={} restores={}\n", crate::layout::T968_EXTRA.load(Relaxed), crate::layout::T968_RESTORES.load(Relaxed)));
++    std::fs::write(std::env::var("T968_OUT").unwrap(), out).unwrap();
++}
++
++#[test]
++#[ignore]
++fn zz_t968_depth() {
++    // Nested tables whose baseline cells hold their next level in a fixed-height block, so
++    // each cell's measure has no baseline. Times a first layout and two relayouts per depth.
++    fn level(k: usize, block: &str, tw: &str) -> String {
++        if k == 0 {
++            return "<span id=inner>x</span>".to_owned();
++        }
++        format!(
++            "<table style='{tw}'><tbody><tr><td style='vertical-align:baseline'><div style='{block}'>{}</div></td><td style='vertical-align:baseline'>y</td></tr></tbody></table>",
++            level(k - 1, block, tw)
++        )
++    }
++    let max: usize = std::env::var("DEPTH_MAX").map(|v| v.parse().unwrap()).unwrap_or(12);
++    for (block, tw) in [("height:10px", ""), ("height:10px", "width:100%"), ("display:flex;height:10px", "width:100%"), ("height:10px;overflow:hidden", "width:100%")] {
++        for d in 1..=max {
++            let html = format!("<!DOCTYPE html><div id=w style='width:700px'><div id=f>{}</div></div>", level(d, block, tw));
++            let t0 = std::time::Instant::now();
++            let mut doc = layout(&html, "body{margin:0;font:16px/1 monospace} td{padding:1px}");
++            doc.layout.verify = false;
++            let t1 = t0.elapsed();
++            let w = doc.id("w");
++            doc.store.set_attribute(w, "style", "width:650px").unwrap();
++            let t2 = std::time::Instant::now();
++            doc.relayout(2.0);
++            let t3 = t2.elapsed();
++            doc.store.set_attribute(w, "style", "width:30px").unwrap();
++            let t4 = std::time::Instant::now();
++            doc.relayout(3.0);
++            let t5 = t4.elapsed();
++            let inner = doc.id("inner");
++            doc.store.set_text_content(inner, "longer words here").unwrap();
++            let t6 = std::time::Instant::now();
++            doc.relayout(4.0);
++            let t7 = t6.elapsed();
++            let g = doc.layout.geometry(doc.id("f")).map(|g| (g.width, g.height));
++            use std::sync::atomic::Ordering::Relaxed;
++            let counts = (crate::layout::T968_COMPUTES.swap(0, Relaxed), crate::layout::T968_EXTRA.swap(0, Relaxed), crate::layout::T968_RESTORES.swap(0, Relaxed));
++            println!("{block} table:{tw}\tdepth {d}\tfirst {:?}\trelayout {:?}\tnarrow {:?}\ttext {:?}\t{g:?}\tcomputes/extra/restores over 4 layouts {counts:?}", t1, t3, t5, t7);
++        }
++    }
++}
+diff --git a/packages/native-core/src/layout/tree.rs b/packages/native-core/src/layout/tree.rs
+index b39ddf2..08ac3dd 100644
+--- a/packages/native-core/src/layout/tree.rs
++++ b/packages/native-core/src/layout/tree.rs
+@@ -501,6 +501,7 @@ impl LayoutPartialTree for LayoutPass<'_> {
+         let inputs = stretch_measure_without_definite_height(self, node, inputs);
+         let inputs = size_containment(self, node, block_axis_min_content_as_max(inputs));
+         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
++            crate::layout::T968_COMPUTES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+             tree.compute_internal(node, inputs, None)
+         })
+     }

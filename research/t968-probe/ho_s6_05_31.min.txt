@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<div id='e15'><table id='e16'><tbody id='e17'><tr id='e18'><td id='e19'><span id='e20'></span><table id='e21' style='border-collapse:collapse'></table></td></tr></tbody></table></div><div id='e42'><table id='e43' style='border-collapse:collapse'><tbody id='e46'></tbody></table></div>	ap|e46|e19	s|e20|display:flex;padding-top:3px;width:40px

@@ -1,0 +1,85 @@
+components/_util/__tests__/getScroll.test.ts > getScroll > getScroll div
+components/_util/__tests__/getScroll.test.ts > getScroll > getScroll document
+components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test duration - option
+components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test getContainer - option
+components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test getContainer document - option
+components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test immediate scroll with callback
+components/app/__tests__/index.test.tsx > App > should respect notification placement config from props in priority
+components/back-top/__tests__/index.test.tsx > BackTop > respects reduced motion preference (false) when returning to top
+components/back-top/__tests__/index.test.tsx > BackTop > should scroll to top after click it
+components/float-button/__tests__/back-top.test.tsx > BackTop > should scroll to top after click it
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ar
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as az
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as bg
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as bn-bd
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as by
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ca
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as cs
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as da
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as de
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as el
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as en
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as en-gb
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as es
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as es-us
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as et
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as eu
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fa
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fi
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fr
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ga
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as gl
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as he
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hi
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hr
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hu
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hy-am
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as id
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as is
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as it
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ja
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ka
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as kk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as km
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as kn
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ko
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ku
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ku-iq
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as lt
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as lv
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ml
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mn-mn
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mr
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ms-my
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as my
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nb
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ne-np
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nl
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nl-be
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pl
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pt
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pt-br
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ro
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ru
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as si
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sl
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sq
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sr
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sv
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ta
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as th
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as tk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as tr
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as uk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ur
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as uz-latn
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as vi
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-cn
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-hk
+components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-tw
+components/qr-code/__tests__/index.test.tsx > QRCode test > correct style for wrapper & canvas
+components/space/__tests__/index.test.tsx > Space > should stretch child elements in horizontal orientation
+components/space/__tests__/index.test.tsx > Space > should stretch child elements in vertical orientation
+components/table/__tests__/empty.test.tsx > Table > renders empty table with fixed columns > should work

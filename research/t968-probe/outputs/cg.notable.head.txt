@@ -1,0 +1,60 @@
+--------------------------------------------------------------------------------
+Profile data file 'cg.notable.head' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 189948902
+Trigger: Program termination
+Profiled target:  /opt/node22/bin/node --expose-gc time.mjs /home/user/wt-head notable 3 (PID 20266, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+990,224,879 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                       file:function
+--------------------------------------------------------------------------------
+20,605,081,252 (2080.8%)  ???:Builtins_WideHandler'2 [/opt/node22/bin/node]
+11,003,082,920 (1111.2%)  ???:Builtins_InterpreterEntryTrampoline'2 [/opt/node22/bin/node]
+ 9,805,364,195 (990.2%)  ???:Builtins_Call_ReceiverIsAny'2 [/opt/node22/bin/node]
+ 9,789,294,033 (988.6%)  ???:Builtins_CallFunction_ReceiverIsAny'2 [/opt/node22/bin/node]
+ 6,600,728,119 (666.6%)  ???:Builtins_AdaptorWithBuiltinExitFrame'2 [/opt/node22/bin/node]
+ 6,600,645,677 (666.6%)  ???:Builtins_CEntry_Return1_ArgvOnStack_BuiltinExit'2 [/opt/node22/bin/node]
+ 6,598,823,775 (666.4%)  ???:Builtins_ObjectDefineProperty'2 [/opt/node22/bin/node]
+ 5,126,923,689 (517.8%)  ???:Builtins_StarWideHandler'2 [/opt/node22/bin/node]
+ 3,361,745,147 (339.5%)  ???:Builtins_MovHandler'2 [/opt/node22/bin/node]
+ 2,346,055,959 (236.9%)  ???:Builtins_CreateClosureWideHandler'2 [/opt/node22/bin/node]
+ 2,209,809,614 (223.2%)  ???:Builtins_LdaConstantWideHandler'2 [/opt/node22/bin/node]
+ 1,959,523,960 (197.9%)  ???:Builtins_GetNamedPropertyHandler'2 [/opt/node22/bin/node]
+ 1,819,103,660 (183.7%)  ???:Builtins_DefineNamedOwnPropertyWideHandler'2 [/opt/node22/bin/node]
+ 1,799,566,941 (181.7%)  ???:Builtins_ShortStarHandler'2 [/opt/node22/bin/node]
+ 1,537,514,514 (155.3%)  ???:Builtins_LdarHandler'2 [/opt/node22/bin/node]
+ 1,505,922,638 (152.1%)  ???:Builtins_StarHandler'2 [/opt/node22/bin/node]
+ 1,406,576,671 (142.0%)  ???:Builtins_LdaImmutableContextSlotWideHandler'2 [/opt/node22/bin/node]
+ 1,380,544,021 (139.4%)  ???:Builtins_CallRuntimeWideHandler'2 [/opt/node22/bin/node]
+ 1,332,206,250 (134.5%)  ???:Builtins_StaCurrentContextSlotHandler'2 [/opt/node22/bin/node]
+ 1,270,158,264 (128.3%)  ???:Builtins_CompileLazy'2 [/opt/node22/bin/node]
+ 1,229,108,922 (124.1%)  ???:Builtins_Call_ReceiverIsNullOrUndefined'2 [/opt/node22/bin/node]
+ 1,217,549,554 (123.0%)  ???:Builtins_CallFunction_ReceiverIsNullOrUndefined'2 [/opt/node22/bin/node]
+ 1,130,042,375 (114.1%)  ???:<native_dom_native_core::layout::tree::LayoutPass>::compute_internal'2 [/home/user/wt-head/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 1,088,608,799 (109.9%)  ???:Builtins_StaCurrentContextSlotWideHandler'2 [/opt/node22/bin/node]
+   998,521,837 (100.8%)  ???:Builtins_LdaImmutableCurrentContextSlotWideHandler'2 [/opt/node22/bin/node]
+   979,569,039 (98.92%)  ???:0x000000000001f530 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+   978,775,457 (98.84%)  ???:(below main) [/opt/node22/bin/node]
+   978,775,445 (98.84%)  ./csu/../csu/libc-start.c:__libc_start_main@@GLIBC_2.34 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   977,205,567 (98.69%)  ./csu/../sysdeps/nptl/libc_start_call_main.h:(below main) [/usr/lib/x86_64-linux-gnu/libc.so.6]
+   975,561,125 (98.52%)  ???:main [/opt/node22/bin/node]
+   975,561,121 (98.52%)  ???:node::Start(int, char**) [/opt/node22/bin/node]
+   933,801,550 (94.30%)  ???:node::NodeMainInstance::Run() [/opt/node22/bin/node]
+   911,845,301 (92.08%)  ???:Builtins_InterpreterEntryTrampoline [/opt/node22/bin/node]
+   910,520,460 (91.95%)  ???:Builtins_Call_ReceiverIsAny [/opt/node22/bin/node]
+   910,519,345 (91.95%)  ???:Builtins_CallFunction_ReceiverIsAny [/opt/node22/bin/node]

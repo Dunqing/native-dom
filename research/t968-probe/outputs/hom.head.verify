@@ -1,0 +1,3 @@
+0	panic step 2 incremental layout differs from a full one in the box tree's rare fields at box 14 (Element Some(NodeId { slot: 17, generation: 1 })):   incremental parent 13 children []   full        parent 13 children [] 	
+1	panic step 2 incremental layout differs from a full one in the box tree's rare fields at box 10 (Element Some(NodeId { slot: 11, generation: 1 })):   incremental parent 9 children [11]   full        parent 9 children [11] 	
+2	panic step 2 incremental layout differs from a full one in the box tree's rare fields at box 11 (Element Some(NodeId { slot: 12, generation: 1 })):   incremental parent 9 children []   full        parent 9 children [] 	
