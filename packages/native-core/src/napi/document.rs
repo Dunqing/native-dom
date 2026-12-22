@@ -72,6 +72,9 @@ pub struct NativeDocument {
     /// The style version layout last laid out with and the store's
     /// `rendered_style_changes` then (`layout_flush`).
     pub(super) layout_style_version: Option<(f64, u64)>,
+    /// Whether the document's window closed (`free_after_close`): the store then frees
+    /// removed trees as soon as the runtime releases them, not at the next node-creating call.
+    pub(super) window_closed: bool,
 }
 
 #[napi]
@@ -696,6 +699,7 @@ impl NativeDocument {
             layout: None,
             geometry: Default::default(),
             layout_style_version: None,
+            window_closed: false,
         }
     }
 }

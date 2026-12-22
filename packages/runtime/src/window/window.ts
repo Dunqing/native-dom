@@ -2354,6 +2354,7 @@ export class Window extends EventTarget {
     abortImageLoads(this.document);
     if (disposeRendering) {
       disposeDocumentRendering(this.document);
+      freeRemovedTreesAfterClose(this.document);
     }
     for (const timer of this.#timeouts.values()) {
       hostClearTimeout(timer);
@@ -2796,4 +2797,27 @@ function sameOriginResolver(resolver: ServedFileResolver, url: string): ServedFi
       return null;
     }
   };
+}
+
+/**
+ * Lets a closed window's document free the trees its file removed. A removed tree's wrappers
+ * stay strong until a sweep, which runs every 4,096 new wrappers, and its nodes are freed at
+ * the next node-creating call, so neither came once the file ended: its rendered and
+ * unmounted trees kept their native memory for as long as anything kept the file's context.
+ * Jest keeps 13 to 42 per Mantine worker, with up to 54-68 MB of Rust (t859). So closing
+ * groups those wrappers now and again after every release of pins (the static lists naming
+ * a tree are collected later), and the store frees each tree once its wrappers are collected
+ * (`freeAfterClose`). This only runs freeing's own steps sooner: what script reaches stays,
+ * so the document stays usable after a Jest teardown (docs/design/memory.md, "Freeing
+ * removed nodes"). Vitest's `_closeBeforeExit()` skips it, as the worker exits next.
+ */
+function freeRemovedTreesAfterClose(document: Document): void {
+  const native = document._native as { freeAfterClose?(): number };
+  if (native.freeAfterClose === undefined) {
+    return;
+  }
+  const sweep = (): void => document._sweepDetachedWrappers();
+  document._links.afterReleasePins = sweep;
+  sweep();
+  native.freeAfterClose();
 }

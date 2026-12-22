@@ -151,15 +151,35 @@ impl NativeDocument {
     /// Clears the wrapper marks of nodes whose wrappers were collected, so their trees
     /// can be freed (`DocumentStore::release_wrappers`).
     #[napi]
-    pub fn release_wrappers(&mut self, ids: napi::bindgen_prelude::Uint32Array) {
+    pub fn release_wrappers(&mut self, env: Env, ids: napi::bindgen_prelude::Uint32Array) {
         self.store.release_wrappers(&ids);
+        if self.window_closed {
+            self.reclaim_detached(&env);
+        }
     }
 
     /// Records the trees of nodes whose pins the runtime released, so they can be freed
     /// (`DocumentStore::release_pins`).
     #[napi]
-    pub fn release_pins(&mut self, ids: napi::bindgen_prelude::Uint32Array) {
+    pub fn release_pins(&mut self, env: Env, ids: napi::bindgen_prelude::Uint32Array) {
         self.store.release_pins(&ids);
+        if self.window_closed {
+            self.reclaim_detached(&env);
+        }
+    }
+
+    /// Called when the document's window closes. Removed trees are otherwise freed at the
+    /// start of the next node-creating call (`reclaim_detached`), and a closed window's
+    /// document rarely makes another node, so what its test file rendered and removed
+    /// stayed in native memory for as long as anything kept the file's context: Jest keeps
+    /// 13 to 42 per Mantine worker, holding up to 54-68 MB of Rust (t859). From now on
+    /// `release_wrappers` and `release_pins` free what they release at once. Frees what
+    /// nothing holds now and returns how many nodes went. The nodes script still reaches
+    /// stay usable, as after any reclaim.
+    #[napi]
+    pub fn free_after_close(&mut self, env: Env) -> u32 {
+        self.window_closed = true;
+        self.reclaim_detached(&env) as u32
     }
 
     /// Frees removed subtrees nothing holds now, for tests and probes; returns how many
