@@ -1353,3 +1353,13 @@ So: scope is frozen to those tasks (with the landing t943 and fixes their review
 Coordinator's offer (not a user quote): fix the host-ending table regression with one small rule and review only that rule, and if the review finds yet another bug, leave the caret change out of v0.0.15 without asking again; or leave it out now. The user answered: "Yes fix".
 
 So: t955 fixes it on 4da9d7e, t956 reviews that diff only, t941 lands the reviewed head. Fallback: if t956 finds a must-fix bug, t941 is postponed until after v0.0.15 and t944-t946 stop waiting for it, without asking the user again.
+
+## 2026-12-22 (r22 pass 79): caret change out of v0.0.15
+
+t956 found a must-fix in 72bd0d4, so the fallback the user accepted on t947 ("Yes fix", pass 74) applies: t941 is postponed until after v0.0.15, t944-t946 no longer wait for it, and no further caret fix starts. Trilium's known-failure entry for that caret test stays.
+
+For whoever resumes it:
+- Head: 72bd0d4 (wip/perf-2-t955). Probes: wip/perf-2-t956 at 348404f.
+- The must-fix: a host ending in a display:block or display:inline-table <table> with content after the host; Down from the last cell stays in the line, main and Chromium go to the host's end (4 steps).
+- Three rounds each found a new regression around tables ending the host. All come from the editable-only search skipping lines outside the host, where main finds one there and clamps to the scope edge.
+- Resume with a different rule, not another special case: when the search leaves the host, clamp to the host's end as main does.
