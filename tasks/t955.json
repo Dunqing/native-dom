@@ -1,0 +1,26 @@
+{
+ "id": "t955",
+ "title": "Fix the caret regression in a host-ending table (t947)",
+ "depends_on": [
+  "t947"
+ ],
+ "files": [
+  "packages/native-core/src/layout/caret.rs",
+  "packages/native-core/src/layout/text_geometry.rs",
+  "packages/runtime/src/editing/selection-modify.ts",
+  "packages/runtime/test/",
+  "packages/runtime/src/",
+  "docs/design/editing.md"
+ ],
+ "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nFix t947's must-fix regression (results/t947-a1.json). User decision (decisions.md, r22 pass 74): fix it with one small rule. Base: 4da9d7e (on wip/perf-2-t933), work on a new branch wip/perf-2-t955. Probes are on wip/perf-2-t947 at 08bbce3 (research only, don't land it).\n\nThe rule: when a forward line move from an editable caret finds no line left in the host and the caret is in a table that ends the host, go to the host's end. Keep the change that small. Before touching the backward direction, probe the leading-table Up case in Chromium 159; leave backward alone unless the change is as small.\n\nDone when: Chromium-valued tests cover t947's cases t-end-from-d2, t-multiline-cell, d1-out-after, d2-editable-after, d2-extend and d2-nothing-after; t947's 139 steps are rerun with no step worse than main; the full AGENTS.md gate plus the native-core commands and release:packages:pack pass.\n\nLANDING RULE (replaces any landing rule in the worker brief, AGENTS.md and board.json): landings on main go one at a time, by the task the coordinator schedules to land. You are not it: don't push to main. t941 lands. Report `blocked` with the plan \"land <sha> on main\" (your head, pushed to wip/perf-2-t955); t956 reviews your diff 4da9d7e..<sha> first.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
+ "blocked_by": null,
+ "archived": false,
+ "note": "r22 pass 74: user \"Yes fix\""
+}

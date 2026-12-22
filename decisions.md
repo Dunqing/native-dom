@@ -1347,3 +1347,9 @@ Once t917 is on main, monitor-native-dom's known-failure entry for "a table whos
 Coordinator's proposal (not a user quote): finish the running fixes (t940; t941 caret; t942 animations; t938 slowdown; t936, its review and landing; t935 float, its review and landing), then run the real-world suites once on the final commit so v0.0.15 is ready for the user to release. The user answered: "Go ahead".
 
 So: scope is frozen to those tasks (with the landing t943 and fixes their reviews require). Other candidates stay unqueued until after v0.0.15. The go covers queueing the test run only (t944, t945, t946): no release, tag, publish, version bump or workflow dispatch. The user starts the release.
+
+## 2026-12-22 ~12:30 UTC (r22 pass 74): t947, fix the caret regression
+
+Coordinator's offer (not a user quote): fix the host-ending table regression with one small rule and review only that rule, and if the review finds yet another bug, leave the caret change out of v0.0.15 without asking again; or leave it out now. The user answered: "Yes fix".
+
+So: t955 fixes it on 4da9d7e, t956 reviews that diff only, t941 lands the reviewed head. Fallback: if t956 finds a must-fix bug, t941 is postponed until after v0.0.15 and t944-t946 stop waiting for it, without asking the user again.
