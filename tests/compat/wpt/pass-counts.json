@@ -8205,20 +8205,7 @@
   "dom/nodes/CharacterData-remove.html": 12,
   "dom/nodes/CharacterData-replaceData.html": 34,
   "dom/nodes/CharacterData-substringData.html": 28,
-  "dom/nodes/CharacterData-surrogates.html": {
-    "pass": [
-      "Comment.substringData() splitting surrogate pairs",
-      "Text.substringData() splitting surrogate pairs"
-    ],
-    "fail": [
-      "Comment.deleteData() splitting and creating surrogate pairs",
-      "Comment.insertData() splitting and creating surrogate pairs",
-      "Comment.replaceData() splitting and creating surrogate pairs",
-      "Text.deleteData() splitting and creating surrogate pairs",
-      "Text.insertData() splitting and creating surrogate pairs",
-      "Text.replaceData() splitting and creating surrogate pairs"
-    ]
-  },
+  "dom/nodes/CharacterData-surrogates.html": 8,
   "dom/nodes/ChildNode-after.html": 45,
   "dom/nodes/ChildNode-before.html": 45,
   "dom/nodes/ChildNode-replaceWith.html": 33,
@@ -11654,15 +11641,7 @@
   "dom/nodes/ParentNode-querySelector-shadowroot-nth-child.html": 1,
   "dom/nodes/ParentNode-querySelector-svg-not-root.html": 1,
   "dom/nodes/ParentNode-querySelector-tag-case.html": 6,
-  "dom/nodes/ParentNode-querySelector-xml-capitalization.window.js": {
-    "pass": [
-      "Descendant combinator",
-      "Descendant combinator with *"
-    ],
-    "fail": [
-      "Child combinator"
-    ]
-  },
+  "dom/nodes/ParentNode-querySelector-xml-capitalization.window.js": 3,
   "dom/nodes/ParentNode-querySelectorAll-case-insensitive-attribute-flag.html": 2,
   "dom/nodes/ParentNode-querySelectorAll-namespace.html": {
     "pass": [],
@@ -26096,16 +26075,12 @@
   },
   "html/semantics/forms/the-input-element/image-width-height.html": {
     "pass": [
-      "detached input, no attributes and no image"
-    ],
-    "fail": [
       "SVG image with a natural aspect ratio only",
-      "SVG image with a natural aspect ratio only, and a width attribute",
       "SVG image with a natural height only",
       "SVG image with a natural width only",
       "SVG image with neither a natural width nor a natural height",
+      "detached input, no attributes and no image",
       "detached input, with width/height attributes",
-      "height attribute only",
       "never rendered, no width/height attributes",
       "never rendered, with width/height attributes",
       "no src, with width/height attributes",
@@ -26128,7 +26103,11 @@
       "width and height attribute value \"50%\" when not rendered",
       "width and height attribute value \"\\n10\" when not rendered",
       "width and height attribute value \"abc\" when not rendered",
-      "width and height attributes",
+      "width and height attributes"
+    ],
+    "fail": [
+      "SVG image with a natural aspect ratio only, and a width attribute",
+      "height attribute only",
       "width attribute only"
     ]
   },
