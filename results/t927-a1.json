@@ -1,0 +1,13 @@
+{
+ "status": "landed",
+ "sha": "4472ab494e9ab462177e2c5ce1086c92f281072f",
+ "gate": "Full AGENTS.md gate on 4472ab4 passed: cargo fmt --check, pnpm -w check (114s), docs:links, typecheck, test (247s), build (170s), pack:js:check, test:consumer.",
+ "runs": {
+  "CI": {"id": 51016033872, "conclusion": "success"},
+  "WPT": {"id": 51016033825, "conclusion": "success"},
+  "CodSpeed": {"id": 51016033852, "conclusion": "success", "check": "CodSpeed Performance Analysis success"}
+ },
+ "summary": "Landed 2412850, e5fa35d (t923), 3b453bc (t925) and 4472ab4 (t926) on main as 835859b..4472ab4 (fast-forward, SHAs unchanged; main hadn't moved, so no rebase was needed and the vitest-integration.md overlap was already resolved on the branch: the 12182 link and the browser-mode pointer are both present). t924 had no must-fix (one pre-existing nit: Path2D.roundRect checks radii before the receiver, not fixed). t902/t903 left out: results/t903-a1.json didn't exist at claim (t931 lands them).",
+ "gotchas": "Monitor rejects timeout_ms above 3600000; a background Bash loop on the runs API worked for watching the runs.",
+ "wip_branch": "wip/perf-2-t927"
+}
