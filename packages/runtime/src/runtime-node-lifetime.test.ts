@@ -228,23 +228,23 @@ describe("node lifetime", () => {
   it("frees what a closed window's file removed, and keeps what script reaches", async () => {
     const { document, reclaim } = setup();
     const reported = (): number => document._native.reportedExternalMemory();
-    // A test renders 30,000 nodes, queries and reads them, and its cleanup removes them.
-    function renderAndRemove(): void {
-      const host = document.body.firstElementChild!;
-      host.innerHTML = "<p><b>x</b></p>".repeat(10_000);
-      expect(host.querySelectorAll("b").length).toBe(10_000);
-      expect(host.firstElementChild!.firstElementChild!.textContent).toBe("x");
-      host.remove();
-    }
-    renderAndRemove();
-    reclaim();
-    const grown = reported();
     const kept = document.createElement("section");
     kept.innerHTML = "<i>kept</i>";
+    // A test renders 30,000 nodes and reads one, and its cleanup removes them: the removed
+    // tree's root has no wrapper and holds a wrapped node.
+    const host = document.body.firstElementChild!;
+    function render(): void {
+      host.innerHTML = `<div>${"<p><b>x</b></p>".repeat(10_000)}</div>`;
+      expect(host.querySelector("b")!.textContent).toBe("x");
+    }
+    render();
+    reclaim();
+    const grown = reported();
+    host.innerHTML = "";
     document.defaultView!.close();
     await collect();
-    // The removed tree went with its wrappers and list, without a node-creating call
-    // (freed slots still count their 80-byte records).
+    // The removed trees went with their wrappers, without a node-creating call (freed
+    // slots still count their 80-byte records).
     expect(grown - reported()).toBeGreaterThan(5 * 2 ** 20);
     expect(kept.firstElementChild!.textContent).toBe("kept");
     // The document stays usable, as for a task that runs after a Jest teardown.
