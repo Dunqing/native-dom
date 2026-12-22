@@ -1,22 +1,22 @@
 {
- "id": "t858",
- "title": "Review of t857 (element creation and expandos)",
- "depends_on": [],
- "files": [
-  "packages/runtime/src/dom/",
-  "packages/runtime/src/pending-element-init.ts",
-  "packages/runtime/src/wrapper-factory.ts",
-  "packages/runtime/src/internal-symbols.ts",
-  "docs/design/performance.md"
- ],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. For the real-world suites also attach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Run suites locally only; never dispatch monitor-native-dom workflows.\n\nThe user's request, quoted: \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"\n\nIndependent review of t857, started before it lands (coordinator's decision, 2026-12-22 r22, so the change can land right after v0.0.14). Read tasks/t857.json and results/t857-a1.json for the claim and numbers. Review be9a13d..e984503 on wip/perf-2-t857: commits 0b6ac1a (commandfor/popovertarget Bloom bit) and e984503 (docs/design/performance.md). 4248b5c only adds research/ and is not part of the change.\n\nCheck behavior correctness of the commandfor/popovertarget Bloom bit: the attribute set, removed, toggled, cloned, parsed, namespaced, and set through every path that reaches the native attribute store. A click must behave the same as on be9a13d, with no false negative.\n\nRun /code-review on the diff at medium effort.\n\nt857 ran neither the screen nor suite own cost, so run the screen against be9a13d with confirmed release bindings on both sides (`pnpm --filter @native-dom/native-core build:native`, about 19 MB, record md5): `pnpm --filter @native-dom/bench screen -- --sides=base=<built be9a13d worktree>,head=<built e984503 worktree> --runs=3`. Report the counter changes. Don't rerun the full gate unless a result is in doubt.\n\nLANDING HOLD: never push to main, and never rewrite or force-push wip/perf-2-t857. A fix goes to wip/perf-2-t858 as commits on top of e984503, after the full gate from AGENTS.md; then write status `blocked` with the plan \"land <sha> on main after v0.0.14\". With no must-fix findings, write status `landed` with sha e984503 (the reviewed SHA), though it is not on main.\n\nBoard rules that apply:\n- Every optimization carries a code comment at the optimized site with its reason: the mechanism and the measurement or commit it rests on (decisions.md 2026-12-15).\n- Deslop added or changed docs lines before they are pushed for landing (decisions.md 2026-12-16).\n- Commit subjects follow main's Conventional Commit style.\n- Before investigating, check the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), decisions.md, progress.md and docs/design/, and reuse what is recorded.\n- No vitest-dev/vitest issues or PRs; record upstream findings in your result.\n- Real suites drive the work.\n- Rebase rule (AGENTS.md Gate): rerun the full gate after a rebase only if it had conflicts or the incoming commits touch your files, their imports, packages/native-core, Cargo files or workspace configuration.",
- "model": null,
- "effort": "high",
- "status": "running",
- "session": "session_018ogydZHmTQv9Ch9n13jgdB",
- "attempts": 1,
- "wip_branch": null,
- "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
- "blocked_by": null,
- "archived": false
+  "id": "t858",
+  "title": "Review of t857 (element creation and expandos)",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/dom/",
+    "packages/runtime/src/pending-element-init.ts",
+    "packages/runtime/src/wrapper-factory.ts",
+    "packages/runtime/src/internal-symbols.ts",
+    "docs/design/performance.md"
+  ],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done. For the real-world suites also attach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Run suites locally only; never dispatch monitor-native-dom workflows.\n\nThe user's request, quoted: \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"\n\nIndependent review of t857, started before it lands (coordinator's decision, 2026-12-22 r22, so the change can land right after v0.0.14). Read tasks/t857.json and results/t857-a1.json for the claim and numbers. Review be9a13d..e984503 on wip/perf-2-t857: commits 0b6ac1a (commandfor/popovertarget Bloom bit) and e984503 (docs/design/performance.md). 4248b5c only adds research/ and is not part of the change.\n\nCheck behavior correctness of the commandfor/popovertarget Bloom bit: the attribute set, removed, toggled, cloned, parsed, namespaced, and set through every path that reaches the native attribute store. A click must behave the same as on be9a13d, with no false negative.\n\nRun /code-review on the diff at medium effort.\n\nt857 ran neither the screen nor suite own cost, so run the screen against be9a13d with confirmed release bindings on both sides (`pnpm --filter @native-dom/native-core build:native`, about 19 MB, record md5): `pnpm --filter @native-dom/bench screen -- --sides=base=<built be9a13d worktree>,head=<built e984503 worktree> --runs=3`. Report the counter changes. Don't rerun the full gate unless a result is in doubt.\n\nLANDING HOLD: never push to main, and never rewrite or force-push wip/perf-2-t857. A fix goes to wip/perf-2-t858 as commits on top of e984503, after the full gate from AGENTS.md; then write status `blocked` with the plan \"land <sha> on main after v0.0.14\". With no must-fix findings, write status `landed` with sha e984503 (the reviewed SHA), though it is not on main.\n\nBoard rules that apply:\n- Every optimization carries a code comment at the optimized site with its reason: the mechanism and the measurement or commit it rests on (decisions.md 2026-12-15).\n- Deslop added or changed docs lines before they are pushed for landing (decisions.md 2026-12-16).\n- Commit subjects follow main's Conventional Commit style.\n- Before investigating, check the user's tracker (https://claude.ai/artifact/W3ug35QrbYUYAuJUJZBssd), decisions.md, progress.md and docs/design/, and reuse what is recorded.\n- No vitest-dev/vitest issues or PRs; record upstream findings in your result.\n- Real suites drive the work.\n- Rebase rule (AGENTS.md Gate): rerun the full gate after a rebase only if it had conflicts or the incoming commits touch your files, their imports, packages/native-core, Cargo files or workspace configuration.",
+  "model": null,
+  "effort": "high",
+  "status": "landed",
+  "session": "session_018ogydZHmTQv9Ch9n13jgdB",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "User (2026-12-22, r22): \"we need to continue exploring unoptimized areas to make native-dom performance better or reduce memory without hurting performance much.\"",
+  "blocked_by": null,
+  "archived": false
 }

@@ -1215,3 +1215,7 @@ Coordinator's precaution (2026-12-22, r22; not a decision by the user, who can l
 Decision (2026-12-22 ~01:22 UTC, r22): the coordinator asked: "Should v0.0.14 wait until we know what's slowing Directus down?" The user answered: "Wait for Directus". v0.0.14 waits until t855 finds the cause of the Directus realmPool() slowdown (and, as before, for t854's go or no-go); the user then decides whether a fix goes in before the release. This does not approve landing any fix or lift the landing hold.
 
 2026-12-22 ~02:10 UTC (r22 pass 7): the landing hold (coordinator's precaution, not a user decision; the user can lift it) also covers t862 and its review t863, the fixes for the two non-blocking 9b60e45 findings from t854's re-audit: gated work goes to wip/perf-2-<id> and lands after v0.0.14 is tagged.
+
+Decision (2026-12-22, r22 pass 8, Seabed): the user said, quoted: "don't try seabed then." No Seabed trial and no task for it.
+
+Open question (2026-12-22, r22 pass 8, no task until answered): in the same message the user asked, quoted: "shall we consolidate our codspeed benchmark make it cover more?" The coordinator proposed a rework: take Window setup out of the measured part and give it its own benchmark (60-67% of the instructions in the matches, querySelectorAll and getElementsByClassName benchmarks were setup, measured on npm 0.0.13 under seabed-valgrind with one run per case), merge overlapping benchmarks, add missing areas informed by t859, keep the benchmark step under about 3 minutes, land after v0.0.14.
