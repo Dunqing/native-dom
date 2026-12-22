@@ -37,6 +37,11 @@ impl ExactCache {
         .map(|(_, output)| output.clone())
     }
 
+    /// The inputs of the last full layout.
+    pub(crate) fn layout_input(&self) -> Option<LayoutInput> {
+        self.layout.as_ref().map(|(input, _)| *input)
+    }
+
     /// The size of the last full layout's output.
     pub(crate) fn layout_size(&self) -> Option<taffy::Size<f32>> {
         self.layout.as_ref().map(|(_, output)| output.size)
