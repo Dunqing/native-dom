@@ -6,6 +6,7 @@ import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
 import {
   appendNewOptions,
+  canonicalInputType,
   formActionUrl,
   optionText,
   outputDefaultValueOverrides,
@@ -15,6 +16,7 @@ import { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
 import {
+  parseHTMLInteger,
   positiveWithFallbackAttributeValue,
   reflectedKeyword,
   reflectedPositiveWithFallback,
@@ -27,11 +29,18 @@ import { defineEventHandlerAttributes } from "../events/event.js";
 import { VALID_INPUT_TYPES } from "../html-constants.js";
 import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "../html-helpers.js";
 import { textareaChildrenChanges, textareasChildrenChanged } from "../html-interaction.js";
-import { getHTMLElementState, htmlElementState } from "../html-state.js";
+import { getHTMLElementState } from "../html-state.js";
 import { hasMutationObservers } from "../mutation.js";
 import { installNumericElementAccessors } from "../numeric-elements.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import { FileList } from "../platform/platform.js";
+import { layoutBoxOf } from "../layout/layout.js";
+import {
+  inputImageSourceChanged,
+  naturalImageHeight,
+  naturalImageWidth,
+  type ImageRequest
+} from "./image-loading.js";
 import { optionElementsFor, ownerSelectOf, selectSize } from "../select-options.js";
 import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
@@ -370,13 +379,11 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get height(): number {
-    return htmlElementState.get(this)?.height ?? 0;
+    return imageInputSize(this, "height");
   }
 
   set height(value: number) {
-    const number = Number(value);
-    getHTMLElementState(this).height = Number.isFinite(number) ? Math.max(0, number) : 0;
-    setAttributeOf(this, "height", String(value));
+    setAttributeOf(this, "height", unsignedLongAttributeValue(value, 0));
   }
 
   get pattern(): string {
@@ -420,13 +427,11 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get width(): number {
-    return htmlElementState.get(this)?.width ?? 0;
+    return imageInputSize(this, "width");
   }
 
   set width(value: number) {
-    const number = Number(value);
-    getHTMLElementState(this).width = Number.isFinite(number) ? Math.max(0, number) : 0;
-    setAttributeOf(this, "width", String(value));
+    setAttributeOf(this, "width", unsignedLongAttributeValue(value, 0));
   }
 
   get disabled(): boolean {
@@ -444,6 +449,44 @@ export class HTMLInputElement extends HTMLElement {
   set required(value: boolean) {
     toggleBooleanAttribute(this, "required", value);
   }
+
+  // Runs when src or type changes (dom/node-helpers.ts): an image input loads its src.
+  _imageSourceChanged(name: string): void {
+    if (name === "src" || name === "type") {
+      inputImageSourceChanged(this, name, canonicalInputType(this) === "image");
+    }
+  }
+}
+
+// An image input's request, made when it first loads (html/image-loading.ts).
+(HTMLInputElement.prototype as unknown as { _imageRequest: ImageRequest | null })._imageRequest =
+  null;
+
+/**
+ * An input's width or height, as Chromium returns them: 0 unless its type is image. An image
+ * input with a box returns its content size in whole CSS px; without one (layout off, not
+ * rendered or disconnected) its valid non-negative attribute, else its image's natural size.
+ */
+function imageInputSize(input: HTMLInputElement, dimension: "width" | "height"): number {
+  if (input.type !== "image") {
+    return 0;
+  }
+  const box = layoutBoxOf(input);
+  if (box) {
+    const content =
+      dimension === "width"
+        ? box.width - box.borderLeft - box.borderRight - box.paddingLeft - box.paddingRight
+        : box.height - box.borderTop - box.borderBottom - box.paddingTop - box.paddingBottom;
+    // ContentWidth().ToInt() in zoomed px, then AdjustForAbsoluteZoom::AdjustInt.
+    const size = Math.trunc(content + 1e-3);
+    return box.zoom === 1 ? size : Math.trunc((box.zoom > 1 ? size + 1 : size) / box.zoom);
+  }
+  const value = getAttributeOf(input, dimension);
+  const attribute = value === null ? null : parseHTMLInteger(value);
+  if (attribute !== null && attribute >= 0) {
+    return attribute;
+  }
+  return dimension === "width" ? naturalImageWidth(input) : naturalImageHeight(input);
 }
 
 defineHTMLElementForwarders(HTMLInputElement.prototype, [

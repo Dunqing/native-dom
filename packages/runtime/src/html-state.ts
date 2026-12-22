@@ -7,7 +7,6 @@ export interface HTMLElementState {
   /** A form-associated custom element's setValidity() set a flag. */
   customElementInvalid?: boolean;
   files?: FileList;
-  height?: number;
   indeterminate?: boolean;
   /** A media element is playing, for `:playing` and `:paused`. */
   playing?: boolean;
@@ -24,7 +23,6 @@ export interface HTMLElementState {
   value?: string | null;
   /** The value last changed through an edit, which tooLong and tooShort apply to. */
   valueEditedByUser?: boolean;
-  width?: number;
 }
 
 export type SelectionDirection = "backward" | "forward" | "none";

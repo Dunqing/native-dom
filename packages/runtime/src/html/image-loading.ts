@@ -1,4 +1,5 @@
-// Loading img elements: the HTML Standard's "update the image data", as Chromium runs it.
+// Loading img elements and image inputs (<input type=image>): the HTML Standard's "update the
+// image data", as Chromium runs it.
 // Attributes are read through attribute-access.ts, not methods pages can replace
 // (docs/design/internal-state.md).
 //
@@ -17,7 +18,6 @@ import { imageSize, needMoreBytes, type ImageSize, type SvgNaturalSize } from ".
 import type { Document } from "../dom/document.js";
 import type { NodeId } from "../node-id.js";
 import type { Element } from "../dom/element.js";
-import type { HTMLImageElement } from "./embedded.js";
 import { NODE_ID } from "../internal-symbols.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 
@@ -68,7 +68,16 @@ const availableImageUrlLimit = 8192;
 // A header past this many bytes is treated as missing (the image doesn't decode).
 const headerByteLimit = 4 << 20;
 
-type ImageElement = HTMLImageElement & { _imageRequest: ImageRequest | null };
+type ImageElement = Element & { _imageRequest: ImageRequest | null };
+
+// An image input has no srcset, sizes or loading: only an img reads them.
+function isImageInput(element: Element): boolean {
+  return element.localName === "input";
+}
+
+function srcsetOf(element: Element): string | null {
+  return isImageInput(element) ? null : getAttributeOf(element, "srcset");
+}
 
 // The element's document when images load in it: one with a browsing context, and not in a
 // template's contents, whose document is inert in browsers.
@@ -99,7 +108,7 @@ function loadsImages(element: Element): boolean {
     return true;
   }
   const src = getAttributeOf(element, "src");
-  if (src === null || hasAttributeOf(element, "srcset") || !inProcessSource.test(src)) {
+  if (src === null || srcsetOf(element) !== null || !inProcessSource.test(src)) {
     return false;
   }
   return (
@@ -160,7 +169,7 @@ function documentImages(document: Document): DocumentImages {
  * to src, srcset or sizes, and a change of the crossorigin or referrerpolicy state. A
  * loading change can let a deferred lazy image load.
  */
-export function imageSourceChanged(element: HTMLImageElement, name: string): void {
+export function imageSourceChanged(element: Element, name: string): void {
   const image = element as ImageElement;
   if (!loadsImages(element)) {
     dropImageRequest(image);
@@ -186,17 +195,31 @@ export function imageSourceChanged(element: HTMLImageElement, name: string): voi
 }
 
 /**
+ * Runs when an input's src or type attribute changes. An image input loads its src as an img
+ * does; an input of another type has no request, so leaving the image state ends it, and its
+ * events aren't fired (Chromium). A type change that keeps the image state keeps the request.
+ */
+export function inputImageSourceChanged(input: Element, name: string, isImage: boolean): void {
+  const image = input as ImageElement;
+  if (!isImage) {
+    dropImageRequest(image);
+  } else if (name !== "type" || image._imageRequest === null) {
+    imageSourceChanged(input, "src");
+  }
+}
+
+/**
  * The element's request, started if the parser created the element and nothing has yet,
  * and fetched if it is a deferred lazy image that may load now.
  */
-function ensureImageRequest(element: HTMLImageElement): ImageRequest | null {
+function ensureImageRequest(element: Element): ImageRequest | null {
   if (!loadsImages(element)) {
     return null;
   }
   const image = element as ImageElement;
   const request = image._imageRequest;
   if (request === null) {
-    if (hasAttributeOf(element, "src") || hasAttributeOf(element, "srcset")) {
+    if (hasAttributeOf(element, "src") || srcsetOf(element) !== null) {
       updateImageData(image);
     }
   } else if (request.deferred && !defersLazyLoad(element)) {
@@ -232,12 +255,13 @@ function referrerPolicyState(element: Element): string {
 // an ancestor), and loads once a script reads it after that changes.
 function defersLazyLoad(element: Element): boolean {
   return (
+    !isImageInput(element) &&
     getAttributeOf(element, "loading")?.toLowerCase() === "lazy" &&
     (!element.isConnected || !element.checkVisibility())
   );
 }
 
-/** Starts the img elements that parsing `html` into `root` created. */
+/** Starts the img elements and image inputs that parsing `html` into `root` created. */
 export function loadParsedImages(root: object, markup: unknown): void {
   // Outside browser mode parsing pays one or two regular expression tests on the markup.
   const parent = root as Partial<ParentNodeLike> & { ownerDocument?: Document | null };
@@ -249,14 +273,14 @@ export function loadParsedImages(root: object, markup: unknown): void {
   // Callers pass the value scripts set, which may be null or not a string.
   const html = typeof markup === "string" ? markup : String(markup ?? "");
   if (
-    !/<img/i.test(html) ||
+    !/<img|type\s*=\s*["']?image/i.test(html) ||
     // Outside browser mode only data: and blob: sources load.
     (!window._loadsImages && !/(?:data|blob):/i.test(html)) ||
     typeof parent.querySelectorAll !== "function"
   ) {
     return;
   }
-  for (const element of parent.querySelectorAll("img")) {
+  for (const element of parent.querySelectorAll("img, input[type=image i]")) {
     const image = element as ImageElement;
     if (image._imageRequest === null) {
       ensureImageRequest(image);
@@ -283,7 +307,7 @@ export function abortImageLoads(document: Document): void {
 }
 
 /** Whether `complete` is true: no source, or the request is done (available or broken). */
-export function imageComplete(element: HTMLImageElement): boolean {
+export function imageComplete(element: Element): boolean {
   if (!loadsImages(element)) {
     return false;
   }
@@ -297,22 +321,22 @@ export function imageComplete(element: HTMLImageElement): boolean {
 }
 
 /** The natural width and height in CSS pixels, 0 until the image is available. */
-export function naturalImageWidth(element: HTMLImageElement): number {
+export function naturalImageWidth(element: Element): number {
   return naturalImageSize(element, "width");
 }
 
-export function naturalImageHeight(element: HTMLImageElement): number {
+export function naturalImageHeight(element: Element): number {
   return naturalImageSize(element, "height");
 }
 
-function naturalImageSize(element: HTMLImageElement, dimension: "width" | "height"): number {
+function naturalImageSize(element: Element, dimension: "width" | "height"): number {
   const request = ensureImageRequest(element);
   return request?.state === completelyAvailable
     ? Math.round(request[dimension] / request.density)
     : 0;
 }
 
-export function imageCurrentSrc(element: HTMLImageElement): string {
+export function imageCurrentSrc(element: Element): string {
   if (!loadsImages(element)) {
     // An empty src selects no source: currentSrc stays "" (Chromium 158).
     return resolveElementUrl(element, getAttributeOf(element, "src") || null);
@@ -321,7 +345,7 @@ export function imageCurrentSrc(element: HTMLImageElement): string {
 }
 
 /** decode(): settles once the current request does; rejects when it is broken. */
-export function decodeImage(element: HTMLImageElement): Promise<void> {
+export function decodeImage(element: Element): Promise<void> {
   if (!loadsImages(element)) {
     return Promise.resolve();
   }
@@ -343,7 +367,7 @@ function encodingError(): DOMException {
 
 /**
  * Mirrors the natural size of the element's available image into the store, which lays the
- * img out at that size (native-core's `layout/replaced.rs`), or clears it with `request`
+ * img or image input out at that size (native-core's `layout/replaced.rs`), or clears it with `request`
  * null. Sets it only in windows with native layout. An SVG image passes the size it has,
  * which may lack a width or a height; a raster image without a natural size (0) keeps the
  * attributes' size.
@@ -375,7 +399,8 @@ function mirrorNaturalSize(element: ImageElement, request: ImageRequest | null):
   }
 }
 
-// The HTML Standard's "update the image data", for an img without a picture parent.
+// The HTML Standard's "update the image data", for an img without a picture parent or an
+// image input.
 function updateImageData(element: ImageElement): void {
   const document = browsingContextDocument(element);
   const previous = element._imageRequest;
@@ -398,7 +423,8 @@ function updateImageData(element: ImageElement): void {
   }
   const request = new ImageRequest();
   request.src = getAttributeOf(element, "src");
-  if (request.src !== null && !hasAttributeOf(element, "srcset") && blobSource.test(request.src)) {
+  const srcset = srcsetOf(element);
+  if (request.src !== null && srcset === null && blobSource.test(request.src)) {
     request.blob = resolveBlob(request.src.trim());
     if (
       request.blob === undefined &&
@@ -416,8 +442,7 @@ function updateImageData(element: ImageElement): void {
   request.cors = corsState(element);
   request.referrerPolicy = referrerPolicyState(element);
   element._imageRequest = request;
-  const srcset = getAttributeOf(element, "srcset");
-  const src = getAttributeOf(element, "src");
+  const src = request.src;
   if (srcset === null) {
     if (src === null) {
       request.state = broken;
@@ -458,7 +483,7 @@ function selectAndFetch(element: ImageElement, request: ImageRequest, document: 
   if (selected === null) {
     request.state = broken;
     // An empty srcset without src fires nothing (Chromium).
-    if (hasAttributeOf(element, "src") || getAttributeOf(element, "srcset")) {
+    if (hasAttributeOf(element, "src") || srcsetOf(element)) {
       queueImageEvent(element, request, "error");
     }
     return;
@@ -595,7 +620,7 @@ interface SelectedSource {
 // picks one (the smallest density at or above the ratio, else the largest), or src.
 function selectImageSource(element: Element, document: Document): SelectedSource | null {
   const src = getAttributeOf(element, "src");
-  const srcset = getAttributeOf(element, "srcset");
+  const srcset = srcsetOf(element);
   const candidates = srcset === null ? [] : parseSrcset(srcset, element, document);
   if (src !== null && src !== "" && !candidates.some((candidate) => candidate.density === 1)) {
     candidates.push({ url: src, density: 1 });
