@@ -18,19 +18,19 @@ So the model assumes exact, free invalidation and no extra cost per read. It is 
 
 ## Results (`data/q1-*.txt`)
 
-| per run                                  | antd            | Mantine (12 Jest workers) |
-| ---------------------------------------- | --------------- | ------------------------- |
-| wall                                     | 149.3 s         | 176.5 s                   |
-| flushes (from reads / other)             | 9,434 / 377     | 62,825 / 564              |
-| restyles today                           | 108,391, 2.30 s | 164,747, 1.22 s           |
-| paid at the read (its chain)             | 5,634, 0.48 s   | 12,772, 0.41 s            |
-| waiting, paid by a later read            | 1,861, 0.15 s   | 19,726, 0.14 s            |
-| waiting, paid by a frame or layout flush | 1,137, 0.03 s   | 5,001, 0.06 s             |
-| restyles of non-read flushes             | 2,286, 0.17 s   | 3,003, 0.05 s             |
-| never paid: element removed first        | 91,554, 1.23 s  | 117,784, 0.51 s           |
-| never paid: merged into a later restyle  | 4,399, 0.21 s   | 1,631, 0.03 s             |
-| never paid: still waiting at the end     | 1,520, 0.03 s   | 4,830, 0.03 s             |
-| CPU saved (upper bound)                  | 1.47 s (64%)    | 0.57 s (47%)              |
+| per run                                  | antd            | Mantine (12 Jest processes) |
+| ---------------------------------------- | --------------- | --------------------------- |
+| wall                                     | 149.3 s         | 176.5 s                     |
+| flushes (from reads / other)             | 9,434 / 377     | 62,825 / 564                |
+| restyles today                           | 108,391, 2.30 s | 164,747, 1.22 s             |
+| paid at the read (its chain)             | 5,634, 0.48 s   | 12,772, 0.41 s              |
+| waiting, paid by a later read            | 1,861, 0.15 s   | 19,726, 0.14 s              |
+| waiting, paid by a frame or layout flush | 1,137, 0.03 s   | 5,001, 0.06 s               |
+| restyles of non-read flushes             | 2,286, 0.17 s   | 3,003, 0.05 s               |
+| never paid: element removed first        | 91,554, 1.23 s  | 117,784, 0.51 s             |
+| never paid: merged into a later restyle  | 4,399, 0.21 s   | 1,631, 0.03 s               |
+| never paid: still waiting at the end     | 1,520, 0.03 s   | 4,830, 0.03 s               |
+| CPU saved (upper bound)                  | 1.47 s (64%)    | 0.57 s (47%)                |
 
 Most deferred work is never needed: tests render components, read one element's style and unmount. But antd's restyles total 2.30 s of CPU per run, on a 4-thread pool. Saving 1.47 s is about 1% of the wall time even if it all sat on the critical path, and t860's 10-round antd timing moved -3.1% with an A/A of +0.5% and was still a tie. Mantine's saving is 0.3% of its wall. The brief's 1.37 s bound (t871) was right about the size; it can't reach 3% of a 149 s run.
 
@@ -47,3 +47,12 @@ For the record, in case the cost of a restyle grows:
 - **Slots and shadow roots.** The path is the flat tree (`flat_tree_parent`). Slot assignment already runs in the sync, before any styling.
 
 With those limits the saving would be smaller than the model's: the model also defers restyles of styled elements and new elements that start animations.
+
+## Check of the method (t906)
+
+The conclusion holds. Arithmetic: each column of the table adds up to the restyle total (antd 108,391, 2,299 ms; Mantine 164,747, 1,220 ms), and the saving equals merged plus removed plus still pending.
+
+- **What the replay leaves out.** It times `recalc_style_at` of elements with a restyle kind only. The traversal is sequential (`traverse_dom(.., None)`), so nothing runs on other threads, but the rest of a flush isn't counted: the author cascade-data rebuild in `Stylist::flush` (about 0.75 s per antd run, t871), visits of elements on dirty paths that don't restyle (about 9% of visits, t871), the work around each visit in `process_preorder`, and the work after the traversal (`settle_animations`, rule tree collection). On antd the three wrapped read methods take 3.18 s, 1.05 s more than the restyles inside read flushes (2.13 s). If on-demand reads saved all of that as well, the saving would be about 2.5 s, 1.7% of the 149.3 s wall time. That is generous: the 9,434 read flushes include about 2,900 from methods the preload doesn't wrap, so the 1.05 s is approximate, and most of it is not saved (below).
+- **Cascade-data rebuilds.** They rightly stay out. A read must bring the cascade data up to date before it styles its path, and 93% of antd's restyles are first styles of new elements (t871), which need it. Skipping a rebuild would need the cascade data itself to be rebuilt lazily, which Stylo doesn't support (`Stylist::flush` rebuilds the origin), and is a different change; at most it is the 0.75 s counted above.
+- **CPU against wall.** The numbers are CPU seconds summed over workers. antd runs in one process (Vitest threads); its per-file durations sum to about 400 s over 148 s, about 2.7 busy workers on 4 vCPUs, so a CPU second on the critical path costs about one wall second. Spread over the workers, 1.47 s would save about 0.5 s of wall time (0.4%); the worst case is all of it on the critical path, 1.0%, or 1.7% with the left-out work above. Mantine's counters come from 12 Jest processes, and the data doesn't show how many ran at once. If all 12 shared the 4 vCPUs, a CPU second on the critical path could cost up to 3 wall seconds: 1.7 s, 1.0% of its wall time. Neither reaches the 3% bar, which is set on antd.
+- **Small items.** Removed elements' styles are freed at removal, outside the timer, and the replay counts two traversal passes of one element in one flush as a merge. Both are small against the margin.
