@@ -120,6 +120,13 @@ pub(crate) struct Rare {
     pub detailed: DetailedLayoutInfo<Atom>,
     /// For a table cell: its `colspan`; for a `<col>` or `<colgroup>`: its `span`. When not 1.
     pub col_span: Option<u16>,
+    /// For a table cell: its `rowspan` when not 1, `u16::MAX` for 0 (the rest of its row
+    /// group).
+    pub row_span: Option<u16>,
+    /// For a table cell: how far its table moved its content down to align it
+    /// (`vertical-align`), which the cell's last full layout applied
+    /// ([`tree::shift_cell_content`], `inline::compute`).
+    pub cell_shift: f32,
     /// For a text field or textarea: its value, laid out as its scrollable content.
     pub control_text: Option<Box<str>>,
     /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
@@ -138,6 +145,8 @@ impl Default for Rare {
             hoisted: Vec::new(),
             detailed: DetailedLayoutInfo::None,
             col_span: None,
+            row_span: None,
+            cell_shift: 0.0,
             control_text: None,
             control_placeholder: None,
             item_min_width: None,
@@ -173,6 +182,15 @@ impl LBox {
 
     pub(crate) fn col_span(&self) -> u16 {
         self.rare.as_ref().and_then(|r| r.col_span).unwrap_or(1)
+    }
+
+    /// A cell's `rowspan`: 1 when absent, `u16::MAX` for 0.
+    pub(crate) fn row_span(&self) -> u16 {
+        self.rare.as_ref().and_then(|r| r.row_span).unwrap_or(1)
+    }
+
+    pub(crate) fn cell_shift(&self) -> f32 {
+        self.rare.as_ref().map_or(0.0, |r| r.cell_shift)
     }
 
     pub(crate) fn control_text(&self) -> Option<&str> {

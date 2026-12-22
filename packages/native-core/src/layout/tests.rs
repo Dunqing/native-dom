@@ -4337,3 +4337,136 @@ fn measured_minimums_leave_out_what_taffy_overstates() {
     let (table, float) = (doc.rect("e"), doc.rect("f"));
     assert_eq!((table.1 - float.1, table.2), (20.0, 96.0));
 }
+
+const TABLE_CSS: &str = "body { margin: 0; font: 16px/20px Arial }";
+
+#[test]
+fn rowspan_cells_cover_the_rows_they_span() {
+    // Measured in Chromium 159.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t><tr><td id=a rowspan=2>a<td id=b>b</tr>\
+         <tr><td id=c>c<td id=d>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 40.72, 50.0),
+            ("a", 2.0, 2.0, 10.91, 46.0),
+            ("b", 14.91, 2.0, 10.91, 22.0),
+            ("c", 14.91, 26.0, 10.91, 22.0),
+            ("d", 27.81, 26.0, 10.91, 22.0),
+        ],
+    );
+    // A spanning cell taller than its rows grows the unconstrained ones in proportion.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t><tr><td id=a rowspan=2><div style='height:100px'></div>\
+         <td id=b>b</tr><tr><td id=c>c</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 18.91, 106.0),
+            ("a", 2.0, 2.0, 2.0, 102.0),
+            ("b", 6.0, 2.0, 10.91, 50.0),
+            ("c", 6.0, 54.0, 10.91, 50.0),
+        ],
+    );
+    // `rowspan=0` spans the rest of the row group; a span past its group stops there.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t><tr><td id=a rowspan=0>a<td id=b>b</tr>\
+         <tr><td id=c>c</tr><tr><td id=d>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("a", 2.0, 2.0, 10.91, 70.0),
+            ("d", 14.91, 50.0, 10.91, 22.0),
+        ],
+    );
+    let mut doc = layout(
+        "<!DOCTYPE html><table id=t><tbody><tr><td id=a rowspan=5>a<td id=b>b</tr>\
+         <tr><td id=c>c</tr></tbody><tbody><tr><td id=d>d<td id=e>e</tr></tbody></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("a", 2.0, 2.0, 10.91, 46.0),
+            ("c", 14.91, 26.0, 10.91, 22.0),
+            ("d", 2.0, 50.0, 10.91, 22.0),
+            ("e", 14.91, 50.0, 10.91, 22.0),
+        ],
+    );
+    // Changing `rowspan` lays the table out again.
+    let a = doc.id("a");
+    doc.store.set_attribute(a, "rowspan", "1").unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    assert_rects(
+        &doc,
+        &[("a", 2.0, 2.0, 10.91, 22.0), ("c", 2.0, 26.0, 10.91, 22.0)],
+    );
+}
+
+#[test]
+fn cells_align_their_content_vertically() {
+    // Measured in Chromium 159. Cells are `vertical-align: middle` by default (the UA
+    // sheet's `tr`), and taller cells center a line.
+    let doc = layout(
+        "<!DOCTYPE html><table style='border-spacing:0'><tr><td style='padding:0'>\
+         <span id=s>a</span><td style='padding:0;padding-top:10px'><span id=u>b</span></tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[("s", 0.0, 6.0, 8.91, 17.0), ("u", 8.91, 11.0, 8.91, 17.0)],
+    );
+    // Baseline-aligned cells share their row's baseline.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t><tr style='vertical-align:baseline'>\
+         <td id=a style='font-size:30px;line-height:30px'><span id=s>a</span>\
+         <td id=b><span id=u>b</span></tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 35.59, 36.0),
+            ("s", 3.0, 1.0, 16.69, 33.0),
+            ("b", 22.69, 2.0, 10.91, 32.0),
+            ("u", 23.69, 14.0, 8.91, 17.0),
+        ],
+    );
+    // Without content a cell has no baseline: the row's is its height less the cell's
+    // bottom padding.
+    let doc = layout(
+        "<!DOCTYPE html><table><tr style='vertical-align:baseline'><td id=a></td>\
+         <td id=b style='padding-bottom:9px'><span id=u>b</span></tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[("a", 2.0, 2.0, 2.0, 30.0), ("u", 7.0, 4.0, 8.91, 17.0)],
+    );
+    // `middle` and `bottom` over the rows a cell spans, with block content too.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t><tr><td id=a rowspan=2 style='vertical-align:middle'>\
+         <span id=s>a</span><td id=b><div style='height:50px'></div></tr>\
+         <tr><td id=c style='vertical-align:bottom'><div style='height:50px'></div>\
+         <span id=w>c</span></tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 26.91, 130.0),
+            ("a", 2.0, 2.0, 10.91, 126.0),
+            ("s", 3.0, 56.0, 8.91, 17.0),
+            ("c", 14.91, 56.0, 10.0, 72.0),
+            ("w", 15.91, 108.0, 8.0, 17.0),
+        ],
+    );
+}

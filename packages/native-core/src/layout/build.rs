@@ -438,6 +438,26 @@ impl Builder<'_> {
                 b.rare_mut().col_span = Some(col_span);
             }
         }
+        // A `<td>` or `<th>` cell's `rowspan`, as Chromium's `HTMLTableCellElement::rowSpan`:
+        // at most 65534, and 0 (stored as `u16::MAX`) spans the rest of the row group.
+        if inside == DisplayInside::TableCell
+            && (self.store.is_html_element_named(id, "td")
+                || self.store.is_html_element_named(id, "th"))
+        {
+            let row_span = self
+                .attr(id, "rowspan")
+                .and_then(parse_non_negative_integer)
+                .map_or(1, |v| {
+                    if v == 0 {
+                        u16::MAX
+                    } else {
+                        v.min(65534) as u16
+                    }
+                });
+            if row_span != 1 {
+                b.rare_mut().row_span = Some(row_span);
+            }
+        }
         b.line_if_empty = replaced.is_none()
             && !is_button
             && matches!(inside, DisplayInside::Flow | DisplayInside::FlowRoot)
