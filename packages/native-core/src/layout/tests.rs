@@ -4499,6 +4499,134 @@ fn collapsed_borders_split_between_cells_and_table() {
 }
 
 #[test]
+fn table_columns_and_row_groups_without_rows() {
+    // Measured in Chromium 159. A fixed table's cell keeps its column's width below its
+    // padding and borders, in either direction.
+    for (rtl, b) in [("", 26.0), (";direction:rtl", 0.0)] {
+        let doc = layout(
+            &format!(
+                "<!DOCTYPE html><table id=t style='table-layout:fixed;width:20px;\
+                 border-spacing:0{rtl}'><tr><td id=a style='width:10px;padding:8px'>a\
+                 <td id=b>b</tr></table>"
+            ),
+            TABLE_CSS,
+        );
+        assert_rects(
+            &doc,
+            &[("t", 0.0, 0.0, 26.0, 36.0), ("b", b, 0.0, 0.0, 36.0)],
+        );
+    }
+    // Columns without rows sit at the table's top; one past the last column is empty.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='border:3px solid;padding:4px'>\
+         <colgroup id=g><col id=c style='width:50px'><col id=d style='width:30px'></colgroup>\
+         </table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 100.0, 14.0),
+            ("g", 9.0, 0.0, 82.0, 0.0),
+            ("d", 61.0, 0.0, 30.0, 0.0),
+        ],
+    );
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='border:3px solid;padding:4px;width:200px'>\
+         <col id=c style='width:30px'><col id=d><col id=e><tr><td id=a>a<td>b</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("c", 9.0, 9.0, 30.0, 22.0),
+            ("d", 41.0, 9.0, 150.0, 22.0),
+            ("e", 9.0, 9.0, 0.0, 0.0),
+        ],
+    );
+    // An empty row group sits where the rows before it end, as wide as the rows.
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='width:200px;padding:5px;border:2px solid'>\
+         <tbody id=f></tbody><tbody><tr><td id=a>a</tr></tbody><tbody id=g></tbody>\
+         <tbody><tr><td id=b>b</tr></tbody></table>",
+        TABLE_CSS,
+    );
+    assert_rects(
+        &doc,
+        &[
+            ("f", 9.0, 7.0, 182.0, 0.0),
+            ("g", 9.0, 31.0, 182.0, 0.0),
+            ("b", 9.0, 33.0, 182.0, 22.0),
+        ],
+    );
+    let doc = layout(
+        "<!DOCTYPE html><table id=t style='width:200px'><tbody id=g></tbody></table>",
+        TABLE_CSS,
+    );
+    assert_rects(&doc, &[("g", 0.0, 0.0, 200.0, 0.0)]);
+}
+
+#[test]
+fn col_span_change_lays_the_table_out_again() {
+    // Measured in Chromium 159.
+    let mut doc = layout(
+        "<!DOCTYPE html><table id=t style='border-spacing:0'><col id=c style='width:90px'>\
+         <col style='width:80px'><tr><td>a<td>b<td id=d>d</tr></table>",
+        TABLE_CSS,
+    );
+    assert_rects(&doc, &[("t", 0.0, 0.0, 180.91, 22.0)]);
+    let c = doc.id("c");
+    doc.store.set_attribute(c, "span", "2").unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    assert_rects(
+        &doc,
+        &[
+            ("t", 0.0, 0.0, 260.0, 22.0),
+            ("c", 0.0, 0.0, 180.0, 22.0),
+            ("d", 180.0, 0.0, 80.0, 22.0),
+        ],
+    );
+}
+
+#[test]
+fn tables_are_never_narrower_than_their_content() {
+    // Measured in Chromium 159: `max-width` and the width a grid or absolute layout gives
+    // don't make a table narrower than its min-content width.
+    let inline_blocks = "<u style='display:inline-block;width:100px;height:10px'></u> \
+                         <u style='display:inline-block;width:100px;height:10px'></u>";
+    for width in ["width:max-content;", ""] {
+        let doc = layout(
+            &format!(
+                "<!DOCTYPE html><div style='width:300px'><div id=t style='display:table;\
+                 {width}max-width:50px;font-size:0'>{inline_blocks}</div></div>"
+            ),
+            TABLE_CSS,
+        );
+        assert_rects(&doc, &[("t", 0.0, 0.0, 100.0, 40.0)]);
+    }
+    let cell = "<tr><td id=a><div style='width:100px;height:10px'></div></tr>";
+    for html in [
+        format!(
+            "<div style='display:grid'><table id=t style='max-width:100px'>{cell}</table></div>"
+        ),
+        format!(
+            "<div style='position:relative'><table id=t style='position:absolute;\
+             width:max-content;max-width:100px'>{cell}</table></div>"
+        ),
+        format!(
+            "<div style='display:grid;grid-template-columns:50px'><table id=t>{cell}</table></div>"
+        ),
+    ] {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_CSS);
+        assert_rects(
+            &doc,
+            &[("t", 0.0, 0.0, 106.0, 16.0), ("a", 2.0, 2.0, 102.0, 12.0)],
+        );
+    }
+}
+
+#[test]
 fn cells_align_their_content_vertically() {
     // Measured in Chromium 159. Cells are `vertical-align: middle` by default (the UA
     // sheet's `tr`), and taller cells center a line.
