@@ -82,18 +82,37 @@ let pathOf: (path: Path2D) => NativePath | undefined;
 
 // A realm owns its prototypes. Never install the shared addon's constructors on Window.
 export class Path2D {
-  #path?: NativePath;
+  // undefined: an empty path whose native path isn't created yet; null: no drawing backend.
+  // @rc-component/qrcode runs `new Path2D().addPath(new Path2D())` at import to detect support,
+  // and loading skia for it cost 0.63 s per antd run (t859, be9a13d): about 4.8 ms and 11 MB of
+  // RSS per process. So an empty path creates its native path when a method, a draw or a clip
+  // first needs it, and every native call still throws where it did.
+  #path?: NativePath | null;
   static {
-    pathOf = (path) => path.#path;
+    pathOf = (path) => path.#native();
   }
 
   constructor(path?: string | Path2D) {
+    if (path === undefined || (path instanceof Path2D && path.#path === undefined)) return;
     const api = skia();
-    if (api) this.#path = new api.Path2D(path instanceof Path2D ? path.#path : path);
+    this.#path = api
+      ? new api.Path2D(path instanceof Path2D ? (path.#path ?? undefined) : path)
+      : null;
+  }
+
+  #native(): NativePath | undefined {
+    if (this.#path === undefined) {
+      const api = skia();
+      this.#path = api ? new api.Path2D() : null;
+    }
+    return this.#path ?? undefined;
   }
 
   addPath(path: Path2D, transform?: DOMMatrixInit): void {
-    if (path.#path) this.#path?.addPath(path.#path, transform);
+    // Adding an empty path without a transform appends nothing (SkPath::addPath returns early).
+    if (path.#path === undefined && transform === undefined) return;
+    const source = path.#native();
+    if (source) this.#native()?.addPath(source, transform);
   }
   arc(
     x: number,
@@ -103,10 +122,10 @@ export class Path2D {
     endAngle: number,
     counterclockwise?: boolean
   ): void {
-    this.#path?.arc(x, y, radius, startAngle, endAngle, counterclockwise);
+    this.#native()?.arc(x, y, radius, startAngle, endAngle, counterclockwise);
   }
   arcTo(x1: number, y1: number, x2: number, y2: number, radius: number): void {
-    this.#path?.arcTo(x1, y1, x2, y2, radius);
+    this.#native()?.arcTo(x1, y1, x2, y2, radius);
   }
   bezierCurveTo(
     cp1x: number,
@@ -116,10 +135,10 @@ export class Path2D {
     x: number,
     y: number
   ): void {
-    this.#path?.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y);
+    this.#native()?.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y);
   }
   closePath(): void {
-    this.#path?.closePath();
+    this.#native()?.closePath();
   }
   ellipse(
     x: number,
@@ -131,19 +150,28 @@ export class Path2D {
     endAngle: number,
     counterclockwise?: boolean
   ): void {
-    this.#path?.ellipse(x, y, radiusX, radiusY, rotation, startAngle, endAngle, counterclockwise);
+    this.#native()?.ellipse(
+      x,
+      y,
+      radiusX,
+      radiusY,
+      rotation,
+      startAngle,
+      endAngle,
+      counterclockwise
+    );
   }
   lineTo(x: number, y: number): void {
-    this.#path?.lineTo(x, y);
+    this.#native()?.lineTo(x, y);
   }
   moveTo(x: number, y: number): void {
-    this.#path?.moveTo(x, y);
+    this.#native()?.moveTo(x, y);
   }
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void {
-    this.#path?.quadraticCurveTo(cpx, cpy, x, y);
+    this.#native()?.quadraticCurveTo(cpx, cpy, x, y);
   }
   rect(x: number, y: number, width: number, height: number): void {
-    this.#path?.rect(x, y, width, height);
+    this.#native()?.rect(x, y, width, height);
   }
   roundRect(
     x: number,
@@ -153,7 +181,7 @@ export class Path2D {
     radii: number | DOMPointInit | (number | DOMPointInit)[] = 0
   ): void {
     checkRadii(radii);
-    this.#path?.roundRect(x, y, width, height, radii);
+    this.#native()?.roundRect(x, y, width, height, radii);
   }
 }
 

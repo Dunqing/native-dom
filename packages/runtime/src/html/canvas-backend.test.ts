@@ -4,6 +4,28 @@ import { Window } from "../index.js";
 
 // This file runs in a fresh worker. Importing the public entry in a fixture
 // before the first draw would hide an eager system-font scan.
+it("creates empty paths without loading skia", () => {
+  const require = createRequire(import.meta.url);
+  const binding = require.resolve("@napi-rs/canvas/js-binding.js");
+  const window = new Window();
+  try {
+    // @rc-component/qrcode's feature check at import.
+    const empty = new window.Path2D();
+    empty.addPath(new window.Path2D());
+    const copy = new window.Path2D(empty);
+    expect(require.cache[binding]).toBeUndefined();
+
+    copy.addPath(new window.Path2D("M 0 0 h 4 v 4 h -4 z"));
+    const context = new window.OffscreenCanvas(8, 8).getContext("2d")!;
+    context.fill(copy);
+    context.fill(empty);
+    expect([...context.getImageData(2, 2, 1, 1).data]).toEqual([0, 0, 0, 255]);
+    expect([...context.getImageData(6, 6, 1, 1).data]).toEqual([0, 0, 0, 0]);
+  } finally {
+    window.close();
+  }
+});
+
 it("draws paths before loading fonts and keeps the bitmap when text loads the public entry", () => {
   const require = createRequire(import.meta.url);
   const entry = require.resolve("@napi-rs/canvas");
