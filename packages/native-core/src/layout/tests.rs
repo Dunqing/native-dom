@@ -4337,4 +4337,3 @@ fn measured_minimums_leave_out_what_taffy_overstates() {
     let (table, float) = (doc.rect("e"), doc.rect("f"));
     assert_eq!((table.1 - float.1, table.2), (20.0, 96.0));
 }
-
