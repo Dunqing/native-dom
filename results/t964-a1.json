@@ -1,0 +1,24 @@
+{
+ "task": "t964",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Must-fix in the stack under review (48ba911, and already in 8aaa612, so from t936/t937's six commits, not t962's four): a cell in a display:block row of a collapsing table loses its collapsed border on any later relayout, so incremental layout differs from a full one and from Chromium 159 while main is consistent. Under the brief I wrote no fix and stopped. Fix round (likely collapse::apply's scan vs the table's grid pass), or hold t936/t937's table work (and so t962) back from v0.0.15?",
+ "sha": "48ba911",
+ "wip_branch": "wip/perf-2-t964",
+ "data": "wip/perf-2-t964-data f6c66d8, research/t964-probe/ (random generator, minimizers, cases, verify panics per side, Chromium 159 output)",
+ "gate": "Not run: stopped at the must-fix.",
+ "must_fix": {
+  "summary": "CSS td{padding:1px}. <table id=t0 style='border-collapse:collapse'><tbody><tr id=r00><td id=c002 style='border:6px solid'><span id=s>x</span></td><td id=c3 style='border:2px solid'>y</td></tr></tbody></table><div id=g1></div>. Relayout 1: r00.style='display:block'. Relayout 2: g1.style='width:5px' (any later relayout, even g1 color:red; also both in one batch). Release-like geometry: incremental t0 43.2x36, c002 23.6x30, span (10,9); fresh layout of the same DOM and Chromium 159: t0 37.2x30 (Chromium 37.3x30), c002 17.6x24, span (7,6) (Chromium (7,5)). Main 1950207: 39.2x30 / 23.6x30 both ways (no collapsing, but consistent). Debug verify panics: 'box tree's rare fields' at the cell (collapsed_border).",
+  "evidence": "300 random mutation sequences x 8 steps (gen.py seed 1) under debug verify: head 48ba911 and base 8aaa612 panic on the same 15 cases, main on 9 of them (the 9 also fail on main: pre-existing). The 6 head-only cases minimize to this one family (h62, h176, h249, h266: row display:block or a row group moved into a collapsing table, then an unrelated relayout).",
+  "likely_cause": "Unverified: the table's grid pass gives a cell under a display:block row a collapsed border on the build that builds the table, but collapse::apply's scan on a later build with moves (table_of needs a table-row parent) drops it, and the full layout keeps it."
+ },
+ "summary": [
+  "t962's four commits change none of the random set's results (same 15 panics on 8aaa612 and 48ba911); the must-fix comes from the six commits below them.",
+  "Not done after the stop: /code-review, the nested baseline-cell depth test and laid_out_baseline's restore, the baseline cases against Chromium, the screen and instruction counts against 1950207, the gate."
+ ],
+ "known_gaps": [],
+ "gotchas": [
+  "The probe's mutation format is parent then '>child' (appendChild), not child then destination.",
+  "Debug verify only runs on a relayout with clean or moved boxes, so a wrong first relayout shows at the next one; compare release-like geometry (PROBE_NOVERIFY=1) with a fresh load to place it."
+ ]
+}
