@@ -106,7 +106,7 @@ import {
   textareaChildrenChanges,
   textareasChildrenChanged
 } from "../html-interaction.js";
-import { popoverAttributeChanged } from "../top-layer.js";
+import { popoverAttributeChanged, queueDetailsToggleEvent } from "../top-layer.js";
 import type { NodeId } from "../node-id.js";
 import {
   ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -163,7 +163,12 @@ import {
   setPointerCaptureForElement
 } from "../events/pointer-capture.js";
 import { requestPointerLock } from "../events/pointer-lock.js";
-import { HTMLFieldSetElement, HTMLInputElement, HTMLSlotElement } from "../index.js";
+import {
+  HTMLDetailsElement,
+  HTMLFieldSetElement,
+  HTMLInputElement,
+  HTMLSlotElement
+} from "../index.js";
 import {
   assignedSlotFor,
   HTML_NAMESPACE,
@@ -1215,6 +1220,18 @@ export class Element extends Node {
       const oldValue = getAttributeOf(this, "popover");
       this.#setAttribute(name, value);
       popoverAttributeChanged(this, oldValue);
+      return;
+    }
+    if (
+      (name === "open" || (name?.length === 4 && asciiLowercase(name) === "open")) &&
+      this instanceof HTMLDetailsElement
+    ) {
+      const wasOpen = hasAttributeOf(this, "open");
+      this.#setAttribute(name, value);
+      // In an XML document setAttribute("OPEN") leaves `open` as it was.
+      if (!wasOpen && hasAttributeOf(this, "open")) {
+        queueDetailsToggleEvent(this, "closed", "open");
+      }
       return;
     }
     this.#setAttribute(name, value);
@@ -2334,6 +2351,18 @@ export class Element extends Node {
       const oldValue = getAttributeOf(this, "popover");
       this.#removeAttribute(name);
       popoverAttributeChanged(this, oldValue);
+      return;
+    }
+    if (
+      len === 4 &&
+      (name === "open" || ((name.charCodeAt(0) | 32) === 111 && asciiLowercase(name) === "open")) &&
+      this instanceof HTMLDetailsElement
+    ) {
+      const wasOpen = hasAttributeOf(this, "open");
+      this.#removeAttribute(name);
+      if (wasOpen && !hasAttributeOf(this, "open")) {
+        queueDetailsToggleEvent(this, "open", "closed");
+      }
       return;
     }
     this.#removeAttribute(name);
