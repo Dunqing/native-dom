@@ -197,7 +197,7 @@ To let V8 collect garbage more often in managed forks, add `--heap-growing-perce
 
 #### Checking Linux transparent huge pages
 
-If a run uses much more memory than its JavaScript heap, check a worker's `AnonHugePages` with `grep -E '^(Pss|AnonHugePages):' /proc/PID/smaps_rollup`. Native tools such as Vite's Rolldown binding can cause it. If the process loads a mimalloc build that supports it, try `MIMALLOC_ALLOW_THP=0 pnpm exec vitest run`, scoped to the command, since on Linux it can disable transparent huge pages for the whole process tree. On Base UI Solid one pair used 17% less peak memory and took 6% longer.
+If a run uses much more memory than its JavaScript heap, check a worker's `AnonHugePages` with `grep -E '^(Pss|AnonHugePages):' /proc/PID/smaps_rollup`. native-dom's binding keeps its own heap out of huge pages ([Transparent huge pages](https://github.com/Dunqing/native-dom/blob/main/docs/design/memory.md#transparent-huge-pages)), so what remains comes from V8 or other native tools such as Vite's Rolldown binding. `MIMALLOC_ALLOW_THP=0` turns transparent huge pages off for the whole process tree on Linux; scope it to one command (`MIMALLOC_ALLOW_THP=0 pnpm exec vitest run`) and compare peak memory and wall time before keeping it.
 
 ### Finding references to finished realms
 

@@ -331,7 +331,7 @@ Pre-bundle leaf packages such as utility libraries and icon sets. Don't pre-bund
 ### Native memory
 
 - [Smaller native thread pools](../packages/vitest/README.md#trying-fewer-native-threads-in-ci) (`RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1`) cut Base UI Solid's peak memory by 9.6% and wall time by 2.4% in one pair with `realmPool()`. Preact's peak fell in only two of four pairs (`5e8fe1610`). Larger studies found no change beyond run-to-run noise ([worker count](design/realm-mode.md#worker-count)).
-- On Linux, [`MIMALLOC_ALLOW_THP=0`](../packages/vitest/README.md#checking-linux-transparent-huge-pages) cut Base UI Solid's peak PSS by 17% in one pair. Wall time rose 6% and CPU time rose 4% (`5e8fe1610`).
+- On Linux, [`MIMALLOC_ALLOW_THP=0`](../packages/vitest/README.md#checking-linux-transparent-huge-pages) cut Base UI Solid's peak PSS by 17% in one pair, with 6% more wall time and 4% more CPU time (`5e8fe1610`). The binding now keeps its own heap out of huge pages without the variable ([Transparent huge pages](design/memory.md#transparent-huge-pages)), so that measurement predates the change and the variable now affects only V8 and other native tools.
 
 ### Jest workers
 
