@@ -1173,7 +1173,7 @@ fn lists_finishes_and_cancels_css_transitions_and_animations() {
     store.set_attribute(a, "class", "on").unwrap();
     store.set_attribute(b, "class", "on").unwrap();
     engine.flush(&mut store, 0.0);
-    let mut listed = engine.css_animations(&store);
+    let mut listed = engine.css_animations(&store, true);
     listed.sort_by_key(|item| item.transition);
     assert_eq!(listed.len(), 2);
     let (animation, transition) = (&listed[0], &listed[1]);
@@ -1232,7 +1232,7 @@ fn lists_finishes_and_cancels_css_transitions_and_animations() {
     engine.flush(&mut store, 0.0);
     assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0");
     assert!(engine
-        .css_animations(&store)
+        .css_animations(&store, true)
         .iter()
         .all(|item| !item.transition));
     assert_eq!(
@@ -3468,7 +3468,7 @@ fn gives_each_replacing_transition_a_new_id() {
     };
     let list = |engine: &mut StyleEngine, store: &DocumentStore| {
         engine
-            .css_animations(store)
+            .css_animations(store, false)
             .into_iter()
             .filter(|item| item.transition)
             .map(|item| (item.transition_id, item.created, item.state))

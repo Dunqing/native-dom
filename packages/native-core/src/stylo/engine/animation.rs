@@ -16,7 +16,7 @@ use crate::stylo::dom::Entry;
 use crate::stylo::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
 use crate::{DocumentStore, NodeId};
 use rustc_hash::FxHashMap;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use style::animation::{
     Animation, AnimationSetKey, AnimationState, ElementAnimationSet, KeyframesIterationState,
     Transition,
@@ -34,14 +34,33 @@ pub(in crate::stylo) struct AnimationMarks(FxHashMap<AnimationSetKey, Vec<Mark>>
 
 struct Mark {
     name: Atom,
+    /// Names the run, which a restart replaces (`next_run`).
+    run: u32,
     /// Ended: its `animationend` fired. It is held as paused at the end of its last
     /// iteration, which started at this time.
     ended: Option<f64>,
 }
 
+/// A new run's id, never zero.
+fn next_run() -> u32 {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    loop {
+        let run = NEXT.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+        if run != 0 {
+            return run;
+        }
+    }
+}
+
 impl AnimationMarks {
     fn get(&self, key: &AnimationSetKey, name: &Atom) -> Option<&Mark> {
         self.0.get(key)?.iter().find(|mark| mark.name == *name)
+    }
+
+    /// The animation's run since its start was delivered, zero before. An animation
+    /// that `display: none` or `animation-name` dropped starts a new run.
+    pub(in crate::stylo) fn run(&self, key: &AnimationSetKey, name: &Atom) -> u32 {
+        self.get(key, name).map_or(0, |mark| mark.run)
     }
 
     pub(in crate::stylo) fn ended(&self, key: &AnimationSetKey, name: &Atom) -> Option<f64> {
@@ -54,6 +73,7 @@ impl AnimationMarks {
         if !marks.iter().any(|mark| mark.name == *name) {
             marks.push(Mark {
                 name: name.clone(),
+                run: next_run(),
                 ended: None,
             });
         }
@@ -87,6 +107,7 @@ impl AnimationMarks {
             Some(mark) => mark.ended = Some(started_at),
             None => marks.push(Mark {
                 name: name.clone(),
+                run: next_run(),
                 ended: Some(started_at),
             }),
         }
@@ -955,7 +976,7 @@ mod tests {
         doc.set("a", "style", "height: 5px");
         doc.at(3.0);
         assert_eq!(doc.value("a", "width"), "100px");
-        let listed = doc.engine.css_animations(&doc.store);
+        let listed = doc.engine.css_animations(&doc.store, true);
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].state, CssAnimationState::Finished);
         assert!(!doc.engine.animating());
@@ -963,11 +984,11 @@ mod tests {
         doc.set("a", "class", "x");
         assert_eq!(doc.value("a", "width"), "40px");
         assert!(doc.events().is_empty());
-        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        assert!(doc.engine.css_animations(&doc.store, true).is_empty());
     }
 
     #[test]
-    fn an_ended_animation_without_fill_is_not_listed_or_restarted() {
+    fn an_ended_animation_without_fill_is_listed_on_request_and_not_restarted() {
         let mut doc = Doc::new(
             "<div id=a></div>",
             // A new name goes first: Stylo starts no name after one it already has
@@ -978,7 +999,12 @@ mod tests {
         doc.at(2.0);
         assert_eq!(doc.events(), ["animationstart:w:0", "animationend:w:1"]);
         assert_eq!(doc.value("a", "width"), "40px");
-        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        // Not in effect, so listed only on request: the runtime cancels an object it
+        // holds when the name or display: none drops the animation.
+        assert!(doc.engine.css_animations(&doc.store, false).is_empty());
+        let listed = doc.engine.css_animations(&doc.store, true);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].state, CssAnimationState::Finished);
         // A new animation-name list keeps the ended animation as it is.
         doc.set("a", "class", "two");
         assert_eq!(doc.events(), ["animationstart:h:0"]);
@@ -1120,7 +1146,7 @@ mod tests {
         assert!(doc.events().is_empty());
         assert!(doc
             .engine
-            .css_animations(&doc.store)
+            .css_animations(&doc.store, true)
             .iter()
             .all(|item| item.target != doc.id("n")));
         // An ancestor becoming display: none cancels them.
@@ -1159,24 +1185,39 @@ mod tests {
                 "animationend:h:1"
             ]
         );
-        assert_eq!(doc.engine.css_animations(&doc.store).len(), 1);
+        assert_eq!(doc.engine.css_animations(&doc.store, true).len(), 2);
+        let run = |doc: &mut Doc, name: &str| {
+            let listed = doc.engine.css_animations(&doc.store, true);
+            listed
+                .iter()
+                .find(|item| item.name == name)
+                .unwrap()
+                .transition_id
+        };
+        let first = run(&mut doc, "h");
+        assert_ne!(first, 0);
         // Hiding the element itself drops its ended animation silently; shown again,
         // it starts over (Chromium).
         doc.set("f", "class", "hide");
         assert!(doc.events().is_empty());
-        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        let listed = doc.engine.css_animations(&doc.store, true);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].name, "w");
         doc.set("f", "class", "");
         assert_eq!(doc.events(), ["animationstart:h:0"]);
         assert_eq!(doc.value("f", "height"), "0px");
+        // A new run, which the runtime gives a new object.
+        let second = run(&mut doc, "h");
+        assert!(second != 0 && second != first);
         doc.at(4.0);
         assert_eq!(doc.events(), ["animationend:h:1"]);
         // So does hiding an ancestor, for both.
         doc.set("p", "class", "hide");
         assert!(doc.events().is_empty());
-        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        assert!(doc.engine.css_animations(&doc.store, true).is_empty());
         doc.set("p", "class", "");
         assert_eq!(doc.events(), ["animationstart:w:0", "animationstart:h:0"]);
-        assert_eq!(doc.engine.css_animations(&doc.store).len(), 2);
+        assert_eq!(doc.engine.css_animations(&doc.store, true).len(), 2);
         assert_eq!(doc.value("a", "width"), "0px");
     }
 
@@ -1203,12 +1244,12 @@ mod tests {
         doc.set("a", "class", "hide");
         doc.set("a", "class", "hide red");
         assert!(doc.events().is_empty());
-        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        assert!(doc.engine.css_animations(&doc.store, true).is_empty());
         // Shown again, both start over, as in Chromium: Stylo kept the pseudo-elements'
         // styles while the host was hidden, so they looked unchanged.
         doc.set("a", "class", "");
         assert_eq!(doc.events(), ["animationstart:h:0", "animationstart:w:0"]);
-        assert_eq!(doc.engine.css_animations(&doc.store).len(), 2);
+        assert_eq!(doc.engine.css_animations(&doc.store, true).len(), 2);
         let a = doc.id("a");
         let value = |pseudo, property| doc.engine.pseudo_value(&doc.store, a, pseudo, property);
         assert_eq!(value("::before", "height").unwrap(), "0px");
@@ -1335,7 +1376,7 @@ mod tests {
         assert_eq!(doc.events(), ["animationend:w:2"]);
         assert_eq!(doc.value("a", "width"), "40px");
         // The transition, known by its creation time, is held halfway, then runs on.
-        let created = doc.engine.css_animations(&doc.store)[0].created;
+        let created = doc.engine.css_animations(&doc.store, true)[0].created;
         assert!(!doc.engine.hold_css_animation(
             &doc.store,
             b,
@@ -1360,7 +1401,7 @@ mod tests {
         // From 40px.
         assert_eq!(doc.value("b", "height"), "70px");
         // It still lists with the creation time script knows it by.
-        let listed = doc.engine.css_animations(&doc.store);
+        let listed = doc.engine.css_animations(&doc.store, true);
         assert_eq!(listed[0].created, created);
         assert_eq!(listed[0].state, CssAnimationState::Paused(0.5));
         assert!(doc.engine.hold_css_animation(

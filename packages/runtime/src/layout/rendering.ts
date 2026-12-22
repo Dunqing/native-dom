@@ -144,7 +144,7 @@ export interface StyloBinding {
   // The CSS animations and transitions of connected elements, after a restyle at the
   // set time: [kind, element id, pseudo, name, created, delay, duration, iterations,
   // direction, fill, state, paused time, transition id, ...], times in milliseconds.
-  styloCssAnimations(): string[];
+  styloCssAnimations(ended: boolean): string[];
   // finish() (`finish` true) or cancel() of one of them.
   styloControlCssAnimation(
     id: number,
@@ -2487,7 +2487,7 @@ setCssAnimationHost({
     }
     return doc._mayAnimate || cssomMayAnimate();
   },
-  list(document) {
+  list(document, ended) {
     const doc = document as Document;
     const root = doc.documentElement as Element | null;
     if (!root || !doc.defaultView) {
@@ -2505,7 +2505,7 @@ setCssAnimationHost({
     observeAnimationFrames(doc);
     setAnimationTime(doc, binding, documentTime(doc));
     clearAnimationTimeMemo();
-    const raw = binding.styloCssAnimations();
+    const raw = binding.styloCssAnimations(ended);
     const items: NativeCssAnimation[] = [];
     for (let index = 0; index < raw.length; index += 13) {
       const target = doc._wrap(Number(raw[index + 1])) as Element;

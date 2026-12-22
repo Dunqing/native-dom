@@ -176,6 +176,7 @@ Once script changes a `CSSAnimation` or `CSSTransition`'s timing, the object own
 - Chromium keeps following `animation-play-state` after a bare seek; here any timing change stops that.
 - At a playback rate other than 1, iterations passed fire no `animationiteration`, since Stylo keeps no rate.
 - Script-created animations finish on their own host timer, not with the frame.
+- An object's state follows style changes at the next listing or animation frame: Chromium's `CSSAnimation` getters such as `playState` update style first. A held object of an ended animation goes idle once a listing finds that `display: none`, its name's removal or the element's removal dropped it.
 
 Frames follow Chromium 158's order. The CSS animation tick runs before `requestAnimationFrame` callbacks, `finished` promises resolve before the frame's events, and the timeline holds one time through a rendering step (`pinDocumentTime`). Reads that flush styles first update Stylo's clock (`syncAnimationClockForFlush`). Stylo and `document.timeline` share a per-document clock that follows `performance.now()` and never moves back, so reinstalling fake timers doesn't freeze animations.
 
@@ -213,7 +214,7 @@ Limits:
 
 The engine moves CSS animations along the timeline and fires their events (`stylo/engine/animation.rs`). Gaps and how native-dom handles them:
 
-- An ended animation is kept, paused at its end, until `animation-name` or `display: none` drops it, so `animation-fill-mode: forwards` holds and `getAnimations()` lists it. Stylo alone would drop it at the next restyle. Shown again after `display: none`, the element and its `::before` and `::after` start their animations over, as in Chromium. Stylo keeps the pseudo-elements' styles of a `display: none` element and would find them unchanged, so a [local patch](../../vendor/stylo-0.25.0/matching.rs) (`process_animations_for_pseudo`) gives them no old style when their element is shown.
+- An ended animation is kept, paused at its end, until `animation-name` or `display: none` drops it, so `animation-fill-mode: forwards` holds and `getAnimations()` lists it. Stylo alone would drop it at the next restyle. Until then native-core lists it, an ended animation that doesn't fill only while the runtime holds an object that is or may become one (`getAnimations()` leaves those out): when native-core drops it, the runtime cancels its `CSSAnimation`, which goes idle, and a restart gets a new object, as in Chromium 159. Shown again after `display: none`, the element and its `::before` and `::after` start their animations over, as in Chromium. Stylo keeps the pseudo-elements' styles of a `display: none` element and would find them unchanged, so a [local patch](../../vendor/stylo-0.25.0/matching.rs) (`process_animations_for_pseudo`) gives them no old style when their element is shown.
 - `maybe_start_animations` stops at the first `animation-name` it already runs, so a name added after it doesn't start (before it does). Not fixed: needs a patched Stylo.
 - Animations of an element that is or sits inside `display: none` are canceled after the first traversal pass; ones just created there fire no events.
 - Style sharing also checks animated `::before`/`::after` and Web Animations effects (`stylo/dom.rs`), which Servo's `has_animations` misses ([Incremental restyle](incremental-restyle.md#decisions)).
