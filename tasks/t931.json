@@ -19,6 +19,6 @@
  "wip_branch": null,
  "blocked_by": null,
  "archived": false,
- "status": "running",
- "note": "r22 pass 57: t927 landed, main green. t929 has no result yet, so t890 is not in this landing (t930 takes it)."
+ "status": "landed",
+ "note": "r22 pass 59: landed f5d9d86; CI, WPT, CodSpeed success."
 }
