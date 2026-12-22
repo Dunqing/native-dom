@@ -262,6 +262,50 @@ describe("element name case", () => {
     expect(document.createElement("DIVK").localName).toBe("divK");
     expect(document.createElementNS(null, "X").localName).toBe("X");
   });
+
+  // Expected counts are Chromium 159's.
+  it("matches type selectors case-sensitively outside HTML elements in HTML documents", () => {
+    const { document, DOMParser } = new Window();
+    const xml = new DOMParser().parseFromString(
+      '<root><Item/><item/><svg xmlns="http://www.w3.org/2000/svg"><linearGradient/></svg>' +
+        '<DIV xmlns="http://www.w3.org/1999/xhtml"/><span xmlns="http://www.w3.org/1999/xhtml"/></root>',
+      "application/xml"
+    );
+    const count = (
+      root: { querySelectorAll(selector: string): { length: number } },
+      selector: string
+    ) => root.querySelectorAll(selector).length;
+    const xmlCounts = ["item", "ITEM", "Item", "root > Item", "Item, x", "lineargradient"];
+    expect(xmlCounts.map((selector) => count(xml, selector))).toEqual([1, 0, 1, 1, 1, 0]);
+    // <Item> and <item> are different types.
+    const ofType = ["item:nth-of-type(1)", "Item:last-of-type", "item:only-of-type"];
+    expect(ofType.map((selector) => count(xml, selector))).toEqual([1, 1, 1]);
+    expect(["linearGradient", "div", "DIV", "span", "SPAN"].map((s) => count(xml, s))).toEqual([
+      1, 0, 1, 1, 0
+    ]);
+    const item = xml.querySelector("Item")!;
+    expect(["Item", "item", "ITEM", "*|Item", ":is(item)"].map((s) => item.matches(s))).toEqual([
+      true,
+      false,
+      false,
+      true,
+      false
+    ]);
+    expect(item.closest("item")).toBeNull();
+    expect(item.closest("Item")).toBe(item);
+
+    // In an HTML document an element outside the HTML namespace matches ignoring case,
+    // and an HTML element matches the lowercased selector against its name as created.
+    document.body.innerHTML = "<svg><linearGradient></linearGradient></svg>";
+    const html = document.createElementNS("http://www.w3.org/1999/xhtml", "ABC");
+    document.body.append(html, document.createElementNS("http://www.w3.org/2000/svg", "FooBar"));
+    const htmlCounts = ["lineargradient", "LINEARGRADIENT", "linearGradient", "foobar", "FOOBAR"];
+    expect(htmlCounts.map((selector) => count(document, selector))).toEqual([1, 1, 1, 1, 1]);
+    expect(["abc", "ABC", "body > abc"].map((selector) => count(document, selector))).toEqual([
+      0, 0, 0
+    ]);
+    expect(html.matches("ABC")).toBe(false);
+  });
 });
 
 describe("querySelectorAll result storage", () => {

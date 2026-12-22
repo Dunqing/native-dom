@@ -19,7 +19,7 @@ Anything else keeps Servo's matcher: structural pseudo-classes (`:nth-*`, `:firs
 
 Why two matchers: on the same selector the hand matcher costs about 40 ns per `matches()` over the napi floor and Servo's about 90-150 ns, because `with_matcher` builds a `MatchingContext` and `SelectorCaches` per call (microbenchmarks at 09aaeff). Why one parser: a hand parser that tokenizes CSS on its own accepts invalid selectors and misreads escapes, operators in attribute values and repeated `:is()`, as the first one did. With Servo's parse translated, the two matchers can only disagree on matching, and `query/tests.rs` compares them on generated selectors (`indexed_chains_agree_with_servo_on_generated_selectors`).
 
-A selector the translator takes keeps no Servo list. Quirks-mode documents parse it again on first use, since classes and ids match ignoring ASCII case there and the indexes don't.
+A selector the translator takes keeps no Servo list. Quirks-mode documents parse it again on first use, since classes and ids match ignoring ASCII case there and the indexes don't. Documents other than HTML do the same for a type selector written with uppercase letters, which matches as written there while the chains keep only the lowercased name.
 
 ## Query plans
 
@@ -68,6 +68,7 @@ Labeled Chromium in the code, for a later Firefox profile ([Browser profiles](br
 - `::cue()` and `::scroll-button()` parse.
 - The `s` attribute flag is a `SyntaxError` (Chromium 158 doesn't parse it; Firefox does).
 - In an HTML document, type and attribute names match ignoring ASCII case on elements outside the HTML namespace (`clippath` matches `<clipPath>`, `[viewbox]` an SVG `viewBox`). An SVG `<a>` with `href` or `xlink:href` is a link.
+- Otherwise a type selector matches the local name as created, compared exactly: in an XML document `item` doesn't match `<Item>`, and in an HTML document `abc` doesn't match an HTML element created as `ABC`.
 - In quirks mode `getElementsByClassName` matches class names ignoring ASCII case.
 - Form states: `designMode` makes every element `:read-write`, even under `contenteditable=false`, and a select inside an editing host is `:read-write`. A URL input's value may have spaces in its host (KURL escapes them). An email's domain is checked after its conversion to ASCII. Date, month and week steps round to whole units and time steps to whole milliseconds (`StepRange`). A select's placeholder label option must be its first list item, so an `<hr>` before it makes the select valid.
 

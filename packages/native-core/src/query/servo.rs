@@ -555,6 +555,8 @@ pub(super) struct Selector {
     list: SelectorList<Impl>,
     /// Whether the list uses `:host`, which needs the shadow host of the query's tree.
     host: bool,
+    /// Whether a type selector has an uppercase letter.
+    mixed_case_type: bool,
 }
 
 /// What [`Selector::parse`] looks for in a parsed list, nested lists included.
@@ -562,12 +564,14 @@ pub(super) struct Selector {
 struct Scan {
     host: bool,
     explicit_case_sensitive: bool,
+    mixed_case_type: bool,
 }
 impl selectors::visitor::SelectorVisitor for Scan {
     type Impl = Impl;
     fn visit_simple_selector(&mut self, component: &Component<Impl>) -> bool {
         match component {
             Component::Host(_) => self.host = true,
+            Component::LocalName(name) => self.mixed_case_type |= name.name != name.lower_name,
             Component::AttributeInNoNamespace {
                 case_sensitivity: ParsedCaseSensitivity::ExplicitCaseSensitive,
                 ..
@@ -610,7 +614,12 @@ impl Selector {
         Some(Self {
             list,
             host: scan.host,
+            mixed_case_type: scan.mixed_case_type,
         })
+    }
+
+    pub(super) fn has_mixed_case_type(&self) -> bool {
+        self.mixed_case_type
     }
 
     pub(super) fn list(&self) -> &SelectorList<Impl> {
@@ -789,28 +798,20 @@ impl<'a> Element for El<'a> {
         self.store.is_html_document && self.data().namespace == ElementNamespace::Html
     }
     fn has_local_name(&self, local_name: &str) -> bool {
-        if self.store.is_html_document {
-            let data = self.data();
-            let name = crate::serializer::default_tag_name(data);
-            // Chromium (MatchesTagName): ignoring ASCII case for an element outside
-            // the HTML namespace, as `clippath` matches <clipPath>.
-            if data.namespace == ElementNamespace::Html {
-                name == local_name
-            } else {
-                name.eq_ignore_ascii_case(local_name)
-            }
-        } else {
-            // The store indexes lowercased names. Preserve the indexed matcher's
-            // case-insensitive XML type-selector behavior until it stores original names.
-            (*self.data().local_name).eq_ignore_ascii_case(local_name)
-        }
+        super::matches_type_name(self.store, self.id, self.data(), local_name)
     }
     fn has_namespace(&self, ns: &str) -> bool {
         namespace_uri(self.data().namespace) == ns
     }
     fn is_same_type(&self, other: &Self) -> bool {
         let (a, b) = (self.data(), other.data());
-        a.local_name == b.local_name && a.namespace == b.namespace
+        // Chromium (HasTagName) compares local names as created: <Item> and <item>
+        // differ in an XML document.
+        a.local_name == b.local_name
+            && a.namespace == b.namespace
+            && (self.store.element_names.is_empty()
+                || super::created_local_name(self.store, self.id, a)
+                    == super::created_local_name(self.store, other.id, b))
     }
     fn attr_matches(
         &self,

@@ -30,12 +30,16 @@ pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorErr
     }
     let parsed = servo::Selector::parse(selector)
         .ok_or_else(|| SelectorError::Unsupported(selector.to_owned()))?;
+    let mixed_case_type = parsed.has_mixed_case_type();
     Ok(ParsedSelector(
         match translate_list(parsed.list().slice()) {
             Some(chains) => {
                 // Dropping the Servo list here keeps a cached selector small; quirks-mode
                 // documents parse it again on first use.
-                SelectorEngine::Indexed(chains, QuirksFallback::for_selector(selector))
+                SelectorEngine::Indexed(
+                    chains,
+                    ServoFallback::for_selector(selector, mixed_case_type),
+                )
             }
             None => SelectorEngine::Servo(parsed),
         },
@@ -139,8 +143,8 @@ fn translate_compound(components: &[&Component<Impl>], nesting: Nesting) -> Opti
     for component in components {
         match component {
             Component::ExplicitUniversalType | Component::ExplicitAnyNamespace => {}
-            // In an HTML document the stored lowercase name compares as Chromium
-            // compares type selectors there: ignoring ASCII case.
+            // The lowercased name; a name written with uppercase letters matches with
+            // Servo outside HTML documents (`ServoFallback`).
             Component::LocalName(name) if compound.tag.is_none() => {
                 compound.tag = Some(name.lower_name.0.clone());
             }

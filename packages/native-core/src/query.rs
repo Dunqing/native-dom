@@ -142,27 +142,36 @@ pub struct ParsedSelector(SelectorEngine);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SelectorEngine {
-    /// The compiled chains, and for a selector with class or ID selectors the Servo
-    /// selector quirks-mode documents match with instead: there they match
-    /// case-insensitively, which the chains and the id and class indexes don't.
-    Indexed(Vec<SelectorChain>, Option<Box<QuirksFallback>>),
+    /// The compiled chains, and the Servo selector some documents match with instead:
+    /// quirks-mode documents for a selector with class or ID selectors, which match
+    /// case-insensitively there (the chains and the id and class indexes don't), and
+    /// documents other than HTML for a type selector written with uppercase letters,
+    /// which matches as written there (the chains keep only the lowercased name).
+    Indexed(Vec<SelectorChain>, Option<Box<ServoFallback>>),
     Servo(servo::Selector),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct QuirksFallback {
+struct ServoFallback {
     source: Box<str>,
+    /// Whether a type selector has an uppercase letter.
+    mixed_case_type: bool,
     servo: std::cell::OnceCell<Option<servo::Selector>>,
 }
 
-impl QuirksFallback {
-    fn for_selector(source: &str) -> Option<Box<Self>> {
-        (source.contains('.') || source.contains('#')).then(|| {
+impl ServoFallback {
+    fn for_selector(source: &str, mixed_case_type: bool) -> Option<Box<Self>> {
+        (mixed_case_type || source.contains('.') || source.contains('#')).then(|| {
             Box::new(Self {
                 source: source.into(),
+                mixed_case_type,
                 servo: std::cell::OnceCell::new(),
             })
         })
+    }
+
+    fn applies(&self, store: &DocumentStore) -> bool {
+        store.quirks_mode || (self.mixed_case_type && !store.is_html_document)
     }
 }
 
@@ -175,7 +184,7 @@ impl ParsedSelector {
     /// The engine that matches in `store`'s document.
     fn engine(&self, store: &DocumentStore) -> Engine<'_> {
         match &self.0 {
-            SelectorEngine::Indexed(chains, Some(fallback)) if store.quirks_mode => {
+            SelectorEngine::Indexed(chains, Some(fallback)) if fallback.applies(store) => {
                 match fallback
                     .servo
                     .get_or_init(|| servo::Selector::parse(&fallback.source))
@@ -911,9 +920,9 @@ fn matches_simple_selector(
         SimpleSelector::Class(expected) => {
             has_class_token(element.attributes.get("class"), expected)
         }
-        SimpleSelector::Tag(expected) => element.local_name == *expected,
+        SimpleSelector::Tag(expected) => matches_tag(store, id, element, expected),
         SimpleSelector::TagClass { tag, class_name } => {
-            element.local_name == *tag
+            matches_tag(store, id, element, tag)
                 && has_class_token(element.attributes.get("class"), class_name)
         }
         SimpleSelector::AttrExists(name) => selector_attribute(store, id, element, name).is_some(),
@@ -932,7 +941,7 @@ fn matches_simple_selector(
             selector
                 .tag
                 .as_ref()
-                .is_none_or(|tag| element.local_name == *tag)
+                .is_none_or(|tag| matches_tag(store, id, element, tag))
                 && selector
                     .id
                     .as_ref()
@@ -963,14 +972,15 @@ fn matches_simple_selector(
                 })
         }
         SimpleSelector::TagAttrExists { tag, name } => {
-            element.local_name == *tag && selector_attribute(store, id, element, name).is_some()
+            matches_tag(store, id, element, tag)
+                && selector_attribute(store, id, element, name).is_some()
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
-            element.local_name == *tag
+            matches_tag(store, id, element, tag)
                 && match_attr(store, id, element, name, value, AttrSelectorOperator::Equal)
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
-            element.local_name == *tag
+            matches_tag(store, id, element, tag)
                 && match_attr(
                     store,
                     id,
@@ -980,6 +990,51 @@ fn matches_simple_selector(
                     AttrSelectorOperator::Includes,
                 )
         }
+    }
+}
+
+/// Whether `element` (node `id`) matches the type selector `tag`, which the chains keep
+/// ASCII-lowercased. A type selector with an uppercase letter matches with Servo outside
+/// HTML documents ([`ServoFallback`]), so `tag` is the name as written there.
+#[inline]
+fn matches_tag(store: &DocumentStore, id: NodeId, element: &ElementData, tag: &str) -> bool {
+    element.local_name == *tag
+        && ((store.is_html_document && store.element_names.is_empty())
+            || matches_type_name(store, id, element, tag))
+}
+
+/// Whether `element` (node `id`) has the local name a type selector names. `name` is the
+/// selector's name as Servo passes it: ASCII-lowercased for an HTML element in an HTML
+/// document, as written otherwise. Chromium (`MatchesTagName`) compares the element's
+/// local name exactly, except that an element outside the HTML namespace in an HTML
+/// document compares ignoring ASCII case, as `clippath` matches <clipPath>. The store
+/// keeps names ASCII-lowercased, so the exact comparison uses the name the element was
+/// created with: an XML document's <Item> doesn't match `item`.
+pub(super) fn matches_type_name(
+    store: &DocumentStore,
+    id: NodeId,
+    element: &ElementData,
+    name: &str,
+) -> bool {
+    element.local_name.as_str().eq_ignore_ascii_case(name)
+        && ((store.is_html_document
+            && (element.namespace != ElementNamespace::Html || store.element_names.is_empty()))
+            || created_local_name(store, id, element) == name)
+}
+
+/// The local name `element` (node `id`) was created with. The store keeps names
+/// ASCII-lowercased and records a created name that serializes differently in
+/// `element_names`, with its prefix.
+pub(super) fn created_local_name<'a>(
+    store: &'a DocumentStore,
+    id: NodeId,
+    element: &'a ElementData,
+) -> &'a str {
+    match store.element_names.get(&id) {
+        Some(name) => name
+            .split_once(':')
+            .map_or(name.as_str(), |(_, local)| local),
+        None => crate::serializer::default_tag_name(element),
     }
 }
 
