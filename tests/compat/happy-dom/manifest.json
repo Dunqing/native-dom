@@ -926,6 +926,26 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get height() Returns attribute value.",
+      "reason": "width and height return 0 for an input whose type isn't image, as in Chromium 159, whatever the setter or the attribute holds; happy-dom reflects the attribute for a text input."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set height() Sets attribute value.",
+      "reason": "width and height return 0 for an input whose type isn't image, as in Chromium 159, whatever the setter or the attribute holds; happy-dom reflects the attribute for a text input."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get width() Returns attribute value.",
+      "reason": "width and height return 0 for an input whose type isn't image, as in Chromium 159, whatever the setter or the attribute holds; happy-dom reflects the attribute for a text input."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set width() Sets attribute value.",
+      "reason": "width and height return 0 for an input whose type isn't image, as in Chromium 159, whatever the setter or the attribute holds; happy-dom reflects the attribute for a text input."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement stepUp() Handles negative values",
       "reason": "stepUp() and stepDown() follow the HTML Standard's step algorithm as Chromium does: -4 with min -12 and step 2 steps by n × 2 to 0 or -8, and types that cannot step throw InvalidStateError; happy-dom steps once from negative values and throws a DOMException named Error."
     },
