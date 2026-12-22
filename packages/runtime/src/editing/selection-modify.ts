@@ -441,14 +441,18 @@ export function moveByLine(
   return end ? { point: end, x: moved.x } : null;
 }
 
-// Whether the unit before `index` (the scope's last rendered content) is inside a table
-// in the scope.
-function inTable(model: TextModel, index: number): boolean {
-  for (let node = model.nodes[index - 1] ?? null; node && node !== model.scope;) {
-    if (node.nodeType === ELEMENT_NODE && model.getStyle(node as Element).display === "table") {
+// Whether a table in the scope ends after unit `index`, past the scope's last rendered
+// content (which is in its last cell, or before it when its cells render nothing).
+function tableEndsAfter(model: TextModel, index: number): boolean {
+  for (const [node, end] of model.ends) {
+    if (
+      end > index &&
+      node !== model.scope &&
+      node.nodeType === ELEMENT_NODE &&
+      model.getStyle(node as Element).display === "table"
+    ) {
       return true;
     }
-    node = node.parentNode;
   }
   return false;
 }
@@ -485,15 +489,15 @@ function moveIndex(
         return 0;
       }
       // Before the boundary that closes the scope's last block: Chromium's canonical
-      // end is the last caret position in that block, not the scope's end. When that
-      // content is in a table, the end is after the table, not in its last cell: the
-      // scope's end here, which Chromium places right after the table when empty blocks
-      // follow it.
+      // end is the last caret position in that block, not the scope's end. When a table
+      // ends after that content (in its last cell, or before it when its cells render
+      // nothing), the end is after the table: the scope's end here, which Chromium places
+      // right after the table when empty blocks follow it.
       let target = length;
       while (target > 0 && model.isBreak(target - 1) && model.nodes[target - 1] === null) {
         target--;
       }
-      return inTable(model, target) ? length : target;
+      return tableEndsAfter(model, target) ? length : target;
     }
   }
 }

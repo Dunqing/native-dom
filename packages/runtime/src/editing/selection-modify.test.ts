@@ -37,8 +37,9 @@ it("ends a document boundary move in the host's last block, as Chromium does", (
   document.body.innerHTML =
     "<div contenteditable><p>a</p><p>b <span contenteditable=false>chip</span></p></div>" +
     "<div contenteditable>ab<div>cd</div></div>" +
-    "<div contenteditable><p>a</p><table><tr><td>x</td></tr></table><p></p></div>";
-  const [first, second, third] = document.querySelectorAll("div[contenteditable]");
+    "<div contenteditable><p>a</p><table><tr><td>x</td></tr></table><p></p></div>" +
+    "<div contenteditable><p>x</p><table><tr><td></td></tr></table></div>";
+  const [first, second, third, fourth] = document.querySelectorAll("div[contenteditable]");
   const selection = window.getSelection()!;
   selection.collapse(first!.firstChild!.firstChild!, 0);
   selection.modify("move", "forward", "documentboundary");
@@ -51,4 +52,8 @@ it("ends a document boundary move in the host's last block, as Chromium does", (
   selection.collapse(third!.firstChild!.firstChild!, 0);
   selection.modify("move", "forward", "documentboundary");
   expect([selection.focusNode, selection.focusOffset]).toEqual([third, 3]);
+  // After an empty table too.
+  selection.collapse(fourth!.firstChild!.firstChild!, 0);
+  selection.modify("move", "forward", "documentboundary");
+  expect([selection.focusNode, selection.focusOffset]).toEqual([fourth, 2]);
 });
