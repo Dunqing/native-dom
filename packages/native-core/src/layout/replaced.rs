@@ -16,10 +16,6 @@ pub(crate) enum Replaced {
         default_height: f32,
         /// A natural aspect ratio without a natural size (an `<svg>`'s viewBox).
         ratio: Option<f32>,
-        /// Whether a missing natural dimension follows the present one through the
-        /// default size's ratio. An SVG's missing dimension is the default's own (300 or
-        /// 150), with or without an `<img>` (Chromium).
-        scale_default: bool,
     },
     /// An `<input type=image>` without an available image: its alt text after a 16px
     /// broken-image icon, as Chromium's fallback content lays it out. `text_width` is the
@@ -201,7 +197,6 @@ pub(crate) fn classify(
         default_width,
         default_height,
         ratio: None,
-        scale_default: true,
     };
     // The natural size of the image the runtime loaded. An SVG image without a width or a
     // height takes the default object size's (300x150), as an inline <svg> does.
@@ -211,7 +206,6 @@ pub(crate) fn classify(
         default_width: 300.0,
         default_height: 150.0,
         ratio: natural.ratio,
-        scale_default: false,
     };
     Some(match local {
         // Until an image is available, the width and height attributes stand in for it.
@@ -244,8 +238,9 @@ pub(crate) fn classify(
             default_width: 300.0,
             default_height: 150.0,
             ratio: None,
-            scale_default: true,
         },
+        // A missing width or height is the default object size's, not scaled by its ratio:
+        // `<video width=100>` is 100x150 (Chromium).
         "video" | "iframe" | "embed" | "object" => image(300.0, 150.0),
         "textarea" => Replaced::TextArea {
             cols: attr_px(store, id, "cols")
@@ -818,7 +813,6 @@ fn intrinsic_size(
             default_width,
             default_height,
             ratio,
-            scale_default,
         } => match (width, height) {
             (Some(w), Some(h)) => Size {
                 width: w,
@@ -832,28 +826,14 @@ fn intrinsic_size(
                 width: h * ratio.unwrap_or(1.0),
                 height: h,
             },
-            (Some(w), None) if !scale_default => Size {
+            // A missing dimension is the default object size's (Chromium), unless the
+            // ratio gives it.
+            (Some(w), None) => Size {
                 width: w,
                 height: default_height,
             },
-            (None, Some(h)) if !scale_default => Size {
-                width: default_width,
-                height: h,
-            },
-            (Some(w), None) => Size {
-                width: w,
-                height: if default_width > 0.0 {
-                    w * default_height / default_width
-                } else {
-                    0.0
-                },
-            },
             (None, Some(h)) => Size {
-                width: if default_height > 0.0 {
-                    h * default_width / default_height
-                } else {
-                    0.0
-                },
+                width: default_width,
                 height: h,
             },
             (None, None) => Size {
