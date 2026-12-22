@@ -334,6 +334,57 @@ it("keeps custom property names case-sensitive", () => {
   expect(window.getComputedStyle(themed).backgroundColor).toBe("rgb(0, 128, 0)");
 });
 
+it("resolves border and outline shorthands as width, style and color, as Chromium 159", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    '<div style="border-bottom: 0 solid rgb(33, 33, 33)"></div>' +
+    '<div style="color: green; outline: auto 2px red"></div>' +
+    '<div style="border-top: 4px double red; border-inline: 2px solid red"></div>' +
+    '<div style="border: 5px none red; writing-mode: vertical-rl"></div>' +
+    '<div style="border: 1px solid red; border-image: linear-gradient(red, blue) 1"></div>' +
+    '<div style="border-block: 1px solid red; border-block-end-color: blue"></div>';
+  const [bottom, outline, top, vertical, image, block] = Array.from(document.body.children);
+  const resolved = (element: Element, properties: string[]) => {
+    const style = window.getComputedStyle(element);
+    return properties.map((property) => style.getPropertyValue(property));
+  };
+  // Expected values were read from Chromium 159's getComputedStyle.
+  expect(resolved(bottom, ["border", "border-bottom", "border-top", "outline"])).toEqual([
+    "",
+    "0px solid rgb(33, 33, 33)",
+    "0px none rgb(0, 0, 0)",
+    "3px none rgb(0, 0, 0)"
+  ]);
+  expect(resolved(outline, ["border", "border-block", "outline"])).toEqual([
+    "0px none rgb(0, 128, 0)",
+    "0px none rgb(0, 128, 0)",
+    "2px auto rgb(255, 0, 0)"
+  ]);
+  expect(
+    resolved(top, ["border-top", "border-left", "border-inline-start", "border-block"])
+  ).toEqual([
+    "4px double rgb(255, 0, 0)",
+    "2px solid rgb(255, 0, 0)",
+    "2px solid rgb(255, 0, 0)",
+    ""
+  ]);
+  expect(resolved(vertical, ["border", "border-block-start", "border-inline-end"])).toEqual([
+    "0px none rgb(255, 0, 0)",
+    "0px none rgb(255, 0, 0)",
+    "0px none rgb(255, 0, 0)"
+  ]);
+  // Chromium leaves the border-image longhands out of `border`.
+  expect(resolved(image, ["border"])).toEqual(["1px solid rgb(255, 0, 0)"]);
+  expect(resolved(block, ["border", "border-block", "border-inline", "border-top"])).toEqual([
+    "",
+    "",
+    "0px none rgb(0, 0, 0)",
+    "1px solid rgb(255, 0, 0)"
+  ]);
+  window.close();
+});
+
 it("computes initial values for properties nothing sets", () => {
   const window = new Window();
   const { document } = window;
