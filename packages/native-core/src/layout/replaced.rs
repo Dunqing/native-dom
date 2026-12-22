@@ -625,12 +625,13 @@ pub(crate) fn flex_basis_fill_width(
     inputs: LayoutInput,
 ) -> Option<f32> {
     use taffy::{CoreStyle as _, ResolveOrZero as _};
-    let &(row, _, inner_width) = pass.flex_rows.last()?;
+    let row = *pass.flex_rows.last()?;
     if inputs.sizing_mode != taffy::SizingMode::ContentSize
-        || usize::from(row) != pass.lbox(node).parent as usize
+        || usize::from(row.node) != pass.lbox(node).parent as usize
     {
         return None;
     }
+    let (_, inner_width) = pass.flex_row_inner_width(row.node, row.known_width, row.parent_width);
     let style = pass.style(node);
     let inset = style.margin().resolve_or_zero(inner_width, resolve_calc)
         + style.padding().resolve_or_zero(inner_width, resolve_calc)
