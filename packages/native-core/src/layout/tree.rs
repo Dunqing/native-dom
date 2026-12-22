@@ -592,6 +592,9 @@ const OWN_MIN_WIDTH: u8 = 2;
 /// [`block_item_flags`] bit: a child of the box has [`OWN_MIN_WIDTH`], so its block
 /// layout resolves its children's [`super::Rare::item_min_width`] first.
 const ITEM_MIN_WIDTHS: u8 = 4;
+/// [`block_item_flags`] bit: Taffy overstates the min-content width of the box
+/// ([`min_content_overstated`]), so [`item_min_width`] doesn't measure it.
+const MIN_CONTENT_OVERSTATED: u8 = 8;
 
 /// Whether box `b` is one [`block_item_flags`] can set a bit on, from its style alone:
 /// a replaced box, or one [`min_width_plan`] gives a plan in a context with floats (a
@@ -621,6 +624,7 @@ pub(super) fn is_block_item_candidate(b: &super::LBox) -> bool {
 pub(super) fn block_item_flags(boxes: &[super::LBox], float_hazard: &[bool], flags: &mut Vec<u8>) {
     flags.clear();
     flags.resize(boxes.len(), 0);
+    let mut stack = Vec::new();
     for (i, b) in boxes.iter().enumerate() {
         if !b.block_item_candidate {
             continue;
@@ -631,9 +635,15 @@ pub(super) fn block_item_flags(boxes: &[super::LBox], float_hazard: &[bool], fla
         }
         // A block container's children are the boxes whose parent it is; `block_layout`
         // checks it in debug builds.
-        if b.parent != NONE && min_width_plan(b, floats).is_some() {
+        if b.parent == NONE {
+            continue;
+        }
+        if let Some(plan) = min_width_plan(b, floats) {
             flags[i] |= OWN_MIN_WIDTH;
             flags[b.parent as usize] |= ITEM_MIN_WIDTHS;
+            if plan.measures_min_content() && min_content_overstated(boxes, i, &mut stack) {
+                flags[i] |= MIN_CONTENT_OVERSTATED;
+            }
         }
     }
 }
@@ -714,6 +724,16 @@ struct MinWidthPlan {
     natural: bool,
     /// The styled `min-width`, a length.
     styled_min: Option<f32>,
+}
+
+impl MinWidthPlan {
+    /// Whether [`item_min_width`] measures the box at its min-content width.
+    fn measures_min_content(&self) -> bool {
+        let min_content = Some(taffy::AvailableSpace::MinContent);
+        self.is_table
+            || self.min_keyword == min_content
+            || self.width_keyword.map(|(space, _)| space) == min_content
+    }
 }
 
 /// What [`item_min_width`] measures for box `b`, which lays out in a context with floats
@@ -819,19 +839,22 @@ fn min_width_plan(b: &super::LBox, floats: bool) -> Option<MinWidthPlan> {
 pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option<f32> {
     use taffy::{CoreStyle as _, ResolveOrZero as _};
     let MinWidthPlan {
-        min_keyword,
-        width_keyword,
-        is_table,
+        mut min_keyword,
+        mut width_keyword,
+        mut is_table,
         natural,
         styled_min,
     } = min_width_plan(pass.lbox(child), pass.in_float_context(child))?;
-    // Where Taffy overstates the box's min-content width, it is left to Taffy, as before.
-    let min_content =
-        |space: Option<taffy::AvailableSpace>| space == Some(taffy::AvailableSpace::MinContent);
-    if (is_table || min_content(min_keyword) || min_content(width_keyword.map(|(space, _)| space)))
-        && min_content_overstated(pass, child)
-    {
-        return None;
+    // Where Taffy overstates the box's min-content width, the minimum leaves it out, as
+    // before.
+    if pass.block_item_flags(child) & MIN_CONTENT_OVERSTATED != 0 {
+        let min_content = taffy::AvailableSpace::MinContent;
+        min_keyword = min_keyword.filter(|&space| space != min_content);
+        width_keyword = width_keyword.filter(|&(space, _)| space != min_content);
+        is_table = false;
+        if min_keyword.is_none() && width_keyword.is_none() && !natural {
+            return None;
+        }
     }
     let style = pass.style(child);
     let pb = (style.padding().resolve_or_zero(None, resolve_calc)
@@ -878,39 +901,55 @@ pub(super) fn item_min_width(pass: &mut LayoutPass<'_>, child: NodeId) -> Option
     min.map(|m| if content_box { (m - pb).max(0.0) } else { m })
 }
 
-/// Whether Taffy overstates the min-content width of `node`'s subtree, where Chromium 159
-/// sizes it from less than the content:
+/// Whether Taffy overstates the min-content width of box `i`, where Chromium 159 sizes
+/// it from less than the content. The boxes that reach it are its in-flow descendants
+/// that aren't inside a box with a length `width` (whose contribution is that width):
 ///
 /// - A replaced box with a percentage `width` or `max-width` is compressible: its
 ///   min-content contribution resolves the percentage against zero (CSS Sizing 3
-///   §5.2.2). Taffy caps it only where it measures the box, not where the box has a
-///   length `width` (an `<img width>`), so it contributes its natural width.
-/// - A grid item whose `min-width` isn't `auto` contributes that `min-width` to its grid
-///   container's min-content width in Chromium; Taffy measures its content.
-fn min_content_overstated(pass: &LayoutPass<'_>, node: NodeId) -> bool {
+///   §5.2.2). Taffy caps it only where block layout measures the box: not where it has a
+///   length `width` (an `<img width>`), and not in inline content.
+/// - A grid item whose `min-width` isn't `auto` (even `0`) contributes that `min-width`
+///   to its grid's min-content width in Chromium; Taffy measures its content.
+///
+/// `stack` is scratch space.
+fn min_content_overstated(boxes: &[super::LBox], i: usize, stack: &mut Vec<u32>) -> bool {
     use style::values::generics::length::{GenericMaxSize as M, GenericSize as S};
-    let percent = |lp: &style::values::computed::LengthPercentage| lp.to_length().is_none();
-    let mut stack = vec![usize::from(node) as u32];
-    while let Some(i) = stack.pop() {
-        let b = pass.lbox(NodeId::from(i as usize));
+    use style::values::specified::box_::{DisplayInside, DisplayOutside};
+    let length = |size: &style::values::computed::Size| matches!(size, S::LengthPercentage(lp) if lp.0.to_length().is_some());
+    stack.clear();
+    stack.push(i as u32);
+    while let Some(j) = stack.pop() {
+        let b = &boxes[j as usize];
+        let position = b.layout_style().get_position();
         if b.replaced().is_some() {
-            let position = b.layout_style().get_position();
-            if matches!(&position.width, S::LengthPercentage(lp) if percent(&lp.0))
-                || matches!(&position.max_width, M::LengthPercentage(lp) if percent(&lp.0))
+            let percent = |lp: &style::values::computed::LengthPercentage| lp.to_length().is_none();
+            let percent_width =
+                matches!(&position.width, S::LengthPercentage(lp) if percent(&lp.0));
+            let percent_max =
+                matches!(&position.max_width, M::LengthPercentage(lp) if percent(&lp.0));
+            let inline = b.style.clone_display().outside() == DisplayOutside::Inline;
+            if (inline && (percent_width || percent_max))
+                || (length(&position.width) && percent_max)
             {
                 return true;
             }
+            continue;
         }
-        if b.style.clone_display().inside() == style::values::specified::box_::DisplayInside::Grid
-            && b.children.iter().any(|&c| {
-                let child = pass.lbox(NodeId::from(c as usize));
-                !child.out_of_flow
-                    && !matches!(child.layout_style().get_position().min_width, S::Auto)
-            })
-        {
-            return true;
+        let grid = b.style.clone_display().inside() == DisplayInside::Grid;
+        for &c in &b.children {
+            let child = &boxes[c as usize];
+            if child.out_of_flow {
+                continue;
+            }
+            let child_position = child.layout_style().get_position();
+            if grid && !matches!(child_position.min_width, S::Auto) {
+                return true;
+            }
+            if !length(&child_position.width) || child.replaced().is_some() {
+                stack.push(c);
+            }
         }
-        stack.extend_from_slice(&b.children);
     }
     false
 }

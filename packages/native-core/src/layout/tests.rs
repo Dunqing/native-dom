@@ -4307,3 +4307,34 @@ fn floats_in_a_tables_anonymous_cell_lay_out_their_siblings_again() {
     );
 }
 
+/// Where Taffy overstates a box's min-content width, an intrinsic `min-width` keyword or a
+/// table's minimum beside floats leaves that measurement out (`min_content_overstated`),
+/// and `min-width` on an inline box isn't measured. Expected values from Chromium 159.
+#[test]
+fn measured_minimums_leave_out_what_taffy_overstates() {
+    let doc = layout(
+        "<div style='width:130px'><div id=a style='display:inline; min-width:max-content'>\
+           <canvas style='display:block; margin:0 16px' width=100 height=10></canvas></div></div>\
+         <div style='width:80px'><div id=b style='min-width:min-content'>\
+           <img style='display:block; max-width:100%' width=170 height=10><i></i></div></div>\
+         <div style='width:80px'><div id=c style='min-width:min-content'>\
+           <span><canvas style='max-width:100%' height=10></canvas></span> <i></i></div></div>\
+         <div style='width:80px'><div id=d style='display:grid; min-width:min-content'>\
+           <div style='min-width:0; margin:4px'><i style='width:90px'></i></div></div></div>\
+         <div style='width:300px'><div id=f style='float:right; width:250px; height:20px'></div>\
+           <table id=e style='min-width:max-content'><tr><td>\
+           <img style='max-width:100%' width=90 height=10></td></tr></table></div>",
+        "body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px }",
+    );
+    // An inline box's `min-width` doesn't apply.
+    assert_eq!(doc.rect("a").2, 130.0);
+    // A compressible replaced box contributes no min-content width.
+    assert_eq!(doc.rect("b").2, 80.0);
+    assert_eq!(doc.rect("c").2, 80.0);
+    // Nor does a grid item's content where its `min-width` isn't `auto`.
+    assert_eq!(doc.rect("d").2, 80.0);
+    // A table's `min-width: max-content` is still measured: it doesn't fit beside the float.
+    let (table, float) = (doc.rect("e"), doc.rect("f"));
+    assert_eq!((table.1 - float.1, table.2), (20.0, 96.0));
+}
+
