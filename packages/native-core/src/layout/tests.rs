@@ -3376,3 +3376,361 @@ fn ratio_only_svg_fills_a_shrink_to_fit_flex_row() {
         }
     }
 }
+const TABLE_WIDTH_CSS: &str =
+    "body { margin: 0; font: 16px/1 monospace } td { padding: 0; font-size: 0 } caption { font-size: 0 } i, u, b { display: inline-block; height: 10px } i { width: 30px } u { width: 100px } b { width: 400px }";
+
+/// `width: min-content`, `max-content` and `stretch` size a table from its min- and
+/// max-content widths and the available width (Chromium's
+/// `ComputeUsedInlineSizeForTableFragment`); `table-layout: fixed` applies to `min-content`
+/// and `stretch` but not `max-content`. `stretch` is `auto` in a shrink-to-fit container, and a
+/// flex item shrinks to its content minimum.
+// Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
+#[test]
+fn table_width_keywords_size_the_table() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        (
+            "<table id=t style='width:min-content'><tr><td id=a><i></i> <i></i></td><td><i></i> <i></i> <i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 66.0, 34.0)),
+                ("a", (2.0, 2.0, 30.0, 30.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:min-content;border:3px solid;padding:4px;border-spacing:5px'><tr><td id=a><i></i> <i></i></td><td id=b style='width:50px'><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 89.0, 44.0)),
+                ("a", (12.0, 12.0, 30.0, 20.0)),
+                ("b", (47.0, 12.0, 30.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:min-content;box-sizing:border-box;border:3px solid;padding:4px'><tr><td id=a style='width:50%'><i></i> <i></i></td><td><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 80.0, 38.0)),
+                ("a", (9.0, 9.0, 30.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:min-content;table-layout:fixed'><tr><td id=a style='width:40px'><i></i> <i></i></td><td id=b><u></u></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 46.0, 24.0)),
+                ("a", (2.0, 2.0, 40.0, 20.0)),
+                ("b", (44.0, 2.0, 0.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:min-content;table-layout:fixed;border:3px solid;padding:4px;border-spacing:5px'><tr><td id=a><i></i></td><td id=b style='width:50px'><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 79.0, 34.0)),
+                ("a", (12.0, 12.0, 0.0, 10.0)),
+                ("b", (17.0, 12.0, 50.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:max-content'><tr><td id=a><i></i></td><td><b></b> <b></b></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 836.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:max-content;table-layout:fixed'><tr><td id=a style='width:40px'><i></i> <i></i></td><td id=b><u></u></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 146.0, 24.0)),
+                ("a", (2.0, 2.0, 40.0, 20.0)),
+                ("b", (44.0, 2.0, 100.0, 20.0)),
+            ],
+        ),
+        (
+            "<div style='width:400px'><figure id=f style='display:table;width:max-content;margin:0'><table id=t style='width:100%'><tr><td id=a><i></i></td><td><b></b> <b></b></td></tr></table></figure></div>",
+            &[
+                ("f", (0.0, 0.0, 836.0, 14.0)),
+                ("t", (0.0, 0.0, 836.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><figure id=f style='display:table;width:stretch;margin:0 auto'><table id=t><tr><td id=a><i></i></td><td><i></i></td></tr></table></figure></div>",
+            &[
+                ("f", (0.0, 0.0, 300.0, 14.0)),
+                ("t", (0.0, 0.0, 66.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><table id=t style='width:stretch;margin:0 10px;border:2px solid'><tr><td id=a><i></i></td><td><u></u></td></tr></table></div>",
+            &[
+                ("t", (10.0, 0.0, 280.0, 18.0)),
+                ("a", (14.0, 4.0, 62.296875, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><table id=t style='width:-webkit-fill-available;table-layout:fixed'><tr><td id=a><i></i></td><td id=b><u></u></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 300.0, 14.0)),
+                ("a", (2.0, 2.0, 147.0, 10.0)),
+                ("b", (151.0, 2.0, 147.0, 10.0)),
+            ],
+        ),
+        (
+            "<div id=w style='display:inline-block'><table id=t style='width:stretch'><tr><td id=a><i></i></td><td><i></i></td></tr></table></div>",
+            &[
+                ("w", (0.0, 0.0, 66.0, 14.0)),
+                ("t", (0.0, 0.0, 66.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='display:flex;width:300px'><table id=t style='width:max-content'><tr><td id=a><b></b> <b></b></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 404.0, 24.0)),
+                ("a", (2.0, 2.0, 400.0, 20.0)),
+            ],
+        ),
+        (
+            "<div style='display:flex;width:300px'><table id=t style='width:min-content'><tr><td id=a><i></i> <i></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 34.0, 24.0)),
+                ("a", (2.0, 2.0, 30.0, 20.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><div id=f style='display:table;width:min-content;font-size:0;padding:5px;border:2px solid'><u></u> <u></u></div></div>",
+            &[
+                ("f", (0.0, 0.0, 114.0, 34.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><div id=f style='display:table;width:stretch;font-size:0;margin:0 7px'><u></u></div></div>",
+            &[
+                ("f", (7.0, 0.0, 286.0, 10.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_WIDTH_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// `min-width` and `max-width` clamp a table's width, never below its columns' minimum.
+// Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
+#[test]
+fn min_and_max_width_clamp_a_table() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        (
+            "<table id=t style='min-width:200px;border:2px solid;padding:3px'><tr><td id=a><i></i></td><td id=b><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 24.0)),
+                ("a", (7.0, 7.0, 92.0, 10.0)),
+                ("b", (101.0, 7.0, 92.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='min-width:200px;border:2px solid;padding:3px;box-sizing:border-box'><tr><td id=a><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 24.0)),
+                ("a", (7.0, 7.0, 186.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><table id=t style='min-width:50%'><tr><td id=a><i></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 150.0, 14.0)),
+                ("a", (2.0, 2.0, 146.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='max-width:100px'><tr><td id=a><u></u> <u></u></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 104.0, 24.0)),
+                ("a", (2.0, 2.0, 100.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='max-width:50px'><tr><td id=a><u></u> <u></u></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 104.0, 24.0)),
+                ("a", (2.0, 2.0, 100.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:250px;max-width:120px'><tr><td id=a><u></u> <u></u></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 120.0, 24.0)),
+                ("a", (2.0, 2.0, 116.0, 20.0)),
+            ],
+        ),
+        (
+            "<table id=t style='table-layout:fixed;width:100px;min-width:150px'><tr><td id=a><i></i></td><td id=b><i></i></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 150.0, 14.0)),
+                ("a", (2.0, 2.0, 72.0, 10.0)),
+                ("b", (76.0, 2.0, 72.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><table id=t style='width:100%;max-width:200px'><tr><td id=a><i></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 14.0)),
+                ("a", (2.0, 2.0, 196.0, 10.0)),
+            ],
+        ),
+        (
+            "<div id=w style='display:inline-block'><table id=t style='min-width:250px'><tr><td id=a><i></i></td></tr></table></div>",
+            &[
+                ("w", (0.0, 0.0, 250.0, 14.0)),
+                ("t", (0.0, 0.0, 250.0, 14.0)),
+                ("a", (2.0, 2.0, 246.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><table id=t style='width:stretch;max-width:100px'><tr><td id=a><i></i></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 100.0, 14.0)),
+                ("a", (2.0, 2.0, 96.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='width:300px'><div id=f style='display:table;max-width:150px'><div id=a style='font-size:0'><u></u> <u></u></div></div></div>",
+            &[
+                ("f", (0.0, 0.0, 150.0, 20.0)),
+                ("a", (0.0, 0.0, 150.0, 20.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_WIDTH_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// A table without columns has no border spacing: one with a width and only a caption, or an
+/// empty row group, is as wide as its width (it was one spacing short).
+// Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
+#[test]
+fn a_table_without_columns_has_no_border_spacing() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        (
+            "<table id=t style='width:200px;border-spacing:2px'><caption id=c><i></i></caption></table>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 10.0)),
+                ("c", (0.0, 0.0, 200.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:200px;border-spacing:5px;border:1px solid;table-layout:fixed'><caption id=c><i></i></caption></table>",
+            &[
+                ("t", (0.0, 0.0, 200.0, 12.0)),
+                ("c", (0.0, 0.0, 200.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t style='width:100px;border-spacing:5px;border:2px solid'><tbody></tbody></table>",
+            &[
+                ("t", (0.0, 0.0, 100.0, 4.0)),
+            ],
+        ),
+        (
+            "<table id=t style='border-spacing:5px'><caption id=c><i></i></caption></table>",
+            &[
+                ("t", (0.0, 0.0, 30.0, 10.0)),
+                ("c", (0.0, 0.0, 30.0, 10.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_WIDTH_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}
+
+/// Absolutely positioned boxes in cells and captions reach their containing block through the
+/// table (they were 0x0), and a positioned table contains them in its border box less its
+/// borders, captions included.
+// Expected rects: Chromium 159 (Playwright, 800x600), the same markup and styles with a doctype.
+#[test]
+fn absolutely_positioned_boxes_in_table_cells_and_captions() {
+    let cases: &[(&str, &[(&str, (f32, f32, f32, f32))])] = &[
+        (
+            "<table id=t><tr><td id=a><i></i><table id=x style='position:absolute'><tr><td><i></i> <i></i></td></tr></table></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 34.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+                ("x", (2.0, 12.0, 64.0, 14.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative'><table id=t><tr><td id=a><i></i><div id=x style='position:absolute;top:0;left:50px;font-size:0'><i></i> <i></i></div></td></tr></table></div>",
+            &[
+                ("t", (0.0, 0.0, 34.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+                ("x", (50.0, 0.0, 60.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t><tr><td id=a><i></i><div id=x style='position:fixed;top:0;right:0;font-size:0'><i></i></div></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 34.0, 14.0)),
+                ("a", (2.0, 2.0, 30.0, 10.0)),
+                ("x", (770.0, 0.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative;width:300px'><table id=t style='position:relative;margin-left:20px;border:3px solid;border-spacing:4px'><caption id=c><i></i><div id=x style='position:absolute'><i></i></div></caption><tr><td id=a style='padding:2px'><i></i><div id=y style='position:absolute;right:0;font-size:0'><i></i></div><div id=z style='position:absolute;font-size:0'><i></i></div></td><td><i></i></td></tr></table></div>",
+            &[
+                ("t", (20.0, 0.0, 82.0, 38.0)),
+                ("c", (20.0, 0.0, 82.0, 10.0)),
+                ("x", (20.0, 10.0, 30.0, 10.0)),
+                ("a", (27.0, 17.0, 34.0, 14.0)),
+                ("y", (69.0, 29.0, 30.0, 10.0)),
+                ("z", (29.0, 29.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='height:5px'></div><table id=t style='position:relative;border:3px solid;padding:4px;border-spacing:2px;margin-left:10px'><caption><i></i></caption><tr><td><i></i><div id=x style='position:absolute;top:0;left:0'><i></i></div><div id=y style='position:absolute;bottom:0;right:0'><i></i></div></td></tr><caption style='caption-side:bottom'><i></i><div id=z style='position:absolute;top:0'><i></i></div></caption></table>",
+            &[
+                ("t", (10.0, 5.0, 48.0, 48.0)),
+                ("x", (13.0, 8.0, 30.0, 10.0)),
+                ("y", (25.0, 40.0, 30.0, 10.0)),
+                ("z", (10.0, 8.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div id=t style='display:table;position:relative;border:3px solid;padding:4px;font-size:0'><div style='display:table-caption'><i></i></div><div><i></i></div><div id=x style='position:absolute;top:0;right:0'><i></i></div><div id=y style='position:absolute'><i></i></div></div>",
+            &[
+                ("t", (0.0, 0.0, 44.0, 34.0)),
+                ("x", (11.0, 3.0, 30.0, 10.0)),
+                ("y", (7.0, 27.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<div style='position:relative'><table id=t style='border-spacing:4px'><thead><tr><td><i></i></td></tr></thead><tbody><tr><td><i></i></td><td id=a><i></i><div id=x style='position:absolute;font-size:0'><i></i></div></td></tr></tbody></table></div>",
+            &[
+                ("t", (0.0, 0.0, 72.0, 32.0)),
+                ("a", (38.0, 18.0, 30.0, 10.0)),
+                ("x", (38.0, 28.0, 30.0, 10.0)),
+            ],
+        ),
+        (
+            "<table id=t dir=rtl style='border-spacing:4px'><tr><td><i></i></td><td id=a><div><u></u></div><div id=x style='position:absolute;font-size:0'><i></i></div></td></tr></table>",
+            &[
+                ("t", (0.0, 0.0, 142.0, 18.0)),
+                ("a", (4.0, 4.0, 100.0, 10.0)),
+                ("x", (74.0, 14.0, 30.0, 10.0)),
+            ],
+        ),
+    ];
+    for (html, expected) in cases {
+        let doc = layout(&format!("<!DOCTYPE html>{html}"), TABLE_WIDTH_CSS);
+        for &(id, rect) in *expected {
+            assert_eq!(doc.rect(id), rect, "{id} in {html}");
+        }
+    }
+}

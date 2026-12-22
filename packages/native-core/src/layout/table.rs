@@ -13,8 +13,8 @@ use style::values::generics::length::GenericSize;
 use style::values::specified::box_::Display;
 use taffy::{
     compute_block_layout, AvailableSpace, BoxSizing, CoreStyle as _, Layout, LayoutInput,
-    LayoutOutput, LayoutPartialTree as _, MaybeResolve as _, NodeId, Point, RequestedAxis,
-    ResolveOrZero as _, RunMode, Size, SizingMode,
+    LayoutOutput, LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, OofCandidates,
+    OofPositioningArea, Point, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
 use stylo_taffy::CopyStyleGetters as _;
@@ -99,17 +99,7 @@ pub(crate) fn compute(
     let border = style.border().resolve_or_zero(parent.width, resolve_calc);
     let pb = padding + border;
     let content_box = style.box_sizing() == BoxSizing::ContentBox;
-    let specified_width = style
-        .size()
-        .width
-        .maybe_resolve(parent.width, resolve_calc)
-        .map(|w| {
-            if content_box {
-                w
-            } else {
-                w - pb.horizontal_axis_sum()
-            }
-        });
+    let [specified_width, min_width, max_width] = content_widths(&style, pb, parent.width);
     let specified_height = style
         .size()
         .height
@@ -224,7 +214,13 @@ pub(crate) fn compute(
     if fixed_table && percentage_width && specified_width.is_none() {
         grid_max = columns::TABLE_MAX_INLINE_SIZE;
     }
-    let spacing_total = spacing_x * (distributed + 1) as f32;
+    // A table without columns has no border spacing (Chromium's
+    // `ComputeUndistributableTableInlineSpace`).
+    let spacing_total = if columns > 0 {
+        spacing_x * (distributed + 1) as f32
+    } else {
+        0.0
+    };
     let available = match inputs.known_dimensions.width {
         Some(w) => Some(w - pb.horizontal_axis_sum()),
         None => match inputs.available_space.width {
@@ -239,15 +235,23 @@ pub(crate) fn compute(
             .width
             .map(|w| w - pb.horizontal_axis_sum())),
         available,
+        WidthKeyword::of(pass, table, inputs),
     ) {
-        (Some(w), _) => (w - spacing_total).max(grid_min),
-        (None, Some(a)) => (a - spacing_total).min(grid_max).max(grid_min),
-        (None, None) => grid_max,
+        (Some(w), _, _) => (w - spacing_total).max(grid_min),
+        (None, _, Some(WidthKeyword::MinContent)) => grid_min,
+        (None, _, Some(WidthKeyword::MaxContent)) => grid_max,
+        (None, Some(a), Some(WidthKeyword::Stretch)) => (a - spacing_total).max(grid_min),
+        (None, Some(a), _) => (a - spacing_total).min(grid_max).max(grid_min),
+        (None, None, _) => grid_max,
     };
-    let grid_spacing = if columns > 0 { spacing_total } else { 0.0 };
+    // `min-width` and `max-width` clamp the table's width, which stays at least as wide as
+    // its columns' minimum (Chromium's `ComputeUsedInlineSizeForTableFragment`).
+    let columns_width = ((columns_width + spacing_total).maybe_clamp(min_width, max_width)
+        - spacing_total)
+        .max(grid_min);
     // A table is at least as wide as its captions' min-content widths.
     let columns_width = columns_width
-        .max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum() - grid_spacing);
+        .max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum() - spacing_total);
     let widths = if columns == 0 {
         Vec::new()
     } else if fixed_table {
@@ -351,6 +355,9 @@ pub(crate) fn compute(
             .unwrap_or(top + inner_height + pb.vertical_axis_sum() + bottom),
     };
 
+    // Absolutely positioned boxes in the cells and captions whose containing block is the
+    // table or an ancestor, from the table's border box.
+    let mut oof_candidates = OofCandidates::new();
     if inputs.run_mode == RunMode::PerformLayout {
         let origin = Point {
             x: pb.left + spacing_x,
@@ -364,10 +371,21 @@ pub(crate) fn compute(
         for (row, height) in rows.iter().zip(&heights) {
             for &(cell, col, span) in &row.cells {
                 let width = cell_width(col, span);
-                let out = pass.compute_child_layout(
+                let mut out = pass.compute_child_layout(
                     node(cell),
                     cell_inputs(width, Some(*height), RunMode::PerformLayout),
                 );
+                // Columns run from the right in a right-to-left table.
+                let x = if rtl {
+                    row_width - cell_x(col) - width
+                } else {
+                    cell_x(col)
+                };
+                out.oof_candidates.translate(Point {
+                    x: origin.x + x,
+                    y: origin.y + y,
+                });
+                oof_candidates.append(&mut out.oof_candidates);
                 let style = pass.style(node(cell));
                 // The basis the cell's layout used (`cell_inputs`).
                 let padding = style
@@ -378,15 +396,7 @@ pub(crate) fn compute(
                     .resolve_or_zero(Some(content_width), resolve_calc);
                 let b = pass.lbox_mut(node(cell));
                 b.layout = Layout {
-                    location: Point {
-                        // Columns run from the right in a right-to-left table.
-                        x: if rtl {
-                            row_width - cell_x(col) - width
-                        } else {
-                            cell_x(col)
-                        },
-                        y: 0.0,
-                    },
+                    location: Point { x, y: 0.0 },
                     size: out.size,
                     scrollable_overflow_rect: out.scrollable_overflow_rect,
                     padding,
@@ -472,13 +482,43 @@ pub(crate) fn compute(
                 ..Layout::new()
             };
         }
-        captions.place(pass, outer_width, size.height - bottom);
+        captions.place(pass, outer_width, size.height - bottom, &mut oof_candidates);
     }
 
-    LayoutOutput::from_outer_size(Size {
+    let size = Size {
         width: size.width.max(pb.horizontal_axis_sum()),
         height: size.height.max(pb.vertical_axis_sum()),
-    })
+    };
+    with_oof(
+        LayoutOutput::from_outer_size(size),
+        inputs,
+        border,
+        oof_candidates,
+    )
+}
+
+/// A table's output with the absolutely positioned boxes from its cells and captions, which
+/// a positioned table lays out in its padding box (`compute_oof_layout` after this).
+fn with_oof(
+    mut output: LayoutOutput,
+    inputs: LayoutInput,
+    border: taffy::Rect<f32>,
+    candidates: OofCandidates,
+) -> LayoutOutput {
+    if inputs.run_mode == RunMode::PerformLayout {
+        output.oof_candidates = candidates;
+        output.oof_positioning_area = Some(OofPositioningArea {
+            size: Size {
+                width: (output.size.width - border.horizontal_axis_sum()).max(0.0),
+                height: (output.size.height - border.vertical_axis_sum()).max(0.0),
+            },
+            offset: Point {
+                x: border.left,
+                y: border.top,
+            },
+        });
+    }
+    output
 }
 
 /// The column constraints of the table's `<col>` and `<colgroup>` children, a column for
@@ -600,6 +640,115 @@ fn percentages_allowed(pass: &LayoutPass<'_>, table: NodeId, inputs: LayoutInput
     true
 }
 
+/// A table's `width`, `min-width` and `max-width` as content-box widths, where they resolve
+/// to lengths.
+fn content_widths(
+    style: &super::tree::BoxStyle<'_>,
+    pb: taffy::Rect<f32>,
+    parent: Option<f32>,
+) -> [Option<f32>; 3] {
+    let content_box = style.box_sizing() == BoxSizing::ContentBox;
+    [
+        style.size().width,
+        style.min_size().width.into(),
+        style.max_size().width.into(),
+    ]
+    .map(|w| {
+        w.maybe_resolve(parent, resolve_calc).map(|w| {
+            if content_box {
+                w
+            } else {
+                w - pb.horizontal_axis_sum()
+            }
+        })
+    })
+}
+
+/// A table's `width` that sizes it other than as `auto` without resolving to a length
+/// (Chromium's `ComputeUsedInlineSizeForTableFragment` from the table's min- and
+/// max-content widths): `min-content` and `max-content` take those widths, `stretch` the
+/// available width less the margins. `fit-content` is `auto`'s shrink-to-fit width.
+#[derive(Clone, Copy, PartialEq)]
+enum WidthKeyword {
+    MinContent,
+    MaxContent,
+    Stretch,
+}
+
+impl WidthKeyword {
+    /// The keyword that sizes the table `node` in a layout with `inputs`: none when its
+    /// own size doesn't apply (the content size a flex item's automatic minimum reads),
+    /// and no `stretch` when measuring its intrinsic contribution, where it is `auto`.
+    fn of(pass: &LayoutPass<'_>, node: NodeId, inputs: LayoutInput) -> Option<Self> {
+        if inputs.sizing_mode == SizingMode::ContentSize {
+            return None;
+        }
+        match pass.lbox(node).style.get_position().width {
+            GenericSize::MinContent => Some(Self::MinContent),
+            GenericSize::MaxContent => Some(Self::MaxContent),
+            GenericSize::Stretch | GenericSize::WebkitFillAvailable
+                if !(inputs.run_mode == RunMode::ComputeSize
+                    && inputs.axis == RequestedAxis::Horizontal) =>
+            {
+                Some(Self::Stretch)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The inputs for laying out `node`, a table whose children are inline content (in an
+/// anonymous cell) and whose `width` is a [`WidthKeyword`], with that width known. Its
+/// inline layout would size it as `auto`. Other inputs are returned unchanged.
+pub(crate) fn inline_content_inputs(
+    pass: &mut LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+) -> LayoutInput {
+    if inputs.known_dimensions.width.is_some()
+        || pass.lbox(node).style.clone_display().inside()
+            != style::values::specified::box_::DisplayInside::Table
+    {
+        return inputs;
+    }
+    let Some(keyword) = WidthKeyword::of(pass, node, inputs) else {
+        return inputs;
+    };
+    let mut measure = |space: AvailableSpace| {
+        super::inline::compute(
+            pass,
+            node,
+            LayoutInput {
+                known_dimensions: Size::NONE,
+                available_space: Size {
+                    width: space,
+                    height: AvailableSpace::MaxContent,
+                },
+                sizing_mode: SizingMode::ContentSize,
+                axis: RequestedAxis::Horizontal,
+                run_mode: RunMode::ComputeSize,
+                ..inputs
+            },
+        )
+        .size
+        .width
+    };
+    let min = measure(AvailableSpace::MinContent);
+    let width = match (keyword, inputs.available_space.width) {
+        (WidthKeyword::MinContent, _) => min,
+        (WidthKeyword::MaxContent, _) => measure(AvailableSpace::MaxContent).max(min),
+        (WidthKeyword::Stretch, AvailableSpace::Definite(available)) => available.max(min),
+        (WidthKeyword::Stretch, _) => return inputs,
+    };
+    LayoutInput {
+        known_dimensions: Size {
+            width: Some(width),
+            ..inputs.known_dimensions
+        },
+        ..inputs
+    }
+}
+
 /// Whether table children `children`, none of them a row or row group, would sit in an
 /// anonymous cell: an in-flow child that isn't a cell, caption or column, with no cell or
 /// column among them. Cells without a row keep their old layout (see
@@ -631,20 +780,9 @@ fn anonymous_cell(
 ) -> LayoutOutput {
     let style = pass.style(table);
     let parent = inputs.parent_size;
-    let pb = style.padding().resolve_or_zero(parent.width, resolve_calc)
-        + style.border().resolve_or_zero(parent.width, resolve_calc);
-    let content_box = style.box_sizing() == BoxSizing::ContentBox;
-    let specified_width = style
-        .size()
-        .width
-        .maybe_resolve(parent.width, resolve_calc)
-        .map(|w| {
-            if content_box {
-                w
-            } else {
-                w - pb.horizontal_axis_sum()
-            }
-        });
+    let border = style.border().resolve_or_zero(parent.width, resolve_calc);
+    let pb = style.padding().resolve_or_zero(parent.width, resolve_calc) + border;
+    let [specified_width, min_width, max_width] = content_widths(&style, pb, parent.width);
     // The cell's min- and max-content widths: its in-flow children's, with their margins.
     let (mut min, mut max) = (0.0f32, 0.0f32);
     let cell_children: Vec<u32> = pass
@@ -695,11 +833,19 @@ fn anonymous_cell(
         .known_dimensions
         .width
         .map(|w| w - pb.horizontal_axis_sum());
-    let content_width = match (specified_width.or(known), available) {
-        (Some(w), _) => w.max(min),
-        (None, Some(a)) => a.min(max).max(min),
-        (None, None) => max,
+    let content_width = match (
+        specified_width.or(known),
+        available,
+        WidthKeyword::of(pass, table, inputs),
+    ) {
+        (Some(w), _, _) => w.max(min),
+        (None, _, Some(WidthKeyword::MinContent)) => min,
+        (None, _, Some(WidthKeyword::MaxContent)) => max,
+        (None, Some(a), Some(WidthKeyword::Stretch)) => a.max(min),
+        (None, Some(a), _) => a.min(max).max(min),
+        (None, None, _) => max,
     };
+    let content_width = content_width.maybe_clamp(min_width, max_width).max(min);
     let content_width =
         content_width.max(captions.min_width(pass, inputs) - pb.horizontal_axis_sum());
     let width = inputs
@@ -713,7 +859,7 @@ fn anonymous_cell(
     // The cell is a block formatting context root: no margin collapses through the table.
     // Block layout sees the cell's children only; the captions are placed below.
     let all = std::mem::replace(&mut pass.lbox_mut(table).children, cell_children);
-    let out = compute_block_layout(
+    let mut out = compute_block_layout(
         pass,
         table,
         LayoutInput {
@@ -734,18 +880,27 @@ fn anonymous_cell(
     if captions.is_empty() {
         return out;
     }
+    let mut oof_candidates = OofCandidates::new();
     if inputs.run_mode == RunMode::PerformLayout {
         if top > 0.0 {
             for child in cell_children {
                 pass.lbox_mut(node(child)).layout.location.y += top;
             }
         }
-        captions.place(pass, width, top + out.size.height);
+        out.oof_candidates.translate(Point { x: 0.0, y: top });
+        oof_candidates.append(&mut out.oof_candidates);
+        captions.place(pass, width, top + out.size.height, &mut oof_candidates);
     }
-    LayoutOutput::from_outer_size(Size {
+    let size = Size {
         width: out.size.width,
         height: top + out.size.height + bottom,
-    })
+    };
+    with_oof(
+        LayoutOutput::from_outer_size(size),
+        inputs,
+        border,
+        oof_candidates,
+    )
 }
 
 /// A table's in-flow captions (CSS 2.2 §17.4): block boxes as wide as the table, those with
@@ -872,16 +1027,27 @@ impl Captions {
 
     /// Lays out the captions of a table `width` wide: the top ones from its top, the bottom
     /// ones from `bottom_y`.
-    fn place(&self, pass: &mut LayoutPass<'_>, width: f32, bottom_y: f32) {
+    fn place(
+        &self,
+        pass: &mut LayoutPass<'_>,
+        width: f32,
+        bottom_y: f32,
+        oof_candidates: &mut OofCandidates,
+    ) {
         for (captions, start) in [(&self.top, 0.0), (&self.bottom, bottom_y)] {
             let mut y = start;
             for &caption in captions {
                 let margin = Self::margins(pass, caption, width);
                 let inner = (width - margin.horizontal_axis_sum()).max(0.0);
-                let out = pass.compute_child_layout(
+                let mut out = pass.compute_child_layout(
                     node(caption),
                     Self::inputs(inner, RunMode::PerformLayout),
                 );
+                out.oof_candidates.translate(Point {
+                    x: margin.left,
+                    y: y + margin.top,
+                });
+                oof_candidates.append(&mut out.oof_candidates);
                 let style = pass.style(node(caption));
                 let padding = style.padding().resolve_or_zero(Some(width), resolve_calc);
                 let border = style.border().resolve_or_zero(Some(width), resolve_calc);
