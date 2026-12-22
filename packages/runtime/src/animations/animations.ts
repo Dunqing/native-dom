@@ -2219,6 +2219,9 @@ export function animationsOf(
   for (const animation of syncCssAnimations(document, false, now)) {
     const effect = animation.effect as KeyframeEffect;
     if (effect.target && include(effect.target, effect.pseudoElement)) {
+      if (animation instanceof CSSAnimation) {
+        animation._exposed = true;
+      }
       result.push(animation);
     }
   }
@@ -2460,9 +2463,12 @@ export interface CssAnimationHost {
   /**
    * Restyles at the current time and lists the document's CSS animations and
    * transitions, or null when it has no styles. Ended animations that don't fill
-   * forwards are listed only when `ended`.
+   * forwards are listed only for the elements in `endedTargets`.
    */
-  list(document: object, ended: boolean): NativeCssAnimation[] | null;
+  list(
+    document: object,
+    endedTargets: ReadonlySet<AnimationTarget> | null
+  ): NativeCssAnimation[] | null;
   /** The transition's easing: its transition-timing-function. */
   transitionEasing(target: AnimationTarget, pseudo: string | null, property: string): string;
   /** The animation's position in the animation-name list, -1 when it isn't in it. */
@@ -2606,6 +2612,11 @@ export class CSSAnimation extends Animation {
   _scripted = false;
   /** @internal */
   _canceled = false;
+  /**
+   * @internal Returned by getAnimations(), so script may hold it. Listings make objects
+   * for the whole document, and only these are kept once their animation ends.
+   */
+  _exposed = false;
   /** @internal Its position in the element's animation-name list, for composite order. */
   _index: number;
 
@@ -2872,22 +2883,27 @@ export function syncCssAnimations(
   }
   const creating = live !== undefined || !frame;
 
-  // Ended animations that don't fill are listed only for objects that may be or become
-  // one (a style change can also take a fill away), as listing them costs every later
-  // listing.
-  let holding = ended !== undefined;
-  if (live && !holding) {
+  // Ended animations that don't fill are listed only for the elements of CSSAnimation
+  // objects script got, so that an object that ended, or loses its fill, stays listed
+  // until its animation is dropped. Listing them for the whole document, or keeping
+  // every object a listing made, took element.getAnimations() with 1,000 of them from
+  // 20 us to 1.8-2.5 ms (release bindings, t920, t950); per element, the cost follows
+  // the objects script got.
+  let held: Set<AnimationTarget> | null = null;
+  if (ended) {
+    held = new Set();
+    for (const animation of ended.values()) {
+      held.add(animation._native.target);
+    }
+  }
+  if (live) {
     for (const animation of live.values()) {
-      if (
-        animation instanceof CSSAnimation &&
-        (!fillsForwards(animation._native.fill) || animation.playState === "finished")
-      ) {
-        holding = true;
-        break;
+      if (animation instanceof CSSAnimation && animation._exposed) {
+        (held ??= new Set()).add(animation._native.target);
       }
     }
   }
-  const items = host.list(document, holding);
+  const items = host.list(document, held);
   if (items === null) {
     return [];
   }
@@ -2909,12 +2925,15 @@ export function syncCssAnimations(
     if (seen.has(key)) {
       continue;
     }
-    if (animation instanceof CSSAnimation && animation._native.state === "finished") {
-      // native-core lists an ended animation until `animation-name`, `display: none` on
-      // its element, an ancestor or its pseudo-element, or the element's removal drops
-      // it. Chromium cancels the object then, whether or not it fills. One that ended
-      // since the last listing is held at its end below.
-      cancelCssAnimation(animation);
+    if (animation instanceof CSSAnimation) {
+      // native-core lists the animations of an element with objects script got, ended
+      // or not, until `animation-name`, `display: none` on the element, an ancestor or
+      // its pseudo-element, or the element's removal drops them. Chromium cancels the
+      // object then, whether or not it fills, and also one that ended since the last
+      // listing. Script can't observe the others.
+      if (animation.playState !== "idle") {
+        cancelCssAnimation(animation);
+      }
     } else {
       dropCssAnimation(document, animation, now);
     }
@@ -2969,10 +2988,13 @@ export function syncCssAnimations(
       animation.playState === "finished" &&
       !fillsForwards(animation._native.fill)
     ) {
-      // Ended and not listed by getAnimations(): it waits apart from the live objects,
-      // so that frames don't make objects before getAnimations() does.
+      // Ended and not listed by getAnimations(): one script got waits apart from the
+      // live objects, so that frames don't make objects before getAnimations() does.
+      // Script can't reach the others.
       live.delete(key);
-      endedCssAnimation(document, key, animation);
+      if (animation._exposed) {
+        endedCssAnimation(document, key, animation);
+      }
     }
   }
   if (ended?.size === 0) {

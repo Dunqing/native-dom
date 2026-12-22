@@ -1149,6 +1149,50 @@ it("tracks a held ended CSSAnimation across restarts and frames, as Chromium 159
   }
 });
 
+it("cancels a CSSAnimation that ended and was dropped with no listing between, as Chromium 159", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>@keyframes g { from { opacity: 0 } } .f { animation: g 30ms forwards } " +
+    ".n { animation: g 30ms } .hide { display: none }</style>";
+  document.body.innerHTML = '<div class="f"></div><div class="n"></div>';
+  const elements = Array.from(document.querySelectorAll("div")) as HTMLElement[];
+  const objects = elements.map((element) => element.getAnimations()[0]);
+  // Started by a frame, then busy, so that no frame lists them before they end.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const start = performance.now();
+  while (performance.now() - start < 60) {
+    // Waiting.
+  }
+  for (const element of elements) {
+    element.classList.add("hide");
+  }
+  window.getComputedStyle(elements[0]).opacity;
+  expect(document.getAnimations()).toEqual([]);
+  expect(objects.map((animation) => animation.playState)).toEqual(["idle", "idle"]);
+  window.close();
+});
+
+it("keeps a stale CSSAnimation's pause off the run that replaced it, as Chromium 159", () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>@keyframes g { from { opacity: 0 } } .i { animation: g 1s infinite } " +
+    ".hide { display: none }</style>";
+  document.body.innerHTML = '<div class="i"></div>';
+  const element = document.querySelector("div") as HTMLElement;
+  const [old] = element.getAnimations();
+  element.classList.add("hide");
+  window.getComputedStyle(element).opacity;
+  element.classList.remove("hide");
+  window.getComputedStyle(element).opacity;
+  // Chromium canceled the old object at the hide: pausing it leaves the new run alone.
+  old.pause();
+  const [next] = element.getAnimations();
+  expect([next === old, next.playState]).toEqual([false, "running"]);
+  window.close();
+});
+
 it("keeps a CSS transition's object while it runs, whatever the timeline's time", async () => {
   // The runtime tells a transition from an earlier one of the same property by its
   // creation time. 1001 ms is 1.001 s, which reads back as 1000.9999999999999 ms: the

@@ -98,8 +98,13 @@ pub enum CssAnimationControl {
 impl StyleEngine {
     /// The CSS animations and transitions of connected elements and their
     /// pseudo-elements, as of the last flush. Canceled ones are left out, and so are
-    /// ended animations that don't fill forwards unless `ended`.
-    pub fn css_animations(&mut self, store: &DocumentStore, ended: bool) -> Vec<CssAnimationInfo> {
+    /// ended animations that don't fill forwards, except those of elements `ended`
+    /// accepts (their pseudo-elements' included).
+    pub fn css_animations(
+        &mut self,
+        store: &DocumentStore,
+        ended: impl Fn(NodeId) -> bool,
+    ) -> Vec<CssAnimationInfo> {
         let previous = std::mem::take(&mut self.listed_transitions.entries);
         let sets = self.animations.sets.read();
         let mut out = Vec::new();
@@ -158,11 +163,14 @@ impl StyleEngine {
                     KeyframesIterationState::Infinite(current) => (current, f64::INFINITY),
                 };
                 // An ended animation is listed while it fills, as getAnimations() lists
-                // the animations in effect. The runtime asks for the others while it
-                // holds their objects: it cancels one when `animation-name`, `display:
-                // none` or the element's removal drops its animation, as Chromium does.
+                // the animations in effect. The runtime asks for the others of the
+                // elements it holds their objects for: it cancels one when
+                // `animation-name`, `display: none` or the element's removal drops its
+                // animation, as Chromium does. Only those elements: listing every ended
+                // animation took element.getAnimations() with 1,000 of them from 20 us
+                // to 1.8 ms (release, t920).
                 let over = self.animation_ended(key, &animation.name);
-                if over && !ended && !fills_forwards(animation) {
+                if over && !fills_forwards(animation) && !ended(target) {
                     continue;
                 }
                 let state = match animation.state {
@@ -210,6 +218,20 @@ impl StyleEngine {
             .entries
             .get(&(key, Atom::from(name)))?;
         (listed == id).then_some(created)
+    }
+
+    /// Whether `run`, an animation's run as listed (`CssAnimationInfo::transition_id`),
+    /// is still the run of `target`'s or its `pseudo` element's animation `name`. Zero,
+    /// a run not yet delivered, matches any.
+    pub fn is_css_animation_run(
+        &self,
+        target: NodeId,
+        pseudo: Option<PseudoElement>,
+        name: &str,
+        run: u32,
+    ) -> bool {
+        let key = AnimationSetKey::new(OpaqueNode(target.index() + 1), pseudo);
+        run == 0 || self.marks.run(&key, &Atom::from(name)) == run
     }
 
     /// Finishes or cancels a CSS animation (by name) or transition (by property, with

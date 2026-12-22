@@ -144,7 +144,9 @@ export interface StyloBinding {
   // The CSS animations and transitions of connected elements, after a restyle at the
   // set time: [kind, element id, pseudo, name, created, delay, duration, iterations,
   // direction, fill, state, paused time, transition id, ...], times in milliseconds.
-  styloCssAnimations(ended: boolean): string[];
+  // Ended animations that don't fill forwards are listed only for the elements whose
+  // ids are in `endedTargets`.
+  styloCssAnimations(endedTargets: number[] | null): string[];
   // finish() (`finish` true) or cancel() of one of them.
   styloControlCssAnimation(
     id: number,
@@ -2487,7 +2489,7 @@ setCssAnimationHost({
     }
     return doc._mayAnimate || cssomMayAnimate();
   },
-  list(document, ended) {
+  list(document, endedTargets) {
     const doc = document as Document;
     const root = doc.documentElement as Element | null;
     if (!root || !doc.defaultView) {
@@ -2505,7 +2507,14 @@ setCssAnimationHost({
     observeAnimationFrames(doc);
     setAnimationTime(doc, binding, documentTime(doc));
     clearAnimationTimeMemo();
-    const raw = binding.styloCssAnimations(ended);
+    let ids: number[] | null = null;
+    if (endedTargets) {
+      ids = [];
+      for (const target of endedTargets) {
+        ids.push(nodeIdOf(target));
+      }
+    }
+    const raw = binding.styloCssAnimations(ids);
     const items: NativeCssAnimation[] = [];
     for (let index = 0; index < raw.length; index += 13) {
       const target = doc._wrap(Number(raw[index + 1])) as Element;

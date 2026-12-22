@@ -2,6 +2,7 @@
 
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
+use rustc_hash::FxHashSet;
 
 use crate::napi_helpers::{decode_node_id, encode_node_id, JsString, NodeIdBuffer, StrArg};
 use crate::stylo;
@@ -337,13 +338,18 @@ impl NativeDocument {
     /// iterations ("Infinity" for infinite), direction, fill, state ("running",
     /// "paused" or "finished"), paused local time, transition id, ...]`, times in milliseconds. Their
     /// events wait for the next `styloTickAnimations()`. Ended animations that don't
-    /// fill forwards are listed only when `ended`.
+    /// fill forwards are listed only for the elements in `ended_targets`.
     #[napi]
-    pub fn stylo_css_animations(&mut self, ended: bool) -> Vec<String> {
+    pub fn stylo_css_animations(&mut self, ended_targets: Option<Vec<i64>>) -> Result<Vec<String>> {
+        let ended_targets = ended_targets
+            .unwrap_or_default()
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<FxHashSet<_>>>()?;
         let Some((engine, store)) = self.flushed_stylo(0.0) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
-        let items = engine.css_animations(store, ended);
+        let items = engine.css_animations(store, |target| ended_targets.contains(&target));
         self.stylo_times_ms
             .relist(items.iter().map(|item| item.created));
         let times = &self.stylo_times_ms;
@@ -390,7 +396,7 @@ impl NativeDocument {
             out.push(round_ns(paused * 1000.0).to_string());
             out.push(item.transition_id.to_string());
         }
-        out
+        Ok(out)
     }
 
     /// Finishes (`finish` true) or cancels a CSS animation of `element_id` (by name)
@@ -418,6 +424,11 @@ impl NativeDocument {
         } else {
             stylo::CssAnimationControl::Cancel
         };
+        // A listing's run that a restart replaced belongs to an object Chromium
+        // canceled: it no longer reaches the animation.
+        if !transition && !engine.is_css_animation_run(target, pseudo, &name, transition_id) {
+            return Ok(false);
+        }
         let created = if transition {
             let Some(start) = engine.listed_transition_start(target, pseudo, &name, transition_id)
             else {
@@ -454,6 +465,11 @@ impl NativeDocument {
         let Some(pseudo) = optional_pseudo_element(&pseudo) else {
             return Ok(false);
         };
+        // A listing's run that a restart replaced belongs to an object Chromium
+        // canceled: it no longer reaches the animation.
+        if !transition && !engine.is_css_animation_run(target, pseudo, &name, transition_id) {
+            return Ok(false);
+        }
         let created = if transition {
             let Some(start) = engine.listed_transition_start(target, pseudo, &name, transition_id)
             else {
