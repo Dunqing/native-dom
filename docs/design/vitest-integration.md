@@ -79,13 +79,13 @@ It is documented, not recommended. Suites share module state across files, which
 
 ## What belongs upstream
 
-These are Vitest or Node behaviors native-dom works around or leaves alone. No upstream issue has been filed for them yet.
+These are Vitest or Node behaviors native-dom works around or leaves alone. One has an upstream issue, linked below.
 
 - Vitest gives each file an empty module graph, and every environment pays for it. This is the limit on the happy-dom/native-dom wall-time ratio: 1.23-1.34x measured, and at most about 1.37-1.52x with native-dom's own cost at zero (1eb1fe0). A V8 code cache for the module runner's `vm.Script` would save an estimated 2-4%.
 - Vitest requests the warm-modules snapshot at a worker's first dependency fetch, which comes from the setup files, so the snapshot covers only their graph. Requesting it after the test file's entry would cover the test file's graph too.
 - Vitest's module runner keeps the whole fs module cache file of every evaluated module, source map included, for as long as the module is evaluated.
 - In vm pools, including `realmPool()`, each context reads the transformed text of every inlined module from disk again (`fetchModule` in `startVitestModuleRunner`), though the worker already shares the compiled script. On Element Web 83% of the reads and 84% of the bytes repeated what the same fork had read. A per-worker text map cut Element Web's instructions 7-10% and system time 25-31% under `realmPool()` but peak footprint only 1-2%, since a fork grows to its retirement share either way; on happy-dom's `vmForks` it cut wall 8-10% and peak 9-12% (`537cb8824`, `wip/perf-2-realm-workers:research/realm-workers/`, where the patch and an issue draft are).
-- Outside browser mode Vitest resolves the client optimizer's entries without the `module` main field, so a package without `exports` is bundled from its CommonJS main.
+- Outside browser mode Vitest resolves the client optimizer's entries without the `module` main field, so a package without `exports` is bundled from its CommonJS main ([vitest#12182](https://github.com/vitest-dev/vitest/issues/12182)).
 - Vitest gives an environment no way to add worker `execArgv`.
 - `populateGlobal` reading descriptors loads Node's undici in Vitest's own environments, about 15 ms per file. native-dom installs its globals itself and doesn't pay it.
 - Vitest 5's `fsModuleCache` key covers plugin names but not their output. This is documented behavior: a plugin whose output varies must call `defineCacheKeyGenerator`. `nativeDomBrowser()` adds its install (package directory, version and the Vitest browser dist it resolves) to the key.

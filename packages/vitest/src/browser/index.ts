@@ -105,14 +105,13 @@ export function clientConditions(conditions: readonly string[] = []): string[] {
   return unique([...conditions, "browser"]);
 }
 
-// TODO(vitest): link the upstream issue once it is filed.
-// Temporary workaround for a Vitest 5.1 bug: outside browser mode Vitest resolves with
-// `mainFields: []` and without the "module" condition (getDefaultResolveOptions), and the
-// client optimizer inherits that. @testing-library/dom has no exports field, so it is
-// pre-bundled from its CommonJS main, and an ESM bundle can't re-export a CommonJS module's
-// names: a pre-bundled package that does `export * from "@testing-library/dom"`
-// (@solidjs/testing-library) loses screen, waitFor and every query. Remove this when the
-// peer range's floor (>=5.0.0) is raised to a Vitest release with the fix
+// Temporary workaround for a Vitest 5.1 bug (https://github.com/vitest-dev/vitest/issues/12182):
+// outside browser mode Vitest resolves with `mainFields: []` and without the "module" condition
+// (getDefaultResolveOptions), and the client optimizer inherits that. @testing-library/dom has no
+// exports field, so it is pre-bundled from its CommonJS main, and an ESM bundle can't re-export a
+// CommonJS module's names: a pre-bundled package that does `export * from "@testing-library/dom"`
+// (@solidjs/testing-library) loses screen, waitFor and every query. Remove this when the peer
+// range's floor (>=5.0.0) is raised to a Vitest release with the fix
 // (docs/design/vitest-integration.md).
 const TESTING_LIBRARY_DOM = "@testing-library/dom";
 
