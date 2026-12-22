@@ -252,6 +252,30 @@ describe("node lifetime", () => {
     expect(kept.innerHTML).toBe("<i>kept</i><u></u>");
   });
 
+  it("lets a closed window's document go at the first collection", async () => {
+    let collected = false;
+    const registry = new FinalizationRegistry(() => {
+      collected = true;
+    });
+    (() => {
+      const window = new Window();
+      const { document } = window;
+      document.body.innerHTML = "<p><b>x</b></p>";
+      // A static list's pins are registered in a process-wide registry, which holds the
+      // document's TreeLinks until the list's cleanup runs.
+      expect(document.querySelectorAll("b")).toHaveLength(1);
+      window.close();
+      registry.register(document, 0);
+    })();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gc();
+    // One collection; the finalizer then needs a few turns to run.
+    for (let turn = 0; turn < 5 && !collected; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(collected).toBe(true);
+  });
+
   it("frees churn under one parent while a :has() rule waits for a style read", () => {
     const window = new Window({
       html: "<!DOCTYPE html><style>section:has(> p.x) { color: red }</style><div id=c></div>"

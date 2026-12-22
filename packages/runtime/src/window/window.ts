@@ -2816,7 +2816,12 @@ function freeRemovedTreesAfterClose(document: Document): void {
   if (native.freeAfterClose === undefined) {
     return;
   }
-  const sweep = (): void => document._sweepDetachedWrappers();
+  // Weakly: the process-wide registry of static lists' pins (`pinHolders`) holds the
+  // document's TreeLinks until a collected list's cleanup runs, so a strong reference here
+  // kept every closed window that made a static list, and with it a Jest context, through
+  // one more major GC (40 closed windows: 0 collected at the first forced GC, 39 with this).
+  const target = new WeakRef(document);
+  const sweep = (): void => target.deref()?._sweepDetachedWrappers();
   document._links.afterReleasePins = sweep;
   // Freeing first: a removed tree whose root has no wrapper reaches the sweep's list only
   // when a reclaim finds wrapped nodes in it.

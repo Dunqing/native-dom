@@ -173,7 +173,8 @@ export class TreeLinks {
   /**
    * Runs after each `releasePins` call once the document's window closed (`Window#close`
    * sets it): a closed document's detached trees have their wrappers grouped then, since
-   * the sweep that would group them waits for new wrappers that rarely come.
+   * the sweep that would group them waits for new wrappers that rarely come. It must not
+   * hold the document strongly: `pinHolders` holds TreeLinks until a list's cleanup runs.
    */
   afterReleasePins: (() => void) | null = null;
 
