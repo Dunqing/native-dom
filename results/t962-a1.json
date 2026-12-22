@@ -1,0 +1,27 @@
+{
+ "task": "t962",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 48ba911 on main (wip/perf-2-t962: t961's six commits rebased on main 1950207 with no conflicts, aeeb9d2..8aaa612, then 420e2f6 (a), b7fada1 and ce8782a (b), 48ba911 (c); main is still 1950207)",
+ "sha": "48ba911",
+ "wip_branch": "wip/perf-2-t962",
+ "data": "wip/perf-2-t962-data 6062d54, research/t962-probe/ (cases, Chromium 159 and native outputs, callgrind counts)",
+ "gate": "Passed on 48ba911: full AGENTS.md gate (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer), the native-core commands (clippy, napi release build, runtime build and test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack. /code-review medium: round 1 on 420e2f6..b7fada1 found 2 (fixed in ce8782a), round 2 on the fix found 1 (fixed in 48ba911), round 3 on ce8782a..48ba911: no important findings.",
+ "summary": [
+  "(a) 420e2f6: carry_over gave a rebuilt-but-clean cell its old shift after collapse::apply's check, and table_state didn't count it. Now a clean cell whose old layout has a shift lays out again (with the boxes it's in) when its row has left its table, and the shifts clean cells keep count toward table_state (48ba911 moved the check into a post-pass that runs only after a tree with shifts). Regression test cells_leaving_and_entering_a_table_match_a_full_layout fails before: 16 leave/enter pairs (DOM moves of cells, rows, row groups and the table, also into another table; table, row group, row and cell display changes; display:flex; border-collapse toggle; display:none ancestors) x cell content unchanged / rebuilt-but-clean (attribute) / changed, in the same relayout or the one before, each layout compared with a fresh LayoutEngine plus debug verify.",
+  "(b) b7fada1/ce8782a/48ba911: Taffy's measure skips a block child whose height is known and drops its baseline, so the cell fell back to its content's end. A baseline-aligned block-container cell whose measure has no baseline, and whose subtree has lines, a replaced box or a flex/grid/table container, is laid out once more without its shift to find it (table::laid_out_baseline, cold); its measure entry keeps the result; outside the table's own layout the cell's last layout is laid out again so a cached table layout keeps correct descendants. t961's f.txt: matches Chromium 159 except text-metric 1px offsets that also show without the fixed height; Arial cases (block, nested block, height:0, overflow:hidden, flex and grid items, empty block) match Chromium exactly (test a_cell_aligns_on_a_first_line_that_overflows_its_block, fails before). Never worse than main in the probes.",
+  "(c) callgrind, release bindings, t937's time.mjs plain 1,000-row table (3 ops, 9 layouts), base 8aaa612 (= 091d3c8 rebased on 1950207) vs 48ba911: table::compute 99,991,602 -> 99,881,739 (-0.11%), LayoutEngine::update 138,074,398 -> 137,933,545 (-0.10%). ce8782a had been +0.67% / +0.57%: borrowing the measure output in the cell loop made every cell copy it, and the carry_over check ran per box.",
+  "Mantine with --layout, monitor-native-dom harness 76cb650, release bindings, one run each: main 1950207 and head 48ba911 both 14,570 passed, 269 failed, 2,436 skipped of 17,275, the same 269 failing tests: no new failures."
+ ],
+ "known_gaps": [
+  "A cell whose fixed-height first block hides its line while a later block has one aligns on the later line (k.txt case 4: span y 16, Chromium 18, main 6): the measure has a baseline, so no extra layout runs.",
+  "The review's measure-then-cached-table-layout scenario for the extra layout has no repro (tried flex, grid, block, inline-block, abspos and float parents on b7fada1 too): the restore in laid_out_baseline covers it by construction, with no regression test.",
+  "Cells that pass the subtree check but give no baseline (e.g. an empty flex container, out-of-flow text) get the extra layout once per measured width.",
+  "Measurement screen and wall-time timing not run (instruction counts only); t937's span-grid follow-up and the anonymous-cell half edges remain as t937 recorded."
+ ],
+ "gotchas": [
+  "Running the gate in the checkout you edit voids it: run it in its own worktree or edit nothing until it ends.",
+  "Passing &LayoutOutput (even to a cold, non-inlined function) from table::compute's cell loop costs every cell a copy of the output (~25 instructions per cell); pass scalars.",
+  "callgrind on /opt/node22/bin/node is deterministic to ~100 instructions between runs here, so one run per side is enough to compare builds."
+ ]
+}
