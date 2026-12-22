@@ -1,0 +1,285 @@
+diff --git a/packages/native-core/src/napi/style.rs b/packages/native-core/src/napi/style.rs
+index 6cb994d..6cc9ea2 100644
+--- a/packages/native-core/src/napi/style.rs
++++ b/packages/native-core/src/napi/style.rs
+@@ -486,6 +486,7 @@ impl NativeDocument {
+         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+     ) -> Result<Option<JsString>> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
+@@ -508,6 +509,7 @@ impl NativeDocument {
+         height: f64,
+     ) -> Result<Option<String>> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
+@@ -526,6 +528,7 @@ impl NativeDocument {
+         basis: f64,
+     ) -> Result<Option<f64>> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
+@@ -547,6 +550,7 @@ impl NativeDocument {
+         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+     ) -> Result<Option<JsString>> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
+@@ -578,6 +582,7 @@ impl NativeDocument {
+         flags: u32,
+     ) -> Result<bool> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(true);
+         };
+@@ -604,6 +609,7 @@ impl NativeDocument {
+         pseudo: Option<String>,
+     ) -> Result<Option<Vec<String>>> {
+         let id = decode_node_id(element_id)?;
++        let _research = crate::stylo::research::ReadGuard::new(id);
+         let Some((engine, store)) = self.flushed_stylo(version) else {
+             return Ok(None);
+         };
+@@ -624,6 +630,9 @@ impl NativeDocument {
+                 e.stats.restyles as f64,
+                 e.stats.slot_assignments as f64,
+             ]
++            .into_iter()
++            .chain(crate::stylo::research::RC.iter().map(|c| c.load(std::sync::atomic::Ordering::Relaxed) as f64))
++            .collect()
+         })
+     }
+ }
+diff --git a/packages/native-core/src/stylo/engine/mod.rs b/packages/native-core/src/stylo/engine/mod.rs
+index 5f876f0..ae41ccf 100644
+--- a/packages/native-core/src/stylo/engine/mod.rs
++++ b/packages/native-core/src/stylo/engine/mod.rs
+@@ -30,6 +30,7 @@ use style::traversal_flags::TraversalFlags;
+ use style::Atom;
+ 
+ pub(super) mod animation;
++pub mod research;
+ mod invalidation;
+ mod sync;
+ mod values;
+@@ -140,6 +141,7 @@ pub struct StyleEngine {
+     /// Parents whose direct `Entry` child/sibling pointers need refreshing before traversal.
+     pub(super) relink_parents: Vec<NodeId>,
+     pub stats: EngineStats,
++    research_pending: std::collections::HashMap<NodeId, u64>,
+ }
+ 
+ #[derive(Default, Clone, Copy, Debug)]
+@@ -350,6 +352,7 @@ impl StyleEngine {
+             change_scratch: Vec::new(),
+             relink_parents: Vec::new(),
+             stats: EngineStats::default(),
++            research_pending: Default::default(),
+         }
+     }
+ 
+@@ -603,7 +606,23 @@ impl StyleEngine {
+ 
+     /// Brings styles up to date with the store: re-syncs the nodes its style log names
+     /// (or the whole document when the log cannot be trusted) and runs Stylo.
+-    pub fn flush(&mut self, store: &mut DocumentStore, _version: f64) {
++    pub fn flush(&mut self, store: &mut DocumentStore, version: f64) {
++        self.flush_inner(store, version);
++        let chain = research::READ.with(|r| r.get()).map(|id| {
++            let mut chain = vec![id];
++            let mut cur = id;
++            while let Some(p) = self.flat_tree_parent(store, cur) {
++                chain.push(p);
++                cur = p;
++            }
++            chain
++        });
++        let mut pending = std::mem::take(&mut self.research_pending);
++        research::simulate(&mut pending, chain.as_deref(), |id| is_connected(store, id));
++        self.research_pending = pending;
++    }
++
++    fn flush_inner(&mut self, store: &mut DocumentStore, _version: f64) {
+         // The log's buffer and `change_scratch` swap places each flush, so neither
+         // side allocates once both have grown.
+         let mut changes = std::mem::replace(
+diff --git a/packages/native-core/src/stylo/engine/research.rs b/packages/native-core/src/stylo/engine/research.rs
+new file mode 100644
+index 0000000..f01a2a9
+--- /dev/null
++++ b/packages/native-core/src/stylo/engine/research.rs
+@@ -0,0 +1,132 @@
++//! RESEARCH t905: replays each flush under an on-demand model, where a read restyles
++//! only its element and flat-tree ancestors and every other restyle waits until a read
++//! needs it or a flush that needs every style (frames, layout, animation listing) runs.
++use crate::NodeId;
++use std::cell::{Cell, RefCell};
++use std::collections::HashMap;
++use std::sync::atomic::{AtomicU64, Ordering};
++
++pub static RC: [AtomicU64; 24] = [const { AtomicU64::new(0) }; 24];
++pub fn rc(i: usize, n: u64) {
++    RC[i].fetch_add(n, Ordering::Relaxed);
++}
++
++thread_local! {
++    pub static READ: Cell<Option<NodeId>> = const { Cell::new(None) };
++    pub static RESTYLED: RefCell<Vec<(NodeId, u64)>> = const { RefCell::new(Vec::new()) };
++}
++
++pub struct ReadGuard;
++impl ReadGuard {
++    pub fn new(id: NodeId) -> Self {
++        READ.with(|r| r.set(Some(id)));
++        ReadGuard
++    }
++}
++impl Drop for ReadGuard {
++    fn drop(&mut self) {
++        READ.with(|r| r.set(None));
++    }
++}
++
++pub fn record(id: NodeId, ns: u64) {
++    RESTYLED.with(|r| r.borrow_mut().push((id, ns)));
++}
++
++// Counters:
++// 0 flushes simulated, 1 of them read-triggered, 2 not read-triggered
++// 3/4 full-world restyles n/ns, 5/6 of them in read flushes
++// 7/8 lazy: restyled in the read's own chain at the read
++// 9/10 lazy: pending, needed later by a read's chain
++// 11/12 lazy: pending, styled by a flush that needs every style
++// 13/14 merged: pending restyle superseded by a later full-world restyle
++// 15/16 removed: pending element disconnected before any need
++// 17/18 gauge: pending now (n/ns)
++// 19/20 lazy: restyles in non-read flushes (paid in both worlds)
++// 21 reads whose chain held a pending element, 22 read flushes with deferred restyles
++pub fn simulate(
++    pending: &mut HashMap<NodeId, u64>,
++    chain: Option<&[NodeId]>,
++    connected: impl Fn(NodeId) -> bool,
++) {
++    let restyled = RESTYLED.with(|r| std::mem::take(&mut *r.borrow_mut()));
++    rc(0, 1);
++    // Pending elements that left the document are never needed.
++    if !pending.is_empty() {
++        let gone: Vec<NodeId> = pending.keys().copied().filter(|id| !connected(*id)).collect();
++        for id in gone {
++            let ns = pending.remove(&id).unwrap();
++            rc(15, 1);
++            rc(16, ns);
++            RC[17].fetch_sub(1, Ordering::Relaxed);
++            RC[18].fetch_sub(ns, Ordering::Relaxed);
++        }
++    }
++    for &(_, ns) in &restyled {
++        rc(3, 1);
++        rc(4, ns);
++    }
++    match chain {
++        None => {
++            rc(2, 1);
++            for &(id, ns) in &restyled {
++                rc(19, 1);
++                rc(20, ns);
++                if let Some(old) = pending.remove(&id) {
++                    rc(13, 1);
++                    rc(14, old);
++                    RC[17].fetch_sub(1, Ordering::Relaxed);
++                    RC[18].fetch_sub(old, Ordering::Relaxed);
++                }
++            }
++            for (_, ns) in pending.drain() {
++                rc(11, 1);
++                rc(12, ns);
++                RC[17].fetch_sub(1, Ordering::Relaxed);
++                RC[18].fetch_sub(ns, Ordering::Relaxed);
++            }
++        }
++        Some(chain) => {
++            rc(1, 1);
++            let mut deferred = false;
++            for &(id, ns) in &restyled {
++                rc(5, 1);
++                rc(6, ns);
++                if let Some(old) = pending.remove(&id) {
++                    rc(13, 1);
++                    rc(14, old);
++                    RC[17].fetch_sub(1, Ordering::Relaxed);
++                    RC[18].fetch_sub(old, Ordering::Relaxed);
++                }
++                if chain.contains(&id) {
++                    rc(7, 1);
++                    rc(8, ns);
++                } else {
++                    deferred = true;
++                    pending.insert(id, ns);
++                    rc(17, 1);
++                    rc(18, ns);
++                }
++            }
++            if deferred {
++                rc(22, 1);
++            }
++            let mut hit = false;
++            for id in chain {
++                if restyled.iter().any(|(r, _)| r == id) {
++                    continue;
++                }
++                if let Some(ns) = pending.remove(id) {
++                    hit = true;
++                    rc(9, 1);
++                    rc(10, ns);
++                    RC[17].fetch_sub(1, Ordering::Relaxed);
++                    RC[18].fetch_sub(ns, Ordering::Relaxed);
++                }
++            }
++            if hit {
++                rc(21, 1);
++            }
++        }
++    }
++}
+diff --git a/packages/native-core/src/stylo/mod.rs b/packages/native-core/src/stylo/mod.rs
+index a9552f7..6d6598c 100644
+--- a/packages/native-core/src/stylo/mod.rs
++++ b/packages/native-core/src/stylo/mod.rs
+@@ -35,6 +35,7 @@ pub use css_animations::{CssAnimationControl, CssAnimationState};
+ 
+ pub use effects::ActiveEffect;
+ pub use engine::StyleEngine;
++pub use engine::research;
+ pub use layout_changes::LayoutChanges;
+ #[cfg(test)]
+ pub use media::set_prefers_reduced_motion;
+diff --git a/packages/native-core/src/stylo/traversal.rs b/packages/native-core/src/stylo/traversal.rs
+index c89328d..427e333 100644
+--- a/packages/native-core/src/stylo/traversal.rs
++++ b/packages/native-core/src/stylo/traversal.rs
+@@ -168,7 +168,15 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+             {
+                 data.styles = Default::default();
+             }
++            let research_kind = data.restyle_kind(context.shared).is_some();
++            let research_t = std::time::Instant::now();
+             recalc_style_at(self, context, el, &mut data, note_child);
++            if research_kind {
++                crate::stylo::engine::research::record(
++                    el.0.id,
++                    research_t.elapsed().as_nanos() as u64,
++                );
++            }
+             if entering
+                 && !el.shared().containers.borrow().is_empty()
+                 && data.styles.primary().get_ui().specifies_transitions()
