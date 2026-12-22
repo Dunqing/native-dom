@@ -162,7 +162,7 @@ pub(crate) fn compute(
         sections,
     } = Grid::of(&pass.engine.boxes, &children);
     let captions = Captions::of(pass, &children);
-    if rows.is_empty() && groups.is_empty() && has_anonymous_cell(pass, &children) {
+    if rows.is_empty() && groups.is_empty() && has_anonymous_cell(&pass.engine.boxes, &children) {
         return anonymous_cell(pass, table, inputs, &captions);
     }
 
@@ -1052,10 +1052,10 @@ pub(crate) fn inline_content_inputs(
 /// anonymous cell: an in-flow child that isn't a cell, caption or column, with no cell or
 /// column among them. Cells without a row keep their old layout (see
 /// `docs/design/layout-precision.md`).
-fn has_anonymous_cell(pass: &LayoutPass<'_>, children: &[u32]) -> bool {
+pub(super) fn has_anonymous_cell(boxes: &[LBox], children: &[u32]) -> bool {
     let mut any = false;
     for &child in children {
-        let b = pass.lbox(node(child));
+        let b = &boxes[child as usize];
         match b.style.clone_display() {
             Display::TableCell | Display::TableColumn | Display::TableColumnGroup => return false,
             Display::TableCaption => {}
