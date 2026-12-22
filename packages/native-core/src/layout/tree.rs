@@ -60,8 +60,9 @@ pub(crate) struct LayoutPass<'a> {
     /// out claimed; they are hoisted to that context's root, which owns their geometry.
     pub span_hoisted: Vec<NodeId>,
     /// The row flex containers being laid out, innermost last, with whether each has a
-    /// definite cross size its stretched items take ([`stretch_measure_without_definite_height`]).
-    pub flex_rows: Vec<(NodeId, bool)>,
+    /// definite cross size its stretched items take ([`stretch_measure_without_definite_height`])
+    /// and its definite inner width, if any ([`super::replaced::flex_basis_fill_width`]).
+    pub flex_rows: Vec<(NodeId, bool, Option<f32>)>,
 }
 
 pub(crate) type BoxStyle<'a> = TaffyStyloStyle<&'a ComputedValues>;
@@ -160,7 +161,42 @@ impl LayoutPass<'_> {
                             .maybe_resolve(inputs.parent_size.height, resolve_calc)
                             .is_some());
                 if row {
-                    self.flex_rows.push((node, definite));
+                    use taffy::ResolveOrZero as _;
+                    let pb = (style
+                        .padding()
+                        .resolve_or_zero(inputs.parent_size.width, resolve_calc)
+                        + style
+                            .border()
+                            .resolve_or_zero(inputs.parent_size.width, resolve_calc))
+                    .horizontal_axis_sum();
+                    let inner_width = inputs
+                        .known_dimensions
+                        .width
+                        .or_else(|| {
+                            // The border-box width from `width`, clamped by `min-width` and
+                            // `max-width`, as Taffy sizes the container.
+                            let parent = inputs.parent_size.width;
+                            let border_box = |w: Option<f32>| {
+                                w.map(|w| match style.box_sizing() {
+                                    taffy::BoxSizing::ContentBox => w + pb,
+                                    taffy::BoxSizing::BorderBox => w,
+                                })
+                            };
+                            let width =
+                                border_box(style.size().width.maybe_resolve(parent, resolve_calc))?;
+                            let min = border_box(
+                                style.min_size().width.maybe_resolve(parent, resolve_calc),
+                            );
+                            let max = border_box(
+                                style.max_size().width.maybe_resolve(parent, resolve_calc),
+                            );
+                            Some(taffy::MaybeMath::maybe_max(
+                                taffy::MaybeMath::maybe_min(width, max),
+                                min,
+                            ))
+                        })
+                        .map(|w| (w - pb).max(0.0));
+                    self.flex_rows.push((node, definite, inner_width));
                 }
                 let output = compute_flexbox_layout(self, node, inputs);
                 if row {
@@ -451,7 +487,7 @@ fn stretch_measure_without_definite_height(
         return inputs;
     }
     let b = tree.lbox(node);
-    let Some(&(parent, definite)) = tree.flex_rows.last() else {
+    let Some(&(parent, definite, _)) = tree.flex_rows.last() else {
         return inputs;
     };
     if definite || b.out_of_flow || usize::from(parent) != b.parent as usize {

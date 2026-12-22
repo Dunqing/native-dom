@@ -1019,6 +1019,11 @@ pub(crate) fn compute(
     let mut content = pass.lbox_mut(node).inline.take().expect("inline content");
     let mut measured = vec![Measured::default(); content.atoms.len()];
     let percent_basis = child_inputs.parent_size.width;
+    // While this box sizes itself to its content, ratio-only replaced atoms contribute
+    // nothing to its width and are then laid out in the width it takes.
+    let shrink_to_fit =
+        known_dimensions.width.is_none() && matches!(available.width, AvailableSpace::Definite(_));
+    let mut fill_atoms: Vec<usize> = Vec::new();
     for (index, atom) in content.atoms.iter().enumerate() {
         let m = &mut measured[index];
         match atom.kind {
@@ -1043,7 +1048,11 @@ pub(crate) fn compute(
                     style::values::specified::box_::DisplayInside::Flow
                         | style::values::specified::box_::DisplayInside::FlowRoot
                 );
-                let box_inputs = atomic_inputs(width_style, margin, child_inputs);
+                let mut box_inputs = atomic_inputs(width_style, margin, child_inputs);
+                if shrink_to_fit && fills_line(pass, child) {
+                    box_inputs.available_space.width = AvailableSpace::MaxContent;
+                    fill_atoms.push(index);
+                }
                 let output = pass.compute_child_layout(child, box_inputs);
                 m.margin = margin;
                 m.advance = margin.left + margin.right + output.size.width;
@@ -1113,6 +1122,24 @@ pub(crate) fn compute(
             .maybe_clamp(node_min_size, node_max_size)
             .maybe_max(pb_sum.map(Some));
         return LayoutOutput::from_outer_size(size);
+    }
+
+    // The ratio-only atoms fill the width this box took.
+    let fill_inputs = LayoutInput {
+        available_space: Size {
+            width: AvailableSpace::Definite(width),
+            ..child_inputs.available_space
+        },
+        ..child_inputs
+    };
+    for &index in &fill_atoms {
+        let child = NodeId::from(content.atoms[index].target as usize);
+        let m = &mut measured[index];
+        let box_inputs = atomic_inputs(pass.style(child).size().width, m.margin, fill_inputs);
+        let output = pass.compute_child_layout(child, box_inputs);
+        m.advance = m.margin.left + m.margin.right + output.size.width;
+        m.height = m.margin.top + m.margin.bottom + output.size.height;
+        m.baseline = output.baselines.first.map(|b| m.margin.top + b);
     }
 
     let lines = break_lines(&content.atoms, &measured, width, false);
@@ -1495,7 +1522,12 @@ pub(crate) fn compute(
         for (child, location, _m, containing_span) in atomic_positions {
             let child_id = NodeId::from(child as usize);
             let style = pass.style(child_id);
-            let box_inputs = atomic_inputs(style.size().width, _m.margin, child_inputs);
+            let fills = shrink_to_fit && fills_line(pass, child_id);
+            let box_inputs = atomic_inputs(
+                style.size().width,
+                _m.margin,
+                if fills { fill_inputs } else { child_inputs },
+            );
             let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
             let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
             let inset = relative_offset(&style, relative_basis);
@@ -1684,6 +1716,16 @@ fn relative_offset(style: &super::tree::BoxStyle<'_>, basis: Size<Option<f32>>) 
         x: left.or(right.map(|r| -r)).unwrap_or(0.0),
         y: top.or(bottom.map(|b| -b)).unwrap_or(0.0),
     }
+}
+
+/// Whether atomic inline `child` is a replaced box with a natural ratio and no natural size
+/// (an `<svg>` with only a viewBox) and an `auto` width: it has no min- or max-content
+/// width and fills the line's width (Chromium).
+fn fills_line(pass: &LayoutPass<'_>, child: NodeId) -> bool {
+    pass.lbox(child)
+        .replaced()
+        .is_some_and(super::replaced::is_ratio_only)
+        && pass.style(child).size().width.is_auto()
 }
 
 /// Layout inputs for an atomic inline, with sizing keywords on `width` resolved, as Blitz's
