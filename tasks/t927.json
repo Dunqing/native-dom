@@ -13,11 +13,12 @@
  "brief": "Land reviewed work on main. Read results/t923-a1.json, t924-a1.json, t925-a1.json, t926-a1.json. wip/perf-2-t926 holds t923 (2412850, e5fa35d), t925 and t926; take any fix commits t924 reports. If t924 reports a must-fix finding that is not fixed, write status `blocked` with it and don't land that commit. Include t902 only if results/t903-a1.json exists with its review done when you start: then also take t902 (9275a37) and t903's commits (wip/perf-2-t903), and read results/t902-a1.json and t903-a1.json; if t903 has an unfixed must-fix finding, leave t902 out and say so. User (2026-12-22, r22): \"yes, land the browser mode page with that change\". Rebase on the latest main, resolve the docs/design/vitest-integration.md overlap, run the AGENTS.md gate that covers the combined diff, push to main, then check CI on the pushed SHA. No separate review task.\n\nState at claim (r22 pass 55): wip/perf-2-t926 (head 4472ab4) holds 2412850, e5fa35d, 3b453bc (t925) and 4472ab4 (t926), on main 835859b. results/t903-a1.json does not exist, so t902 and t903 are NOT in this landing (t931 lands them later); don't wait for them. Run the full gate (all commands in AGENTS.md 'Gate') once on the final SHA, then one push. pnpm -w compat:happy-dom:upstream is not part of the gate; main 835859b already has 4 unexpected failures there (HTMLInputElement width/height). Then watch every run on the pushed SHA (CI, WPT, CodSpeed) to the end before writing the result, and report each run id and conclusion.",
  "model": null,
  "effort": "medium",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydY7gxBEWx61nfA4tXH",
  "attempts": 1,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"yes, land the browser mode page with that change\"",
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "note": "r22 pass 57: main 4472ab49; CI 51016033872, WPT 51016033825, CodSpeed 51016033852 success; authors Dunqing."
 }

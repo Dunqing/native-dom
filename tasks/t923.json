@@ -18,5 +18,5 @@
  "approval": null,
  "blocked_by": null,
  "archived": false,
- "note": "r22 pass 52: ready for review and the next landing, not on main: 2412850, e5fa35d on wip/perf-2-t923 (835859b base)."
+ "note": "r22 pass 57: on main via t927 (4472ab49; CI, WPT, CodSpeed success)."
 }
