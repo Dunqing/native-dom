@@ -1,0 +1,169 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19351568,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "be9a13d007d0cb393959b6deba939fe56318d2af",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "tanstack-react-query": {
+      "dir": "tanstack-query",
+      "commit": "635aad6a95b08dffc91ba1973c043b219f085cd6",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tanstack-react-query": {
+      "excludedFiles": 0,
+      "nativeDom": 0,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tanstack-react-query",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 8933.792617000001,
+      "peakPssMB": 496.7,
+      "peakProcessPssMB": 121.3,
+      "anonHugePagesAtPeakPssMB": 0,
+      "pssSamples": 18,
+      "tests": {
+        "passed": 447,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 447
+      },
+      "domVersion": "0.0.13",
+      "durationMs": 8250,
+      "transformMs": 1117.4596789999998,
+      "setupMs": 14746.492287,
+      "importMs": 908.938943000001,
+      "testsMs": 3283.791143,
+      "environmentMs": 1309.672783,
+      "nativeDomSetupCount": 24,
+      "nativeDomSetupMs": 268.542145,
+      "nativeDomPopulateGlobalMs": 142.24964799999998,
+      "nativeDomCreateWindowMs": 86.62828099999999,
+      "nativeDomHostCompatMs": 6.825343000000061,
+      "outputTail": "    at run (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:237:49)\n    at Object.start (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:305:9)\n    at Query.fetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/query.ts:947:13)\n    at QueryObserver.#executeFetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:489:71)\n    at QueryObserver.onSubscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:118:14)\n    at QueryObserver.subscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/subscribable.ts:34:10)\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/useBaseQuery.ts:115:22 {\n  [stack]: [Getter/Setter],\n  [message]: 'Simulated 500 error'\n}\n\nThe above error occurred in the <Component> component.\n\nReact will try to recreate this component tree from scratch using the error boundary you provided, ErrorBoundary.\n\n\nstderr | src/__tests__/useQuery.test.tsx > useQuery > should not retry on mount when throwOnError function returns true\nError: Simulated 500 error\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/__tests__/useQuery.test.tsx:6842:29\n    at Mock (file:///tmp/native-dom-realworld/tanstack-query/node_modules/.pnpm/vitest@5.0.5_@types+node@24.19.2_@vitest+coverage-istanbul@5.0.5_jsdom@27.4.0_supports-_3c98f9615479716002e668c5604f4196/node_modules/vitest/dist/chunks/spy.DDMXghXv.js:353:40)\n    at Object.fetchFn [as fn] (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/query.ts:800:14)\n    at run (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:237:49)\n    at Object.start (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/retryer.ts:305:9)\n    at Query.fetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/query.ts:947:13)\n    at QueryObserver.#executeFetch (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:489:71)\n    at QueryObserver.onSubscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/queryObserver.ts:118:14)\n    at QueryObserver.subscribe (/tmp/native-dom-realworld/tanstack-query/packages/query-core/src/subscribable.ts:34:10)\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/useBaseQuery.ts:115:22 {\n  [stack]: [Getter/Setter],\n  [message]: 'Simulated 500 error'\n}\n\nThe above error occurred in the <Component> component.\n\nReact will try to recreate this component tree from scratch using the error boundary you provided, ErrorBoundary.\n\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":31974,\"createWindowMs\":3.202814999999987,\"captureHostCompatMs\":0.1038610000000233,\"installHostCompatMs\":0.021930999999995038,\"populateGlobalMs\":5.6279150000000016,\"installEventTargetMs\":0.21339900000000966,\"totalMs\":10.110962999999998,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | src/__tests__/useSuspenseQueries.test.tsx > useSuspenseQueries > should handle duplicate query keys without infinite loops\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n\nstderr | src/__tests__/useSuspenseQueries.test.tsx > useSuspenseQueries > should handle duplicate query keys without infinite loops\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n[QueriesObserver]: Duplicate Queries found. This might result in unexpected behavior.\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":31981,\"createWindowMs\":3.2357820000000004,\"captureHostCompatMs\":0.10193399999999997,\"installHostCompatMs\":0.020206999999999198,\"populateGlobalMs\":4.333787999999998,\"installEventTargetMs\":0.19973600000000147,\"totalMs\":8.748342999999977,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":31983,\"createWindowMs\":3.1765620000000183,\"captureHostCompatMs\":0.1012540000000115,\"installHostCompatMs\":0.021474000000011984,\"populateGlobalMs\":5.87111299999998,\"installEventTargetMs\":0.24185800000000768,\"totalMs\":10.358233999999982,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":31995,\"createWindowMs\":3.296166999999997,\"captureHostCompatMs\":0.10294900000002372,\"installHostCompatMs\":0.02126000000001227,\"populateGlobalMs\":5.598407999999978,\"installEventTargetMs\":0.2431930000000193,\"totalMs\":10.170749,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | src/__tests__/QueryResetErrorBoundary.test.tsx > QueryErrorResetBoundary > useQuery > should refetch after error when staleTime is Infinity and previous data exists (#9728)\nError: Error 2\n    at /tmp/native-dom-realworld/tanstack-query/packages/react-query/src/__tests__/QueryResetErrorBoundary.test.tsx:697:17 {\n  [stack]: [Getter/Setter],\n  [message]: 'Error 2'\n}\n\nThe above error occurred in the <Page> component.\n\nReact will try to recreate this component tree from scratch using the error boundary you provided, ErrorBoundary.\n\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32002,\"createWindowMs\":3.2516389999999973,\"captureHostCompatMs\":0.13297999999998922,\"installHostCompatMs\":0.024008000000009133,\"populateGlobalMs\":4.3722020000000015,\"installEventTargetMs\":0.21641400000001454,\"totalMs\":8.879214000000019,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32009,\"createWindowMs\":3.132926999999995,\"captureHostCompatMs\":0.09718300000000113,\"installHostCompatMs\":0.023618999999996504,\"populateGlobalMs\":5.56873800000001,\"installEventTargetMs\":0.20899799999999402,\"totalMs\":9.951989000000012,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | src/__tests__/HydrationBoundary.test.tsx > React hydration > should not infinite loop when hydrating promises that resolve to errors\nA query that was dehydrated as pending ended up rejecting. [[\"promise\"]]: Error: Query failed; The error will be redacted in production builds\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32016,\"createWindowMs\":3.704839000000021,\"captureHostCompatMs\":0.23327800000001275,\"installHostCompatMs\":0.17450199999998972,\"populateGlobalMs\":2.1071270000000197,\"installEventTargetMs\":0.26111499999998955,\"totalMs\":10.215947999999997,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32023,\"createWindowMs\":3.3652600000000064,\"captureHostCompatMs\":0.765088999999989,\"installHostCompatMs\":0.031947999999999865,\"populateGlobalMs\":5.478145000000012,\"installEventTargetMs\":0.20445000000000846,\"totalMs\":10.680166999999983,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32030,\"createWindowMs\":3.321138000000019,\"captureHostCompatMs\":0.12001599999999257,\"installHostCompatMs\":0.02349399999999946,\"populateGlobalMs\":5.697484000000003,\"installEventTargetMs\":0.21129999999999427,\"totalMs\":10.291054000000003,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32037,\"createWindowMs\":3.2718930000000057,\"captureHostCompatMs\":0.906312000000014,\"installHostCompatMs\":0.05959899999999152,\"populateGlobalMs\":5.901442000000003,\"installEventTargetMs\":0.24413200000000757,\"totalMs\":11.336603999999994,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32044,\"createWindowMs\":3.446197000000012,\"captureHostCompatMs\":0.1137159999999966,\"installHostCompatMs\":0.023687999999992826,\"populateGlobalMs\":5.89875499999998,\"installEventTargetMs\":0.22030199999997535,\"totalMs\":10.720973999999998,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32051,\"createWindowMs\":3.178353999999999,\"captureHostCompatMs\":0.10023900000000197,\"installHostCompatMs\":0.023364999999998304,\"populateGlobalMs\":5.56308700000001,\"installEventTargetMs\":0.24641699999997968,\"totalMs\":9.987008999999986,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32058,\"createWindowMs\":3.2489109999999926,\"captureHostCompatMs\":0.10337499999999977,\"installHostCompatMs\":0.019761000000016793,\"populateGlobalMs\":4.858585000000005,\"installEventTargetMs\":0.23341599999997698,\"totalMs\":9.427655999999985,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32065,\"createWindowMs\":5.897060999999994,\"captureHostCompatMs\":1.7969680000000068,\"installHostCompatMs\":0.09981400000000917,\"populateGlobalMs\":11.089054999999973,\"installEventTargetMs\":0.21364099999999553,\"totalMs\":21.412492999999984,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32072,\"createWindowMs\":3.304795999999996,\"captureHostCompatMs\":0.09941200000000094,\"installHostCompatMs\":0.019607999999990966,\"populateGlobalMs\":5.766368,\"installEventTargetMs\":0.21537599999999202,\"totalMs\":10.335776999999993,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32079,\"createWindowMs\":3.242050000000006,\"captureHostCompatMs\":0.10891599999999357,\"installHostCompatMs\":0.02178499999999417,\"populateGlobalMs\":5.510875999999996,\"installEventTargetMs\":0.2486470000000054,\"totalMs\":10.067329999999998,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32086,\"createWindowMs\":3.2800029999999936,\"captureHostCompatMs\":0.10325599999998758,\"installHostCompatMs\":0.022709000000020296,\"populateGlobalMs\":4.70759799999999,\"installEventTargetMs\":0.3825290000000052,\"totalMs\":9.482918000000012,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32093,\"createWindowMs\":3.2768179999999916,\"captureHostCompatMs\":0.12133900000000608,\"installHostCompatMs\":0.02209799999999973,\"populateGlobalMs\":6.518692999999985,\"installEventTargetMs\":0.2528210000000115,\"totalMs\":11.214116000000018,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":32100,\"createWindowMs\":3.383414999999985,\"captureHostCompatMs\":0.11369100000001708,\"installHostCompatMs\":0.022183999999981552,\"populateGlobalMs\":5.612010999999995,\"installEventTargetMs\":0.2481469999999888,\"totalMs\":10.47188700000001,\"hostCompatKeys\":25,\"globalKeys\":613}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "tanstack-react-query\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 8933.792617000001,
+        "p95": 8933.792617000001,
+        "min": 8933.792617000001,
+        "max": 8933.792617000001
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 496.7,
+        "p95": 496.7,
+        "min": 496.7,
+        "max": 496.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 121.3,
+        "p95": 121.3,
+        "min": 121.3,
+        "max": 121.3
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 8250,
+        "p95": 8250,
+        "min": 8250,
+        "max": 8250
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 1309.672783,
+        "p95": 1309.672783,
+        "min": 1309.672783,
+        "max": 1309.672783
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 1117.4596789999998,
+        "p95": 1117.4596789999998,
+        "min": 1117.4596789999998,
+        "max": 1117.4596789999998
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 14746.492287,
+        "p95": 14746.492287,
+        "min": 14746.492287,
+        "max": 14746.492287
+      },
+      "importMs": {
+        "count": 1,
+        "median": 908.938943000001,
+        "p95": 908.938943000001,
+        "min": 908.938943000001,
+        "max": 908.938943000001
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 3283.791143,
+        "p95": 3283.791143,
+        "min": 3283.791143,
+        "max": 3283.791143
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 24,
+        "p95": 24,
+        "min": 24,
+        "max": 24
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 268.542145,
+        "p95": 268.542145,
+        "min": 268.542145,
+        "max": 268.542145
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 142.24964799999998,
+        "p95": 142.24964799999998,
+        "min": 142.24964799999998,
+        "max": 142.24964799999998
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 86.62828099999999,
+        "p95": 86.62828099999999,
+        "min": 86.62828099999999,
+        "max": 86.62828099999999
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 6.825343000000061,
+        "p95": 6.825343000000061,
+        "min": 6.825343000000061,
+        "max": 6.825343000000061
+      }
+    }
+  }
+}

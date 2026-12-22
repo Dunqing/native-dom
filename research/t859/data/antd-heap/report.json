@@ -1,0 +1,177 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19628736,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "be9a13d007d0cb393959b6deba939fe56318d2af",
+    "dirty": true,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "antd": {
+      "dir": "antd",
+      "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "antd": {
+      "excludedFiles": 0,
+      "nativeDom": 31,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--logHeapUsage",
+    "--reporter=verbose"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "antd",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 136341.216806,
+      "peakPssMB": 1298.9,
+      "peakProcessPssMB": 1252.8,
+      "anonHugePagesAtPeakPssMB": 56,
+      "pssSamples": 272,
+      "runnerArgs": [
+        "--logHeapUsage",
+        "--reporter=verbose"
+      ],
+      "tests": {
+        "passed": 1980,
+        "failed": 0,
+        "skipped": 31,
+        "todo": 0,
+        "total": 2011
+      },
+      "domVersion": "0.0.13",
+      "durationMs": 135460,
+      "transformMs": 23978.27580399959,
+      "setupMs": 202299.28020700024,
+      "importMs": 12061.525313000155,
+      "testsMs": 117384.40339700005,
+      "environmentMs": 14209.302518000088,
+      "nativeDomSetupCount": 202,
+      "nativeDomSetupMs": 2579.2286940000204,
+      "nativeDomPopulateGlobalMs": 980.1168089999921,
+      "nativeDomCreateWindowMs": 1109.746280000003,
+      "nativeDomHostCompatMs": 56.24505799979215,
+      "outputTail": "\nstderr | components/_util/__tests__/isPrimitive.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/reactNode.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/reactNode.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":3.2980720000050496,\"captureHostCompatMs\":0.18166699999710545,\"installHostCompatMs\":0.020850999979302287,\"populateGlobalMs\":1.769977000018116,\"installEventTargetMs\":0.2427330000209622,\"totalMs\":6.428809000004549,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/_util/__tests__/capitalize.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/capitalize.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":13.847340000007534,\"captureHostCompatMs\":0.2744539999985136,\"installHostCompatMs\":0.04535800000303425,\"populateGlobalMs\":7.149409999983618,\"installEventTargetMs\":0.47859800001606345,\"totalMs\":23.552670000004582,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":6.07303700002376,\"captureHostCompatMs\":3.458363999990979,\"installHostCompatMs\":0.09454600000753999,\"populateGlobalMs\":7.012569999991683,\"installEventTargetMs\":0.4681759999948554,\"totalMs\":18.69976599997608,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/theme/__tests__/util.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/theme/__tests__/util.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/easings.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/easings.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/convertToTooltipProps.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/convertToTooltipProps.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":5.047628000000259,\"captureHostCompatMs\":0.22529999999096617,\"installHostCompatMs\":0.040517999994335696,\"populateGlobalMs\":3.526456000021426,\"installEventTargetMs\":0.48290600001928397,\"totalMs\":10.791457000013907,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":3.4898300000058953,\"captureHostCompatMs\":0.11530399997718632,\"installHostCompatMs\":0.021716999995987862,\"populateGlobalMs\":4.148707000014838,\"installEventTargetMs\":0.30887099998653866,\"totalMs\":9.15505500001018,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":10.861139999993611,\"captureHostCompatMs\":2.3992900000012014,\"installHostCompatMs\":0.09222200000658631,\"populateGlobalMs\":5.919980000006035,\"installEventTargetMs\":0.35170699999434873,\"totalMs\":20.928273999976227,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/table/__tests__/Table.filterData.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/table/__tests__/Table.filterData.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/motion.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/motion.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/normalizeIcon.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/normalizeIcon.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":6.302384999988135,\"captureHostCompatMs\":0.17567799999960698,\"installHostCompatMs\":0.02966000000014901,\"populateGlobalMs\":6.339372999995248,\"installEventTargetMs\":0.48830299999099225,\"totalMs\":14.758414999989327,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":4.411652000009781,\"captureHostCompatMs\":0.13515299998107366,\"installHostCompatMs\":0.028744999988703057,\"populateGlobalMs\":4.816059000004316,\"installEventTargetMs\":0.6009009999979753,\"totalMs\":12.690750000008848,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":19103,\"createWindowMs\":4.557868000003509,\"captureHostCompatMs\":0.17789500000071712,\"installHostCompatMs\":0.027392999996664003,\"populateGlobalMs\":4.529850000020815,\"installEventTargetMs\":0.4091339999868069,\"totalMs\":10.909247000003234,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/config-provider/__tests__/static.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/config-provider/__tests__/static.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/statusUtils.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/statusUtils.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/tree/__tests__/checkable-align-debug.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/tree/__tests__/checkable-align-debug.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "antd\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 136341.216806,
+        "p95": 136341.216806,
+        "min": 136341.216806,
+        "max": 136341.216806
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1298.9,
+        "p95": 1298.9,
+        "min": 1298.9,
+        "max": 1298.9
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1252.8,
+        "p95": 1252.8,
+        "min": 1252.8,
+        "max": 1252.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 135460,
+        "p95": 135460,
+        "min": 135460,
+        "max": 135460
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 14209.302518000088,
+        "p95": 14209.302518000088,
+        "min": 14209.302518000088,
+        "max": 14209.302518000088
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 23978.27580399959,
+        "p95": 23978.27580399959,
+        "min": 23978.27580399959,
+        "max": 23978.27580399959
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 202299.28020700024,
+        "p95": 202299.28020700024,
+        "min": 202299.28020700024,
+        "max": 202299.28020700024
+      },
+      "importMs": {
+        "count": 1,
+        "median": 12061.525313000155,
+        "p95": 12061.525313000155,
+        "min": 12061.525313000155,
+        "max": 12061.525313000155
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 117384.40339700005,
+        "p95": 117384.40339700005,
+        "min": 117384.40339700005,
+        "max": 117384.40339700005
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 202,
+        "p95": 202,
+        "min": 202,
+        "max": 202
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 2579.2286940000204,
+        "p95": 2579.2286940000204,
+        "min": 2579.2286940000204,
+        "max": 2579.2286940000204
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 980.1168089999921,
+        "p95": 980.1168089999921,
+        "min": 980.1168089999921,
+        "max": 980.1168089999921
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 1109.746280000003,
+        "p95": 1109.746280000003,
+        "min": 1109.746280000003,
+        "max": 1109.746280000003
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 56.24505799979215,
+        "p95": 56.24505799979215,
+        "min": 56.24505799979215,
+        "max": 56.24505799979215
+      }
+    }
+  }
+}

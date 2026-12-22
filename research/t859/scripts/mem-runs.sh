@@ -5,7 +5,7 @@ set -u
 out=$1; rounds=$2; shift 2
 SAMPLER=/tmp/claude-0/s/615217142733/scratchpad/t859/scripts/mem-sampler.cjs
 cd /home/user/monitor-native-dom
-for r in $(seq 0 $((rounds-1))); do
+for r in $(seq ${START:-0} $((rounds-1))); do
   for spec in "$@"; do
     IFS=: read -r suite doms pool <<<"$spec"
     IFS=, read -ra list <<<"$doms"

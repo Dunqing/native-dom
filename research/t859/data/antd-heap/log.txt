@@ -1,0 +1,7 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.7 MB, release, stylo+layout, layout off, be9a13d007 dirty)
+
+antd [native-dom]
+  31 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=1980/2011 wall=136.34s peakPss=1299MB peakProcPss=1253MB anonHugeAtPeak=56MB duration=135.46s env=14.21s transform=23.98s setup=202.30s import=12.06s tests=117.38s ndSetups=202 ndSetup=2.58s ndPopulate=980ms rtProfiles=- rtWrappers=-
+JSON report written to /tmp/claude-0/s/615217142733/scratchpad/t859/data/antd-heap/report.json
+exit=0

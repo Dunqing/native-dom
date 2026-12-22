@@ -1,0 +1,13 @@
+antd-happy-dom-r1                        0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |  2172  260 anon  2090 mi  30.0 rust   0.0 brk  19.5 code  40.1 | threads 201 v8 sum 2339
+antd-jsdom-r1                            0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |  1196  101 anon  1121 mi  28.0 rust   0.0 brk  12.6 code  40.1 | threads 202 v8 sum 2605
+antd-native-dom-r1                       0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |  1293   93 anon     0 mi   0.0 rust   0.0 brk   0.0 code   0.0 | threads 202 v8 sum 2042
+mantine-jsdom-r1                        26 |                     650   543   0.0   9.6   8.3  69.7   15.6 |   697  636   0.0 |    87   58 anon     0 mi   0.0 rust   0.0 brk   0.0 code   0.0
+mantine-native-dom-r1                    9 |                     674   523   2.8  17.7  12.6  70.8   18.1 |   748  505  53.7 |    97   61 anon    70 mi   4.0 rust   0.0 brk   8.3 code  14.4
+tanstack-react-query-happy-dom-r1       24 |                     115    93   0.0   0.0   4.8   6.4   10.4 |   125  100   0.0 |   131   59 anon    69 mi  30.0 rust   0.0 brk   9.0 code  23.6
+tanstack-react-query-jsdom-r1           24 |                     147   116   0.0   0.0   5.2   7.6   16.9 |   154  119   0.0 |   127   61 anon    70 mi  24.0 rust   0.0 brk   9.3 code  23.5
+tanstack-react-query-native-dom-r1      24 |                     117    84   0.0   3.8   7.1   4.9   16.4 |   134   92   0.2 |   122   58 anon    67 mi  22.0 rust   0.0 brk   9.0 code  23.6
+tanstack-react-query-native-dom-realm-r1   3 |                     289   249   0.4   4.8  12.2  13.1   13.8 |   351  304   0.4 |   131   62 anon    70 mi  30.0 rust   0.0 brk   7.2 code  23.6
+tldraw-editor-happy-dom-r1               0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |   466   72 anon   408 mi  22.0 rust   0.0 brk  10.6 code  25.6 | threads 62 v8 sum 3606 
+tldraw-editor-jsdom-r1                   0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |   588   80 anon   529 mi  22.0 rust   0.0 brk  11.6 code  25.8 | threads 62 v8 sum 6250 
+tldraw-editor-native-dom-r1              0 |                       0     0   0.0   0.0   0.0   0.0    0.0 | - |   445   69 anon   346 mi  46.0 rust   0.0 brk  10.4 code  42.5 | threads 61 v8 sum 2706 
+tldraw-editor-native-dom-realm-r1        3 |                     210   164   0.6   8.6  11.9  10.5   13.1 |   252  202   0.6 |   156   84 anon    94 mi  27.6 rust   0.0 brk   9.6 code  24.1
