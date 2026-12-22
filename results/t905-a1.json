@@ -1,0 +1,35 @@
+{
+  "task": "t905",
+  "attempt": 1,
+  "status": "blocked",
+  "finding": "negative",
+  "decision": "no-go at question 1: even a perfect on-demand read can't reach the go bar, so no prototype was built",
+  "plan": "land fcac64c on main (docs only: a 'Not done' entry in docs/design/incremental-restyle.md and a pointer in docs/design/performance.md). Don't start t907; t906 has no code to review (it can check the docs commit and research/t905/FINDINGS.md).",
+  "sha": {
+    "docs": "fcac64c (wip/perf-2-t905, on main 1e67b41)",
+    "research": "413232f (wip/perf-2-t905, under fcac64c: research/t905/FINDINGS.md, data/, scripts/, patches/on-demand-replay-counters.diff); not for main"
+  },
+  "measured_at": "18b724b plus the replay counters; release binding 19.4 MB; Node 22.24.0; monitor-native-dom 4544c97; 4 vCPU / 15 GiB cloud container; one run per suite, pass counts antd 1980/2011, Mantine 14839/17275",
+  "numbers": {
+    "antd": "108,391 restyles, 2.30 s CPU per run (149.3 s wall). On-demand model pays 0.83 s: read chain 0.48 s, later reads 0.15 s, frame/layout flushes 0.03 s, non-read flushes 0.17 s. Never paid: removed before any read 91,554 (1.23 s), merged 0.21 s, still pending 0.03 s. Upper bound of the saving 1.47 s CPU, about 1% of wall even if all on the critical path.",
+    "mantine": "164,747 restyles, 1.22 s CPU over 12 Jest workers (176.5 s wall). Saving upper bound 0.57 s, 0.3% of wall.",
+    "a_a": "not run: the bound is below the bar regardless. t860's 10-round antd timing moved -3.1% with A/A +0.5% and was still a tie, so 3% beyond A/A needs well over 4.5 s."
+  },
+  "go_no_go": {
+    "antd_wall_3pct_beyond_aa": "no: upper bound ~1% (1.47 s CPU of a 149 s run)",
+    "no_suite_slower_or_more_memory": "not measured (no prototype)",
+    "check_mode_no_mismatch": "not run (no prototype)"
+  },
+  "gate": "docs only: pnpm -w fmt and pnpm -w docs:links pass on fcac64c (720 links, none broken). No code change for main, so no /code-review.",
+  "summary": [
+    "Q1: replayed every flush of one run with reads styling only their element and flat-tree ancestors; other restyles wait for a later read or a frame/layout/getAnimations flush. Most deferred work is never needed (tests render, read one element, unmount), but antd's restyles total only 2.30 s CPU per run, so the ceiling is 1.47 s, about 1% of wall. Mantine: 0.57 s, 0.3%.",
+    "Q2 (recorded for later): reads would need Stylo's snapshot invalidation run before the traversal (it runs in note_children), styling the path from the first dirty ancestor while keeping others' dirty bits, full flushes for sheet changes (~1,000 per antd run), queried containers and frames, and no deferral of restyles that start transitions or CSS animations (antd's motion classes start animations on first style), which would shrink the saving further.",
+    "The model is an upper bound: free exact invalidation, and it defers restyles a correct version couldn't."
+  ],
+  "gotchas": [
+    "a681ecc conflicts with main's landed version (1e67b41, review changes in stylo/dom.rs): skip it when rebasing.",
+    "antd's three style read methods take 3.2 s per run on this machine (6,559 calls), not the 17.7% of test time performance.md quotes from t859's profile; the restyles inside them total 2.30 s.",
+    "git stash fails on a file added with git add -N ('not uptodate'); save a diff and restore instead."
+  ],
+  "wip_branch": "wip/perf-2-t905"
+}
