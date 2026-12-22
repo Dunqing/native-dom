@@ -13,11 +13,11 @@
  "effort": "medium",
  "note": "r22 pass 73: does not wait for t943 unless the commits need t936; r22 pass 81: review rule added; before starting it, queue a review of any reviewer-written fix that isn't small and add it to depends_on; r22 pass 83: does not depend on t936",
  "model": null,
- "status": "todo",
+ "status": "blocked",
  "session": null,
  "attempts": 0,
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
- "blocked_by": null,
+ "blocked_by": "t953",
  "archived": false
 }

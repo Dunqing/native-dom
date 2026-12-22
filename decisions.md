@@ -1377,3 +1377,7 @@ Coordinator's instruction (not a user quote). t961 reviews 44ffb59 and 091d3c8 o
 ## 2026-12-22 ~13:45 UTC (r22 pass 83): OPEN, the second table task and v0.0.15
 
 Not decided. t961 found a must-fix in 091d3c8 (a clean cell keeps a stale vertical-align shift after its row leaves the table; a baseline cell overflowing a fixed-height box is also worse than main). The coordinator asked the user whether to leave it out of v0.0.15 (the coordinator recommends this) or fix it first. No answer yet: nothing is fixed, landed or postponed.
+
+## 2026-12-22 ~14:50 UTC (r22 pass 86): OPEN, pre-release tests now; float fix and second table task to v0.0.16
+
+Not decided. The coordinator asked the user whether to start the pre-release tests (t944-t946) on main 1950207 now and leave the float fix (t935/t954) and the second table task (t936/t961) for v0.0.16. The coordinator recommends yes to both. t953 found no must-fix in 14f32ac, but it costs +3.3% layout instructions on a block-only page without floats and +4.3% with one. No answer yet: nothing is started, landed, fixed or postponed.
