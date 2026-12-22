@@ -19,6 +19,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
- "note": "r22 pass 73: started on e8e8ec0 (declared files overlap t936 in layout/); review t953, landing t954; r22 pass 83: blocked only on landing (d7838db on e8e8ec0); review t953, landing t954, neither needs t936"
+ "archived": true,
+ "note": "r22 pass 73: started on e8e8ec0 (declared files overlap t936 in layout/); review t953, landing t954; r22 pass 83: blocked only on landing (d7838db on e8e8ec0); review t953, landing t954, neither needs t936; r22 pass 85: archived (idle 30 min+, no unpushed work)"
 }
