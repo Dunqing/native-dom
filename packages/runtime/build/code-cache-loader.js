@@ -195,20 +195,27 @@ function findCache(directory, hash) {
 //       (local.set $c (i64.const 0xa4093822299f31d0))
 //       (local.set $d (i64.const 0x082efa98ec4e6c89))
 //       (loop $step
-//         (local.set $a (i64.mul (i64.xor (local.get $a) (i64.load offset=0 align=1 (local.get $p)))
-//           (i64.const 0x9e3779b97f4a7c15)))
-//         ;; $b, $c and $d likewise at offsets 8, 16 and 24, times 0xc2b2ae3d27d4eb4f,
-//         ;; 0x165667b19e3779f9 and 0xd6e8feb86659fd93
+//         (local.set $a (i64.xor (local.get $a) (i64.load offset=0 align=1 (local.get $p))))
+//         (local.set $a (i64.xor (local.get $a) (i64.shl (local.get $a) (i64.const 13))))
+//         (local.set $a (i64.xor (local.get $a) (i64.shr_u (local.get $a) (i64.const 7))))
+//         (local.set $a (i64.xor (local.get $a) (i64.shl (local.get $a) (i64.const 17))))
+//         ;; $b, $c and $d likewise at offsets 8, 16 and 24
 //         (br_if $step (i32.lt_u (local.tee $p (i32.add (local.get $p) (i32.const 32)))
 //           (local.get $end))))
 //       (i64.store offset=0 align=1 (local.get $end) (local.get $a))
 //       ;; $b, $c and $d at offsets 8, 16 and 24
 //     ))
 //
-// Each step is a bijection of a lane, so a change confined to one 8-byte word always changes the
-// digest; consecutive words go to different lanes.
+// Each step xors a word into its lane and applies xorshift64 (13, 7, 17), an invertible linear map
+// whose powers M^1 to M^(2^24) take no one-bit value to a one-bit value (t874 checked them all). So
+// a change confined to one 8-byte word always changes the digest, and so does any 2-bit error in a
+// file under 512 MiB, as with the CRC-32 it replaced. Multiply lanes, `(a ^ word) * odd`, missed
+// 2-bit errors: a flipped top bit stays the top bit through the multiply, and the lane's next word
+// cancels it (t874: 6 of 16,384 same-lane bit pairs). Reading and checking 1.1 MB in a fresh process
+// took 1.27 ms with xorshift, 1.26 ms with multiply lanes (an A/A pair differed by 0.01 ms) and
+// 3.29 ms with node:zlib (t874: medians of 60 interleaved runs, Node 22.24, 4 vCPUs).
 const digestWasm =
-  "AGFzbQEAAAABBwFgA39/fwACCAEBbQFtAgAAAwIBAAcFAQFoAAAKvAEBuQEBBH4gAq1C05GMrYjR2p8khSEDQsTmwZvgxeKMEyEEQtDj/MyihM6EpH8hBUKJ2bnijtO+lwghBgNAIAMgACkAAIVClfip+pe33puef34hAyAEIAApAAiFQs/W077Sx6vZQn4hBCAFIAApABCFQvnz3fGZ9pmrFn4hBSAGIAApABiFQpP757KG17/0Vn4hBiAAQSBqIgAgAUkNAAsgASADNwAAIAEgBDcACCABIAU3ABAgASAGNwAYCw==";
+  "AGFzbQEAAAABBwFgA39/fwACCAEBbQFtAgAAAwIBAAcFAQFoAAAK7wEB7AEBBH4gAq1C05GMrYjR2p8khSEDQsTmwZvgxeKMEyEEQtDj/MyihM6EpH8hBUKJ2bnijtO+lwghBgNAIAMgACkAAIUiAyADQg2GhSIDIANCB4iFIgMgA0IRhoUhAyAEIAApAAiFIgQgBEINhoUiBCAEQgeIhSIEIARCEYaFIQQgBSAAKQAQhSIFIAVCDYaFIgUgBUIHiIUiBSAFQhGGhSEFIAYgACkAGIUiBiAGQg2GhSIGIAZCB4iFIgYgBkIRhoUhBiAAQSBqIgAgAUkNAAsgASADNwAAIAEgBDcACCABIAU3ABAgASAGNwAYCw==";
 let digestModule;
 
 /** Zeroed memory for `size` bytes, the zero padding to a 32-byte step and the 32-byte digest. */

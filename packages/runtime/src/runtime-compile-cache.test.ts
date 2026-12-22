@@ -184,12 +184,22 @@ describe("runtime code cache", () => {
     expectRuns(run(), "damaged");
     expect(readFileSync(path).equals(damaged)).toBe(false);
 
+    // The header is two lines (magic, the key's material), then the digest line and the data.
+    const headerEnd = (buffer: Buffer) => buffer.indexOf(10, buffer.indexOf(10) + 1) + 1;
+    // The top bits of two words 32 bytes apart, in one lane of the digest. A multiply-xor digest
+    // (t873) missed this pair and loaded the damaged data.
+    const dataStart = headerEnd(good) + 65;
+    const twoBits = Buffer.from(good);
+    twoBits[dataStart + 32_007] ^= 0x80;
+    twoBits[dataStart + 32_039] ^= 0x80;
+    writeFileSync(path, twoBits);
+    expectRuns(run(), "two bits");
+    expect(readFileSync(path).equals(twoBits)).toBe(false);
+
     // A cache made under other V8 flags, under this key and with a valid digest: V8 rejects it.
     expectRuns(run({}, ["--no-lazy"]), "other flags");
     const otherFlags = cacheFiles().find((name) => name !== file)!;
     const foreign = readFileSync(join(cacheDir, otherFlags));
-    // The header is two lines (magic, the key's material), then the digest line and the data.
-    const headerEnd = (buffer: Buffer) => buffer.indexOf(10, buffer.indexOf(10) + 1) + 1;
     writeFileSync(
       path,
       Buffer.concat([good.subarray(0, headerEnd(good)), foreign.subarray(headerEnd(foreign))])
