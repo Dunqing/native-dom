@@ -1,0 +1,17 @@
+{
+ "task": "t942",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "4fb4487",
+ "wip_branch": "wip/perf-2-t942",
+ "gate": "On aee5e4d (3d0c091 alone, cherry-picked onto main 305a1f1): full AGENTS.md gate, native-core commands (clippy, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run) and release:packages:pack all passed. Pushed main 305a1f1..4fb4487; CI 51059230965, WPT 51059231175 and CodSpeed 51059230959 all succeeded on 4fb4487.",
+ "summary": [
+  "Landed aee5e4d = 3d0c091 (Stylo patch: ::before/::after animations restart after display: none) without 3b40b04. Its docs sentence describes only native-core behavior, so it went in unchanged.",
+  "4fb4487 records WPT gains with the runner (--folders=dom/nodes,html/semantics/forms --update-pass-counts --report=../../tmp/t942.json, release binding): 28 in image-width-height.html, 6 in CharacterData-surrogates.html, plus 1 the brief didn't name ('Child combinator' in dom/nodes/ParentNode-querySelector-xml-capitalization.window.js). 0 unexpected failures, 13116/15838 subtests in those folders.",
+  "report.json left untouched (the run wrote to tmp/ via --report)."
+ ],
+ "gotchas": [
+  "--report=<path> keeps report.json unchanged while --update-pass-counts still writes pass-counts.json.",
+  "The stop hook flags the .napi-rs-* temp files during a napi build as untracked; they aren't work to commit."
+ ]
+}
