@@ -1,0 +1,17 @@
+{
+  "task": "t877",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "755ab2b",
+  "gate": "Per AGENTS.md, after rebasing onto b90a068 (release: version bumps in Cargo.toml/Cargo.lock/package.json) and 896d90e (bench only). t857: cargo fmt --check, pnpm -w check (0 errors, 50 warnings), pnpm -w typecheck, runtime tests 1394/1394; after rebase onto 896d90e, typecheck + runtime tests again. t862/t863: pnpm -w check, typecheck, runtime tests 1396/1396 (no Rust change). t855: pnpm -w fmt, docs:links (719 links, none broken). All cherry-picks clean, author and committer Dunqing.",
+  "summary": [
+    "t857 (0b6ac1a, e984503) -> 249138b, b02410a on main. CI on b02410a: Workspace Node 22/24/26, Build, Measurement screen, Benchmarks all success.",
+    "t862/t863 (74a7477, 08f5b5d, a650ff7) -> a139437, 1a6d069, 540750f on main. CI on 540750f: all success.",
+    "t855 (39e3ae9) -> 755ab2b on main. CI on 755ab2b: all success.",
+    "Each push waited for the previous push's CI to finish, so every change has its own green workspace run. Not landed: 4248b5c and cf522e4 (research), as briefed."
+  ],
+  "gotchas": [
+    "main moved during the task (896d90e, CodSpeed rework, bench files only), so the first push was rejected; rebased and reran typecheck + runtime tests per the rebase rule."
+  ],
+  "wip_branch": "wip/perf-2-t877"
+}
