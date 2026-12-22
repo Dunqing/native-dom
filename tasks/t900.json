@@ -1,20 +1,20 @@
 {
- "id": "t900",
- "title": "Land t875 (stylesheet type selector case) after its review",
- "depends_on": [
-  "t876",
-  "t884"
- ],
- "files": [],
- "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main a681ecc (wip/perf-2-t875; results/t875-a1.json) plus any fix commits in the latest results/t876-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the full gate and the native-core commands, push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.\n\nWhile landing, fold in t876's nit (results/t876-a1.json): in packages/native-core/src/stylo/dom.rs the five-line html_local_name doc comment ('The store's name for an HTML element, ... store records.') sits above has_local_name_ignoring_case's own doc comment; move it to just above `pub(crate) fn html_local_name`. Put it in the landed commit or a small docs commit.",
- "model": null,
- "effort": "medium",
- "status": "landed",
- "session": "session_018ogydcJfMW7xZTjEJY6w4W",
- "attempts": 1,
- "wip_branch": null,
- "approval": null,
- "blocked_by": null,
- "archived": false,
- "sha": "1e67b41"
+  "id": "t900",
+  "title": "Land t875 (stylesheet type selector case) after its review",
+  "depends_on": [
+    "t876",
+    "t884"
+  ],
+  "files": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nLand on main a681ecc (wip/perf-2-t875; results/t875-a1.json) plus any fix commits in the latest results/t876-a*.json. If the review has a must-fix finding that isn't fixed there, don't land: report `blocked`. Rebase on the latest main, run the full gate and the native-core commands, push, and check CI, WPT and CodSpeed on the pushed head; a push that turns main red is yours to fix. Verified pushes to main need no approval; this is the coordinator's scheduled landing and overrides older hold text. Already reviewed: no new /code-review. Commits stay authored and committed by the user.\n\nWhile landing, fold in t876's nit (results/t876-a1.json): in packages/native-core/src/stylo/dom.rs the five-line html_local_name doc comment ('The store's name for an HTML element, ... store records.') sits above has_local_name_ignoring_case's own doc comment; move it to just above `pub(crate) fn html_local_name`. Put it in the landed commit or a small docs commit.",
+  "model": null,
+  "effort": "medium",
+  "status": "landed",
+  "session": "session_018ogydcJfMW7xZTjEJY6w4W",
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": true,
+  "sha": "1e67b41"
 }

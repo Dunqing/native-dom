@@ -1,0 +1,16 @@
+{
+  "id": "t915",
+  "title": "Profile n8n for CPU and memory",
+  "depends_on": [],
+  "files": [],
+  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nGoal: profile n8n (monitor-native-dom's largest suite, a Vue app) for CPU and memory under native-dom. Research only: no runtime change, no landing on any default branch. The user asked, quoted: \"profile only one, which one you want to pick?\"; the coordinator picked n8n.\n\nAttach Dunqing/monitor-native-dom (add_repo, access push), clone it and run `setup-repo <checkout-dir>`; its guide is docs/harness.md. Local runs only; never dispatch monitor-native-dom workflows. monitor gives n8n a timing-only plan, so its functions were not profiled there.\n\nFirst search results/ and decisions.md (and progress.md) for earlier n8n findings and repeat none of them. Known starting points, verify them: n8n's setup added a per-file unhandledRejection listener that retained each realm (t621, t627; native-dom removes such listeners since 00717fa); realm-mode timings of 951-961 s and 1027-1061 s with peak PSS 7.2-7.9 GB (t627, t663); native-dom own cost was measured once on 2ea2d75 (t520a; happy-dom's was lost); t553 found no gain from compile caching.\n\nRun: current native-dom main (record the SHA), release binding (confirm it), n8n's own config, the harness's Node requirement (docs/harness.md; note it in the result; vm pools need Node 24.9+). A full run takes about 29 minutes, so profile two or three of its 12 shards chosen to be representative, say why those, not the whole suite.\n\nReport: native-dom's own CPU (self and inclusive, JS and native) as a share of the shards' total CPU and of wall time; the top functions; per-file setup cost; peak PSS and what holds it. Compare with happy-dom or jsdom once if cheap.\n\nBar for a follow-up (set by the coordinator): a lead must plausibly save at least 3% of n8n's wall time or 5% of its peak PSS, with the arithmetic against the whole run shown (CPU seconds divided by parallel workers), as results/t905-a1.json and t906-a1.json did. List smaller leads in one line each, with no task. If nothing passes, say so plainly: that ends this performance round.\n\nPush scripts and data to wip/perf-2-t915 (native-dom). Propose follow-up tasks in your result; don't start them. Then write results/t915-a1.json on coord/perf-2 (\"landed\" with the research SHA, \"finding\": \"negative\" if nothing passes the bar), following the task-board-coordination worker brief steps 4 and 5 (retitle with a leading check mark, send_message the coordinator session_018ogydb1gd3Wk4qpWW2aKqq \"t915 <status>\"), and stop. If context grows well past 250k tokens, push and write status \"handoff\".",
+  "model": null,
+  "effort": "high",
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": "wip/perf-2-t915",
+  "approval": "User (2026-12-22, r22): \"profile only one, which one you want to pick?\", answering the coordinator's offer to profile n8n, Element Web and Mattermost",
+  "blocked_by": null,
+  "archived": false
+}

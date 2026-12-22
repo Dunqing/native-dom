@@ -18,5 +18,5 @@
   "wip_branch": "wip/perf-2-t885",
   "approval": "User (2026-12-22, r22): \"Add the four benchmarks\", answering \"Should I have the four CodSpeed benchmarks added (antd-style computed style, XML parsing, custom elements and a form flow)?\"",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
