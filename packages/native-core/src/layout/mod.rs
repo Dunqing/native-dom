@@ -86,9 +86,6 @@ pub(crate) struct LBox {
     pub fragments: Vec<Rect<f32>>,
     /// The fields few boxes use, allocated for the first one set.
     pub rare: Option<Box<Rare>>,
-    /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
-    /// own it is still one line tall, so the caret has somewhere to go.
-    pub line_if_empty: bool,
     /// A fieldset with a rendered legend among its children ([`fieldset`]), or that
     /// rendered legend. One field for the two, which no box is both, keeps `LBox` within
     /// its size budget (`box_sizes`).
@@ -105,6 +102,10 @@ pub(crate) struct LBox {
     /// from [`tree::item_min_width`]: the boxes [`tree::block_item_flags`] looks at. Set
     /// from the style when the box is built; a moved box keeps it, as its style is the same.
     pub block_item_candidate: bool,
+    /// A table's box (`display: table` or `inline-table`), which Taffy's grid and absolute
+    /// layout must not make narrower than its columns (`tree::set_unrounded_layout`). Set
+    /// when the box is built, so that the layout of other boxes doesn't read their style.
+    pub table: bool,
 }
 
 /// The fields of an [`LBox`] that few boxes use, behind one pointer: a box without them
@@ -138,6 +139,9 @@ pub(crate) struct Rare {
     /// in the box's `box-sizing` box, when it replaces the styled one
     /// ([`tree::item_min_width`]). Set before each block layout of the parent.
     pub item_min_width: Option<f32>,
+    /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
+    /// own it is still one line tall, so the caret has somewhere to go.
+    pub line_if_empty: bool,
 }
 
 impl Default for Rare {
@@ -154,6 +158,7 @@ impl Default for Rare {
             control_text: None,
             control_placeholder: None,
             item_min_width: None,
+            line_if_empty: false,
         }
     }
 }
@@ -197,6 +202,10 @@ impl LBox {
         self.rare.as_ref().and_then(|r| r.collapsed_border)
     }
 
+    pub(crate) fn line_if_empty(&self) -> bool {
+        self.rare.as_ref().is_some_and(|r| r.line_if_empty)
+    }
+
     pub(crate) fn cell_shift(&self) -> f32 {
         self.rare.as_ref().map_or(0.0, |r| r.cell_shift)
     }
@@ -213,6 +222,8 @@ impl LBox {
 
     fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
         let out_of_flow = style.clone_position().is_absolutely_positioned() && kind != Kind::Span;
+        let table = style.get_box().display.inside()
+            == style::values::specified::box_::DisplayInside::Table;
         Self {
             node,
             kind,
@@ -228,11 +239,11 @@ impl LBox {
             inline_root: NONE,
             fragments: Vec::new(),
             rare: None,
-            line_if_empty: false,
             fieldset: FieldsetRole::None,
             fixed: false,
             principal: false,
             block_item_candidate: false,
+            table,
         }
     }
 }

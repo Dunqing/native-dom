@@ -1142,8 +1142,7 @@ pub(crate) fn compute(
     // A table (whose inline content sits in an anonymous cell) is never narrower than its
     // content's min-content width, whatever its width, `max-width` or the width its
     // parent gives it (Chromium's table layout).
-    let is_table = pass.lbox(node).style.clone_display().inside()
-        == style::values::specified::box_::DisplayInside::Table;
+    let is_table = pass.lbox(node).table;
     let width = if is_table {
         width.max(min_content())
     } else {
@@ -1516,7 +1515,7 @@ pub(crate) fn compute(
     // unless that line has content; the breaker never yields that trailing line.
 
     // An empty editing host is one line of the root's line height tall, as in Chromium.
-    if y == 0.0 && pass.lbox(node).line_if_empty {
+    if y == 0.0 && pass.lbox(node).line_if_empty() {
         y = root_metrics.bottom - root_metrics.top;
         if first_baseline.is_none() {
             first_baseline = Some(-root_metrics.top);

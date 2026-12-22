@@ -18,7 +18,7 @@ use style::properties::ComputedValues;
 use style::servo_arc::Arc;
 use style::values::computed::BorderStyle;
 use style::values::generics::length::GenericSize;
-use style::values::specified::box_::{Display, DisplayInside};
+use style::values::specified::box_::Display;
 
 use super::columns::{from_raw, lu, raw, Column};
 use super::{has_anonymous_cell, Grid};
@@ -467,7 +467,7 @@ pub(crate) fn apply(
 }
 
 fn is_table(b: &LBox) -> bool {
-    b.style.get_box().display.inside() == DisplayInside::Table
+    b.table
 }
 
 fn collapses(b: &LBox) -> bool {

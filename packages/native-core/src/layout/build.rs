@@ -129,10 +129,7 @@ impl Builder<'_> {
             self.engine.node_box[slot] = index;
         }
         // A replaced element with a table display lays out as replaced content.
-        if !self.query
-            && b.replaced().is_none()
-            && b.style.get_box().display.inside() == DisplayInside::Table
-        {
+        if !self.query && b.replaced().is_none() && b.table {
             self.engine.built_tables.push(index);
         }
         self.engine.boxes.push(b);
@@ -466,10 +463,13 @@ impl Builder<'_> {
                 b.rare_mut().row_span = Some(row_span);
             }
         }
-        b.line_if_empty = replaced.is_none()
+        if replaced.is_none()
             && !is_button
             && matches!(inside, DisplayInside::Flow | DisplayInside::FlowRoot)
-            && crate::stylo::forms::is_editing_host(self.store, id);
+            && crate::stylo::forms::is_editing_host(self.store, id)
+        {
+            b.rare_mut().line_if_empty = true;
+        }
         let index = self.push_box(b);
         if let Some(replaced::Replaced::Select { rows, .. }) = replaced {
             if rows > 0.0 {
@@ -508,7 +508,7 @@ impl Builder<'_> {
                     let label_style = self.styles.list_box_label_style(&self.box_style(group));
                     let mut label = LBox::new(None, Kind::Anonymous, label_style, group);
                     label.inline = Some(Box::new(super::inline::InlineContent::default()));
-                    label.line_if_empty = true;
+                    label.rare_mut().line_if_empty = true;
                     let label = self.push_box(label);
                     self.engine.boxes[group as usize].children.push(label);
                     for option in self.children_of(c, &self.box_style(group)) {
@@ -533,7 +533,7 @@ impl Builder<'_> {
     fn option_row(&mut self, id: NodeId, style: Arc<ComputedValues>, parent: u32) -> u32 {
         let mut b = LBox::new(Some(id), Kind::Element, style, parent);
         b.inline = Some(Box::new(super::inline::InlineContent::default()));
-        b.line_if_empty = true;
+        b.rare_mut().line_if_empty = true;
         self.push_box(b)
     }
 

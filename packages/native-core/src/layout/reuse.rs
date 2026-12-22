@@ -410,7 +410,7 @@ pub(super) fn box_difference(a: &[LBox], b: &[LBox], i: usize) -> Option<&'stati
         ("inline content", same_atoms),
         ("inline root", x.inline_root == y.inline_root),
         ("rare fields", rare(x) == rare(y)),
-        ("line if empty", x.line_if_empty == y.line_if_empty),
+        ("line if empty", x.line_if_empty() == y.line_if_empty()),
         ("fieldset", x.fieldset == y.fieldset),
     ]
     .into_iter()
