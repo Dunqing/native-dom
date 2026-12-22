@@ -448,12 +448,15 @@ pub(crate) fn compute(
                 .bottom
                 .resolve_or_zero(Some(content_width), resolve_calc)
                 + style.border().bottom.resolve_or_zero(None, resolve_calc);
-            let baseline = has_content.then(|| {
-                measured
-                    .baselines
-                    .first
-                    .unwrap_or(measured.size.height - end_edge)
-            });
+            let mut first = measured.baselines.first;
+            if first.is_none() && has_content && align == CellAlign::Baseline {
+                first = laid_out_baseline(
+                    pass,
+                    node(cell),
+                    cell_inputs(cell_width(col, span), None, RunMode::PerformLayout),
+                );
+            }
+            let baseline = has_content.then(|| first.unwrap_or(measured.size.height - end_edge));
             baselines.add(align, baseline, measured.size.height, end_edge, spanned > 1);
             cell_aligns.push((align, measured.size.height, baseline));
             if spanned > 1 {
@@ -1487,6 +1490,28 @@ pub(super) fn cell_shift(pass: &mut LayoutPass<'_>, cell: NodeId) -> f32 {
     }
     pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
     0.0
+}
+
+/// The first baseline of block container cell `cell`'s content, laid out without its
+/// alignment shift. A cell's measure misses it when it's in a block of a known height,
+/// whose own measure Taffy skips: Chromium aligns the cell on that block's first line,
+/// even when the line overflows it.
+fn laid_out_baseline(pass: &mut LayoutPass<'_>, cell: NodeId, inputs: LayoutInput) -> Option<f32> {
+    if pass.lbox(cell).inline.is_some() {
+        // An inline formatting context root's measure has its lines' baselines.
+        return None;
+    }
+    // The layout these inputs cache is only read for them (a measure takes the cell's
+    // content), which this call always lays out without a shift.
+    let shift = pass.lbox(cell).cell_shift();
+    if shift != 0.0 {
+        pass.lbox_mut(cell).rare_mut().cell_shift = 0.0;
+    }
+    let baseline = pass.compute_child_layout(cell, inputs).baselines.first;
+    if shift != 0.0 {
+        pass.lbox_mut(cell).rare_mut().cell_shift = shift;
+    }
+    baseline
 }
 
 fn is_percentage(size: taffy::Dimension) -> bool {
