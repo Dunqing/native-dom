@@ -1,0 +1,23 @@
+{
+ "task": "t967",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 0b0b4b8 on main (wip/perf-2-t967: 714e08d fix + 0b0b4b8 perf, on 48ba911 = wip/perf-2-t962 on main 1950207; main was still 1950207 when measured)",
+ "sha": "0b0b4b8",
+ "wip_branch": "wip/perf-2-t967",
+ "data": "wip/perf-2-t967-data f04f7c4, research/t967-probe/ (README, extended generator gen2.py, probe.rs with a fresh-engine check per relayout, cases, outputs per side, callgrind files)",
+ "gate": "Passed on 0b0b4b8's tree (765e412, message-only amend after): full AGENTS.md gate (cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer), native-core commands (clippy -D warnings, napi release build, runtime build+test, native-core cargo test 484 passed, build, typecheck:dts, pack --dry-run) and release:packages:pack. /code-review medium on 48ba911..765e412: no important findings.",
+ "summary": [
+  "(a) Cause confirmed: Grid::of takes every child of a row group as a row whatever its display, but collapse::table_of only took a table-row parent as a row, so collapse::apply's scan (on any later build that moves boxes) dropped the borders the grid pass gave a display:block row's cells. 714e08d: table_of follows the grid's rule (shared collapse::is_row_group) and is the one rule for collapsed borders and alignment used by the grid, the scan, cell_shift and reuse::carry_over; Grid::of debug-asserts each of its cells is placed in its table by table_of (never fired in the sweep). Regression test cells_of_a_block_row_in_a_row_group_keep_collapsed_borders fails before (verify panic, table 36 vs 30): Chromium 159 values a (3,3) h24, table h30, compared with a fresh engine after each relayout, 5 later-relayout variants incl. batched. Design note in docs/design/layout-precision.md.",
+  "(b) gen2.py extends t964's generator (border-collapse toggles with borders and rtl, rowspan 0/2/3 and colspan set/removed, vertical-align, row/cell/group display changes incl. block rows from the start, attribute-only changes on cell content/rows/groups, moves between 2-3 tables, cells into row groups). Seeds 11-18 x 300 x 8 steps (2,400) plus t964's seed 1 x 300, each under debug verify and with a fresh-engine geometry comparison after every relayout (verify off, release-like). Head vs main 1950207: 175 vs 176 cases, 474 vs 475 steps with an incremental-vs-full difference; head-only: 0 (cases and steps). Seed 1: the same 9 cases as main (48ba911 had 15). Final head's geometry output is byte-identical to the first fix's on all 2,700.",
+  "(c) callgrind, release bindings built in one target dir, t962's time.mjs plain 1,000-row table (3 ops, 9 layouts), 48ba911 vs 0b0b4b8's tree: table::compute 99,881,786 -> 99,731,037 (-0.15%), LayoutEngine::update 137,932,179 -> 137,785,517 (-0.11%). The fix alone was +0.25%: no table code got slower, but inline::compute (unchanged source) compiled ~21 instructions/call worse once table_of's new body was inlined into cell_shift (no-behavior-change controls on 48ba911 kept base's cost). 0b0b4b8 keeps cell_shift's table check out of line and reads each cell's inline sizes before measuring instead of cloning its style Arc (Cell::of -6, table::compute -2 instructions per cell)."
+ ],
+ "known_gaps": [
+  "The 175 pre-existing incremental-vs-full cases in the extended sweep (on main too) were not classified beyond seed 1's family that t966 recorded (display:block/flex row group or row as a table child); a fix task for them stays optional.",
+  "Measurement screen and wall-time timing not run (instruction counts only); real-world suites not run (behavior changes only for cells of non-table-row children of a row group in an incremental relayout)."
+ ],
+ "gotchas": [
+  "inline::compute's instruction count swings ~0.25% with changes to table_of/cell_shift that never run on the hot path (register allocation after inlining changes); compare per-function self costs (callgrind_annotate without --inclusive) before blaming table code, and build both sides in one target dir.",
+  "Passing a by-value struct into the generic columns::Cell::of cost ~18 instructions per cell; pass a reference."
+ ]
+}
