@@ -1,0 +1,23 @@
+{
+ "task": "t876",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "a681ecc",
+ "wip_branch": null,
+ "gate": "Review only, no code change. Built a681ecc's release binding and runtime (Node 22) and ran probes. Reused t875's gate on a681ecc (same SHA). /code-review medium on a681ecc: no important findings.",
+ "summary": [
+  "a681ecc is clear to land as it stands (plan from t875: land a681ecc on main). No must-fix findings.",
+  "Reproduced on main's native code (6c4fb25, release build) in an HTML document: abc{} and ABC{} styled an HTML element created as ABC, `abc i` matched its child, LINEARGRADIENT{} didn't style an SVG <linearGradient>, and foo:nth-of-type(2) picked the wrong one of SVG <Foo>, <foo>, <foo>. On a681ecc all four match Chromium. Rules added after the first style resolution behave the same (stylesheet invalidation), as do class changes on an element with a recorded name.",
+  "Checked against the vendored Stylo: a mixed-case type selector is BucketMatches::Unknown and goes into both name buckets (selector_map.rs specific_bucket_for), so the Full shortcut only covers all-lowercase selectors, which are right under the new StyNode::local. Bloom hashes (all-lowercase names only) and the sharing cache also key by StyNode::local, so they agree.",
+  "Perf: html_local_name (used by is_link, is_html_slot_element and the body, table cell and legend checks) does a hash lookup only when element_names is non-empty. element_names records only names given to createElementNS that the default spelling doesn't produce (document.rs set_element_name), so parsed documents, including camelCase SVG, never pay it."
+ ],
+ "known_gaps": [
+  "Nit (fold into a681ecc before landing, or a follow-up): in packages/native-core/src/stylo/dom.rs the html_local_name doc comment ('The store's name for an HTML element, ... store records.') sits above has_local_name_ignoring_case's own doc comment, so rustdoc attaches both to has_local_name_ignoring_case and html_local_name has none. Fix: move those five lines to just above `pub(crate) fn html_local_name`.",
+  "Pre-existing, same cause as t875's foreignObject gap: vendored style_adjuster's SPECIAL_SVG_ELEMENTS (textPath) is compared with the lowercased name, so in an HTML document an SVG <textPath> with display:contents isn't handled as the spec lists it. Not verified in Chromium.",
+  "Couldn't probe XML documents from the runtime: getComputedStyle on a DOMParser application/xhtml+xml document returns empty values (no view), so the XML side rests on t875's Rust test type_selectors_match_created_names_in_xml_documents.",
+  "No upstream (vitest) findings."
+ ],
+ "gotchas": [
+  "To reproduce on the base without a second worktree: `git checkout <base> -- packages/native-core/src`, build:native (incremental, about 30 s on a warm target), run the probe, then `git checkout HEAD -- packages/native-core/src` and copy back the saved .node file instead of rebuilding."
+ ]
+}
