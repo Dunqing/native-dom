@@ -1,0 +1,27 @@
+{
+ "task": "t913",
+ "attempt": 1,
+ "status": "blocked",
+ "question": "Landing plan (the brief says don't land): land af68db9 on main (one commit on wip/perf-2-t913, rebased onto main 835859b: perf(native-core): restyle only the children a child-list change moves; sync.rs, stylo/tests.rs, docs/design/incremental-restyle.md). 4e757f2 above it (research/t913 data and scripts) stays on the wip branch. t914 reviews first.",
+ "sha": "af68db9",
+ "wip_branch": "wip/perf-2-t913",
+ "gate": "Full gate plus the native-core commands passed on af68db9 after the rebase (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test/build/typecheck:dts/pack --dry-run, release:packages:pack). WPT in Actions on 7ff13e8 (same code before the rebase): css/selectors, css/cssom, dom/nodes 15640/18988, 0 unexpected (run 50999000273). An earlier run on af28fe0 found 14 unexpected failures in css/selectors (run 50994629197), which the :has() exception fixed (local css/selectors 4610/6056, 0 unexpected). /code-review medium on the whole diff: no important findings. Second review on the fix diff: 3 findings, none must-fix against main (below).",
+ "summary": [
+  "Cause confirmed: sync.rs restyled a parent's whole subtree on any child-list change when the parent had any selector flag, so under a :first-child rule (or a sibling combinator, or :empty) every append restyled every earlier sibling's subtree.",
+  "Fix, as Gecko's RestyleManager: an edge flag restyles the old and new first/last element children when they changed; a later-siblings flag restyles the children after the first changed position (an append restyles none). :nth-last-*(), :nth-child(of S), sibling-count(), an :empty flip, and containers a :has() anchors or searches keep the whole-container restyle. The :has() exception is required: without the parent's subtree hint, Stylo's :has() insertion invalidation re-walks the anchor's descendants per inserted child (WPT has-complexity.html: 25,000 appends 55 s vs 0.12 s), and the hint also covered a type-only compound Stylo misses (has-non-identifying-compound-insertion.html).",
+  "Microbenchmark, 1,000 appends each followed by a style read (release bindings, Node 22.24.0, 4-vCPU container, 3 interleaved rounds base/head/A-A, base 1e67b41 md5 e4a1f98e): :first-child 1.8-2.2 s -> 0.16 s (same as no rule); .row + .row 1.9-2.8 s -> 0.17 s; :empty 1.8-2.4 s -> 0.14-0.33 s; no rule 0.16 s both; :nth-last-child(2) unchanged (whole container, as Gecko).",
+  "antd and Mantine barely hit it: an instrumented 7ff13e8 run shows 36 child-list changes on antd take the narrower path (67 styled elements restyled instead of 215, of ~108,000 restyles per run) and 1 on Mantine. Counter totals (t905 patch) moved within run-to-run noise (flush counts differ between runs). The lead from t885 (that :first-child rules explain antd's non-first restyles) is refuted.",
+  "Paired timing (monitor-native-dom bench:real:paired, 3 rounds + warmup, base 1e67b41 vs head 7ff13e8 abeb3e1d, Node 22.24.0): antd head/base -0.5% [-1.2%, +5.8%], A/A +4.2%; Mantine -2.7% [-2.9%, -0.3%], A/A -0.2%; both within noise; pass counts equal (antd 1980/2011, Mantine 14839/17275). Nothing slower.",
+  "Correctness: 4 new tests in stylo/tests.rs (edge rules, sibling position/:nth-last/:empty, :has() over edges, :has() type-only compound), every value checked in Chromium 159; verify mode (always on in Rust tests) compares each flush with a full restyle. Two temporary fuzz variants (edge-only sheet, :has() over edges; 100 seeds x 80 steps each, moves and mutations) pass, and catch mutants that drop the edge or later-sibling restyle; not committed (fuzz_tests.rs is outside the task's files)."
+ ],
+ "known_gaps": [
+  "Pre-existing, also on main: a type-only compound under a :has() anchor that isn't the changed parent (#s:has(div + .a) with the div inserted in a child p) leaves #s stale; Stylo's insertion invalidation misses it. Reproduced on main's sync.rs.",
+  "Containers a :has() anchors or searches keep main's whole-subtree restyle, so pages with broad :has() rules (body:has(...)) get no gain here. Narrowing them needs the :has() insertion invalidation to stop re-walking the anchor per inserted child.",
+  "Pre-existing, also on main: NATIVE_DOM_STYLE_VERIFY=1 runtime tests abort in animations.test.ts (a ::before animation's width/opacity differ from a full restyle); the other 95 files pass in verify mode with this change."
+ ],
+ "gotchas": [
+  "NAPI_RS_NATIVE_LIBRARY_PATH also overrides vite-plus's own napi binding, so `vp test` crashes (documentationUrl$1 is not a function). Swap the .node file in packages/native-core instead; plain node scripts can use the variable.",
+  "~/.local/bin/node is a bash wrapper; run valgrind on $(node -p process.execPath).",
+  "The old blanket restyle masked :has() invalidation gaps and costs; narrowing invalidation needs WPT css/selectors (invalidation/*) before landing, not only the Rust verify mode and fuzz."
+ ]
+}
