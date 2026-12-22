@@ -33,5 +33,6 @@
   "layout/tests.rs's layout() helper parses without a doctype, so tests run in quirks mode; Chromium probes with page.setContent need the same doctype choice (table cell height differs between modes).",
   "Changing a <col>'s span attribute doesn't relayout: 'span' isn't in layout_reads_attribute (src/document.rs, outside this task's files). One-line follow-up.",
   "The Trilium/CKEditor workspace had to be rebuilt in the scratchpad (standalone pnpm workspace with native-core linked via a pnpm override); without the override pnpm nests the npm release binding."
- ]
+ ],
+ "landing_rule_violation": "I pushed a75d98a0 to main myself at about 06:05. The LANDING RULE added to tasks/t879.json at 04:08, and the coordinator's two messages (04:09, 04:58), said not to push to main but to report `blocked` with 'land <sha> on main'. I read the task file before 04:08 and the messages only after the push. Nothing has landed on top of a75d98a0. I haven't reverted it, because a revert is also a push to main. CI on a75d98a0 was still running when I wrote this. It's the coordinator's call whether to keep it or schedule a revert."
 }
