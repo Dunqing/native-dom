@@ -565,7 +565,8 @@
     "P3 upstream: lift the Vitest PR rule for Dunqing/vitest wip/perf-2-t844-p3 836933b (forks only), or keep it on the fork.",
     "t829: approve the one-PR-after-#12322 plan, or fold it into #12322.",
     "After the release: t842 follow-ups <col> widths and verify the 23 unverified ckeditor failures. (\"SVG size in inline-flex\" is queued as t849, review t850.)",
-    "t835 session: OK to archive (its question was answered by t844)?"
+    "t835 session: OK to archive (its question was answered by t844)?",
+    "2026-12-22 (r22): (a) lift the hold on landing before v0.0.14 is tagged, or keep it (coordinator's precaution); (b) whether v0.0.14 waits for t855: in monitor's runs Directus under realmPool() went from about 0.38x to 0.60x of the forks pool's wall time between 04343e1 and ac52bdc, cause not known yet."
   ],
   "handoff": "HANDOFF-r22.md on wip/perf-2-handoff-r22",
   "coordinator": "session_018ogydb1gd3Wk4qpWW2aKqq",
