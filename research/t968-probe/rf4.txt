@@ -1,0 +1,5 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px}
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1 style='padding-bottom:30px'><div id=ab style='position:absolute'>x</div></td><td id=c2 style='font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1 style='padding-bottom:30px'></td><td id=c2 style='font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td><td id=c3><b style='display:inline-block;height:40px;width:5px'></b></td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1 style='padding-bottom:30px'><span id=ab style='position:absolute'>x</span></td><td id=c2 style='font-size:30px'>text</td></tr></tbody></table>
