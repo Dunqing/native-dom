@@ -1,0 +1,4 @@
+body { margin: 0; font: 16px/1 monospace } td, th { padding: 1px } i { display: inline-block; width: 30px; height: 10px; vertical-align: top } u { display: inline-block; width: 10px; height: 40px; vertical-align: top }
+<table id=t0 style='border-collapse:collapse'><tbody id=g0><tr id=r00><td id=c002 style='border:6px solid'><span id=s>x</span></td><td id=c3 style='border:2px solid'>y</td></tr></tbody></table><div id=g1></div>	r00	display:block	g1	width:5px
+<table id=t0 style='border-collapse:collapse'><tbody id=g0><tr id=r00 style='display:block'><td id=c002 style='border:6px solid'><span id=s>x</span></td><td id=c3 style='border:2px solid'>y</td></tr></tbody></table><div id=g1 style='width:5px'></div>
+<table id=t0 style='border-collapse:collapse'><tbody id=g0><tr id=r00><td id=c002>x</td></tr></tbody></table><table id=t1><tbody id=g1></tbody></table>	r00	display:block	g1	display:block

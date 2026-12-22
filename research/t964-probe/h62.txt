@@ -1,0 +1,1 @@
+<table id=t0><tbody id=g0><tr id=r00><td id=c002>x</td></tr></tbody></table><table id=t1 style='border-collapse:collapse'></table>	t1	>g0	r00	display:block	t0	width:300px
