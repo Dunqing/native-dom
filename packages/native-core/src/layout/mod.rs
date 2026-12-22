@@ -349,6 +349,8 @@ pub struct LayoutEngine {
     built_tables: Vec<u32>,
     /// Whether a box of the tree may have collapsed table borders or a cell alignment
     /// shift, which a later build may move out of their table ([`table::collapse::apply`]).
+    /// Set after a build from the boxes `apply` and [`reuse::carry_over`] left with either,
+    /// and by a layout that aligns a cell (`table::align_cell`).
     table_state: bool,
     /// Per box of the previous tree, one past the last box of its subtree (a buffer kept
     /// between layouts).
@@ -514,6 +516,8 @@ impl LayoutEngine {
         } else {
             reuse::Reuse::default()
         };
+        // The clean boxes kept the shifts their cached layouts have.
+        self.table_state |= reuse.cell_shifts;
         self.float_hazard = new_hazard;
         tree::block_item_flags(&self.boxes, &self.float_hazard, &mut self.block_item_flags);
         drop(old_boxes);
