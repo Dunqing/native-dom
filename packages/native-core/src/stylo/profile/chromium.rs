@@ -206,6 +206,58 @@ pub(in crate::stylo) fn chromium_background(declarations: &[PropertyDeclaration]
     css
 }
 
+/// Whether Chromium resolves `shorthand` as [`chromium_border`] writes it.
+pub(in crate::stylo) fn is_border_shorthand(shorthand: ShorthandId) -> bool {
+    use ShorthandId::*;
+    matches!(
+        shorthand,
+        Border
+            | BorderTop
+            | BorderRight
+            | BorderBottom
+            | BorderLeft
+            | BorderBlock
+            | BorderBlockStart
+            | BorderBlockEnd
+            | BorderInline
+            | BorderInlineStart
+            | BorderInlineEnd
+            | Outline
+    )
+}
+
+/// A resolved border or outline shorthand as Chromium writes it: width, style and color,
+/// each of them, `none` included (`0px none rgb(0, 0, 0)`), or "" when its sides differ.
+/// Stylo writes the shortest specified form, which leaves out an initial style and puts
+/// `outline`'s color first, and its `border-block` and `border-inline` ignore the end
+/// side. Chromium leaves `border`'s border-image longhands out.
+pub(in crate::stylo) fn chromium_border(declarations: &[PropertyDeclaration]) -> String {
+    let mut out = String::new();
+    let mut value = String::new();
+    for (i, suffix) in ["-width", "-style", "-color"].into_iter().enumerate() {
+        let mut sides = declarations.iter().filter(|declaration| {
+            let name = declaration.id().name();
+            name.ends_with(suffix) && !name.starts_with("border-image")
+        });
+        let Some(first) = sides.next() else {
+            return String::new();
+        };
+        if i != 0 {
+            out.push(' ');
+        }
+        let start = out.len();
+        let _ = first.to_css(&mut out);
+        for side in sides {
+            value.clear();
+            let _ = side.to_css(&mut value);
+            if value != out[start..] {
+                return String::new();
+            }
+        }
+    }
+    out
+}
+
 /// Chromium serializations that differ from Stylo's (Firefox's).
 #[inline]
 pub(in crate::stylo) fn patch_chromium(name: &str, css: String) -> String {
