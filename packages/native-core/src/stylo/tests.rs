@@ -3882,3 +3882,54 @@ fn empty_sibling_rules_restyle_shadow_root_children() {
     engine.flush(&mut store, 0.0);
     assert_eq!(values(&engine, &store), ["0", "0", "0"], "p's text filled");
 }
+
+/// A child-list change next to a child that anchors a `:has()` restyles the whole
+/// container: Stylo's insertion invalidation misses the type-only `div` compound for an
+/// anchor before the change, and the anchor's later siblings can depend on it (t914).
+#[test]
+fn sibling_has_anchor_restyles_for_a_type_only_compound_insertion() {
+    const CSS: &str = ".x:has(~ div + .a) { order: 1 } .y:has(+ div + .a) { order: 2 }
+        .z:has(~ div ~ .a) { order: 3 } .x:has(~ div + .a) ~ .w { order: 4 }";
+    // Values from Chromium 159: the anchor, then `.w`, after the insert.
+    for (class, anchor, w) in [("x", "1", "4"), ("y", "2", "0"), ("z", "3", "0")] {
+        let html = format!(
+            "<div id=p><i id=s class={class}></i><span class=a></span><u id=w class=w></u></div>"
+        );
+        let mut store = parse_html_document(&html).unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+        let (p, s, u) = (by_id(&store, "p"), by_id(&store, "s"), by_id(&store, "w"));
+        let order = |engine: &StyleEngine, store: &DocumentStore| {
+            [s, u].map(|id| engine.value(store, id, "order").unwrap_or_default())
+        };
+        let div = store.create_element("div");
+        let a = store.node(s).unwrap().next_sibling;
+        store.insert_before(p, div, a).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "insert");
+        assert_eq!(order(&engine, &store), [anchor, w], "{class}: insert");
+        store.remove_child(p, div).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "remove");
+        assert_eq!(order(&engine, &store), ["0", "0"], "{class}: remove");
+    }
+}
+
+/// Parsed items that anchor a descendant `:has()` keep the narrower restyle: an append
+/// under `li:first-child` restyles only the old last item.
+#[test]
+fn descendant_has_anchors_keep_the_narrow_child_list_restyle() {
+    const CSS: &str = "li:first-child { order: 1 } li:has(img) { order: 2 }";
+    let mut store =
+        parse_html_document("<ul id=u><li id=a><img></li><li id=b><img></li></ul>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (u, a, b) = (by_id(&store, "u"), by_id(&store, "a"), by_id(&store, "b"));
+    let c = store.create_element("li");
+    store.append_child(u, c).unwrap();
+    assert_eq!(
+        restyled_by_child_list(&mut engine, &store, u, &[u, a, b]),
+        [b]
+    );
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "append");
+}
