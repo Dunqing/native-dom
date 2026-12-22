@@ -17,11 +17,13 @@
  ],
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydYFAuGGXcTxJHRCkKT",
  "attempts": 1,
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false
+ "archived": false,
+ "sha": "9729a20",
+ "note": "review done; its commits are on wip/perf-2-t883, landed by t897. Its unfixed image-input fallback finding is t911."
 }
