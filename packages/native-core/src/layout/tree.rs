@@ -596,7 +596,7 @@ impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
     where
         Self: 'a;
     type FlexboxItemStyle<'a>
-        = BoxStyle<'a>
+        = FlexItemStyle<'a>
     where
         Self: 'a;
 
@@ -605,7 +605,133 @@ impl taffy::LayoutFlexboxContainer for LayoutPass<'_> {
     }
 
     fn get_flexbox_child_style(&self, child: NodeId) -> Self::FlexboxItemStyle<'_> {
-        self.style(child)
+        use taffy::FlexboxContainerStyle as _;
+        let style = self.style(child);
+        let parent = self.lbox(child).parent;
+        let row = parent != NONE
+            && matches!(
+                self.style(NodeId::from(parent as usize)).flex_direction(),
+                taffy::FlexDirection::Row | taffy::FlexDirection::RowReverse
+            );
+        let position = self.lbox(child).layout_style().get_position();
+        use style::values::generics::length::GenericSize as S;
+        let content_min = if row {
+            matches!(position.min_width, S::MinContent)
+        } else {
+            matches!(
+                position.min_height,
+                S::MinContent | S::MaxContent | S::FitContent
+            )
+        };
+        FlexItemStyle {
+            style,
+            content_min: content_min.then_some(row),
+        }
+    }
+}
+
+/// A flex item's style as its flex container reads it. Taffy reads a `min-content` main
+/// min size as `auto`, which a scroll container takes as 0 (CSS Flexbox 1 §4.5), and
+/// takes a scroll container's flex basis as its contribution to the container's size, so
+/// a `flex: 1 0 60px; min-height: min-content; overflow: auto` item and its container
+/// stayed 60px tall (CKEditor's math form). Such an item reports a visible overflow, so
+/// Taffy measures its min-content main size as its minimum and, in a column, its
+/// contribution, as Chromium does. The flex algorithm reads an item's overflow only for
+/// these and for its baseline, so in a row only the horizontal overflow changes; a
+/// column's own baseline is no longer clamped to such a first item's height. The item's
+/// own layout still scrolls. (A block size's min-, max- and fit-content sizes are one
+/// size.)
+pub(crate) struct FlexItemStyle<'a> {
+    style: BoxStyle<'a>,
+    /// For an item whose main min size is a content size: whether the main axis is
+    /// horizontal.
+    content_min: Option<bool>,
+}
+
+impl taffy::CoreStyle for FlexItemStyle<'_> {
+    type CustomIdent = <BoxStyle<'static> as taffy::CoreStyle>::CustomIdent;
+    fn box_generation_mode(&self) -> taffy::BoxGenerationMode {
+        self.style.box_generation_mode()
+    }
+    fn is_block(&self) -> bool {
+        self.style.is_block()
+    }
+    fn is_compressible_replaced(&self) -> bool {
+        self.style.is_compressible_replaced()
+    }
+    fn is_replaced(&self) -> bool {
+        self.style.is_replaced()
+    }
+    fn box_sizing(&self) -> taffy::BoxSizing {
+        self.style.box_sizing()
+    }
+    fn direction(&self) -> taffy::Direction {
+        self.style.direction()
+    }
+    fn overflow(&self) -> taffy::Point<taffy::Overflow> {
+        let mut overflow = self.style.overflow();
+        match self.content_min {
+            // In a row Taffy reads `overflow.y` for the item's baseline too, so only the
+            // main axis changes: the item's contribution stays its flex basis.
+            Some(true) => overflow.x = taffy::Overflow::Visible,
+            Some(false) => {
+                overflow.x = taffy::Overflow::Visible;
+                overflow.y = taffy::Overflow::Visible;
+            }
+            None => {}
+        }
+        overflow
+    }
+    fn scrollbar_width(&self) -> f32 {
+        self.style.scrollbar_width()
+    }
+    fn position(&self) -> taffy::Position {
+        self.style.position()
+    }
+    fn inset(&self) -> taffy::Rect<taffy::LengthPercentageAuto> {
+        self.style.inset()
+    }
+    fn is_containing_block(&self) -> taffy::ContainingBlockClaims {
+        self.style.is_containing_block()
+    }
+    fn size(&self) -> taffy::Size<taffy::Dimension> {
+        self.style.size()
+    }
+    fn min_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
+        self.style.min_size()
+    }
+    fn max_size(&self) -> taffy::Size<taffy::LengthPercentageAuto> {
+        self.style.max_size()
+    }
+    fn aspect_ratio(&self) -> Option<f32> {
+        self.style.aspect_ratio()
+    }
+    fn margin(&self) -> taffy::Rect<taffy::LengthPercentageAuto> {
+        self.style.margin()
+    }
+    fn padding(&self) -> taffy::Rect<taffy::LengthPercentage> {
+        self.style.padding()
+    }
+    fn border(&self) -> taffy::Rect<taffy::LengthPercentage> {
+        self.style.border()
+    }
+    fn contain(&self) -> taffy::Contain {
+        self.style.contain()
+    }
+}
+
+impl taffy::FlexboxItemStyle for FlexItemStyle<'_> {
+    fn flex_basis(&self) -> taffy::Dimension {
+        self.style.flex_basis()
+    }
+    fn flex_grow(&self) -> f32 {
+        self.style.flex_grow()
+    }
+    fn flex_shrink(&self) -> f32 {
+        self.style.flex_shrink()
+    }
+    fn align_self(&self) -> Option<taffy::AlignSelf> {
+        taffy::FlexboxItemStyle::align_self(&self.style)
     }
 }
 
