@@ -1,0 +1,19 @@
+{
+ "task": "t966",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "negative",
+ "sha": "7d7c636",
+ "wip_branch": "wip/perf-2-t966-data",
+ "data": "wip/perf-2-t966-data 7d7c636, research/t966-probe/ (README has the tables)",
+ "gate": "not applicable: investigation",
+ "summary": [
+  "No regression: main 1950207 lays nothing out wrong that packages-v0.0.14 lays out right in these probes, so v0.0.15 ships none from them.",
+  "t964's 9 cases panic identically on v0.0.14 (same message, same incremental and fresh geometry): pre-existing, no bisect. They minimize to one cause: a tbody/tr with display:block or flex as a direct child of a table after another row group (no move needed). The full layout drops the box (no anonymous table wrapper, CSS 2 17.2.1) and incremental layout keeps its descendants' stale geometry; both differ from Chromium 159, the same on both versions. Repro: td{padding:1px} <table id=t0><tbody></tbody><tbody id=g0><tr><td id=c0><u style='display:inline-block;width:10px;height:40px'></u></td></tr></tbody></table><div id=d></div>; g0.style='display:block'; then d.style='width:5px'. c0: incremental 12x42 at (0,0), fresh 0x0, Chromium 12x42 at (4,4). A fix task for this pre-existing gap is optional, not for v0.0.15.",
+  "300 new cases (gen.py seeds 2, 3, 4, 100 x 8 steps each): panics 5/5, 2/2, 3/3 (v14/main, same cases and messages); 0 incremental regressions; 56 full-layout changes, none where v14 matches Chromium and main does not (main closer in 45, v14 in 5, tie 6). The 5 v14-closer ones are rowspan tables both lay out wrong, moved by main's cell height fix (td height:50px now a 52px box, as Chromium)."
+ ],
+ "gotchas": [
+  "With debug verify on, PROBE_FRESH-style checks panic before they print geometry: use PROBE_NOVERIFY=1 for the incremental and the fresh run.",
+  "Running the built test binary directly (target/debug/deps/native_dom_native_core-*, --ignored --exact layout::tests::zz_probe) takes 0.6 s per probe against cargo's lock and rebuild check, and lets minimizers run in parallel."
+ ]
+}
