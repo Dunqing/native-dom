@@ -1,0 +1,7 @@
+body { margin: 0; font: 16px/1 monospace } td, th { padding: 0 } i { display: inline-block; width: 30px; height: 10px; vertical-align: top } u { display: inline-block; width: 10px; height: 40px; vertical-align: top }
+<table id=t><tbody><tr><td id=a style='vertical-align:middle'><i></i></td><td id=b><u></u></td></tr></tbody></table>	t	display:block
+<table id=t><tbody><tr><td id=a style='vertical-align:bottom'><div id=x style='height:10px'></div></td><td id=b><u></u></td></tr></tbody></table>	t	display:block
+<table id=t><tbody><tr><td id=a style='vertical-align:baseline'><i></i></td><td id=b style='padding-top:9px'><i></i><u></u></td></tr></tbody></table>	t	display:flex
+<div id=d style='display:table'><div id=r style='display:table-row'><div id=a style='display:table-cell;vertical-align:middle'><i></i></div><div style='display:table-cell'><u></u></div></div></div>	d	display:block
+<table id=t><tbody><tr><td id=a style='vertical-align:middle'><i></i></td><td id=b><u></u></td></tr></tbody></table>	t	display:block	t	display:table
+<table id=t style='border-collapse:collapse'><tbody style='border-collapse:collapse'><tr style='border-collapse:collapse'><td id=a style='border:8px solid;border-collapse:collapse;vertical-align:middle'><i></i></td><td id=b style='border:2px solid'><u></u></td></tr></tbody></table>	t	display:block	t	border-collapse:collapse

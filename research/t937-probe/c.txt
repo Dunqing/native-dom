@@ -1,0 +1,3 @@
+body { margin: 0; font: 16px/1 monospace } td, th { padding: 0 } i { display: inline-block; width: 30px; height: 10px; vertical-align: top } u { display: inline-block; width: 10px; height: 40px; vertical-align: top }
+<table id=t style='border-collapse:collapse'><tbody style='border-collapse:collapse'><tr style='border-collapse:collapse'><td id=a style='border:8px solid;border-collapse:collapse;vertical-align:middle'><i></i></td><td id=b style='border:2px solid'><u></u></td></tr></tbody></table>	t	display:block
+<div id=d style='display:table;border-collapse:collapse;border:4px solid'><div id=r style='display:table-row'><div id=a style='display:table-cell;border:2px solid'>x</div></div></div>	d	display:flex;border-collapse:collapse
