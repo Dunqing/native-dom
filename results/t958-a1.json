@@ -1,0 +1,25 @@
+{
+ "status": "blocked",
+ "sha": "1950207",
+ "plan": "land 1950207 on main",
+ "gate": "1950207 is 731cb25 (t957, full gate passed there per results/t957-a1.json) plus one docs-only commit; for it pnpm -w fmt and pnpm -w docs:links passed. main is still 702a760, so no rebase. /code-review medium on 702a760..731cb25: no important findings. The docs commit needs no review.",
+ "summary": [
+  "Nothing must-fix: nothing here is worse than main on pages without a ratio-only box, and the fix is correct. Land 1950207 (731cb25 + a docs note).",
+  "Repro, release bindings: 702a760 gives the svg 208x104 after the width change to 260 px (stale). 731cb25 gives 187.765625x93.875, and Chromium 159.0.8154.112 gives 187.78125x93.890625. The 1/64 px difference is LayoutUnit rounding. t957's layout comparison (2,520 cases, scripts d62ca66) on 731cb25: 0 panics and 0 diffs with NATIVE_DOM_LAYOUT_VERIFY=1 and without it.",
+  "(1) Stale caches: 14 more cases in a debug test, each checked by verify after every step: nested rows (definite, inline-flex, flex:1), a display:contents wrapper toggled to block and back, column/block/grid turning into a row and back, the svg losing and regaining its viewBox and getting a width attribute, a fixed width toggled to auto, an inline-flex row with min-width 50%, a row in a column flex container or a 1fr 2fr grid, an svg with % padding/margin, and a wrapping row. Each case runs 4+ width changes and passes verify (no stale size). 12 of 14 match Chromium 159 at every step. Two differ, both on fresh layout, so neither is a t957 bug: % padding on the svg (the known gap in backlog.md), and case 10 below.",
+  "(2) Nesting depth: a temporary counter of cache-missing box layouts over 3 width changes, depths 1-12. With the svg innermost (inner): 66 to 336 layouts. With an svg in every row (every): 72 to 375. With inline-flex rows (inline): 114 to 540. Growth is linear, about 24, 27 and 42 per level. 'inner' needs exactly as many layouts as the same tree with a div in place of the svg. 702a760 panics under debug verify on this test (the t957 bug), so it has no count. Release timing per width change at depths 1-12 is flat on both sides, 15-34 us.",
+  "(3) Cost, callgrind on CodSpeed's 'getBoundingClientRect after width change': 702a760 130,347,441 instructions, 731cb25 130,346,058 and 130,341,327. With a viewBox-only svg added and removed in the bench's setup, which sets the flag: 702a760 117,563,061, 731cb25 117,892,499 (+0.28%). Pages with no ratio-only box pay nothing. A page that has or once had one pays for scanning every row's children. That includes icon libraries that render viewBox-only svgs sized by CSS (MUI SvgIcon, heroicons). Recorded in layout-precision.md (1950207)."
+ ],
+ "finding": [
+  "Minor, perf (not must-fix): ratio_only_built is per engine and never reset. Once any ratio-only box is built, even one sized by CSS or since removed, every flex row scans its children on each layout: +0.28% on the 250-row width-change bench. Possible fix if wanted: a per-box bit 'has an in-flow auto-width ratio-only child', set when the parent's children are built. It must also hold for moved children, because a parent rebuilt around moved children has to derive the bit from them. That bit would drop the scan for every page. Not queued: about 0.3% of one microbenchmark.",
+  "Pre-existing, known gap, same on 702a760: a flex row stretched in a content-height column flex container, holding a 100px min-width:0 item and a viewBox-only svg, in a 400px wrapper. native-dom gives the item 95.23 and the svg 304.75x160. Chromium gives 80 and 320x160: Chromium's svg doesn't shrink below the width its 160px height transfers through the ratio. Same family as the decisions.md candidate from t929/t934. No real suite is known to hit it."
+ ],
+ "gotchas": [
+  "Base 702a760 panics under debug verify on any nested-row width-change test (the t957 bug), so layout counts per depth exist only for the head.",
+  "A git worktree has no node_modules: build it with the main checkout's packages/native-core/node_modules/.bin/napi.",
+  "t957's cg.sh sets S= and N= on one line: replacing that line with sed also drops N.",
+  "Probe scripts (Chromium comparison, depth timing, counter patch, callgrind) are on wip/perf-2-t958-scripts (37c8a70), which has its own root commit: don't merge it. Branches to delete after landing: wip/perf-2-t957, wip/perf-2-t957-scripts, wip/perf-2-t958, wip/perf-2-t958-scripts."
+ ],
+ "wip_branch": "wip/perf-2-t958",
+ "question": null
+}
