@@ -18,6 +18,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"Wait for both fixes\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 92: review done; its question answered \"fix the table bug too\" (decisions.md): fix t967, review t968"
 }
