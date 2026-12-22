@@ -19,6 +19,6 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 57: the reviewed t923 is on main via t927 (4472ab49)."
 }

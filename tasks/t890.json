@@ -19,6 +19,6 @@
  "wip_branch": "wip/perf-2-t890",
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 58: t929 reviewed e88083d; plan is now \"land dbabd94 (or t934's reviewed head) on main\", by t930 after t934 and t931."
 }
