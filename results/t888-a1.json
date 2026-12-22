@@ -1,0 +1,11 @@
+{
+ "status": "landed",
+ "sha": "9ae2362",
+ "gate": "63e6191 rebased onto main 0b89ca6 (incoming 7b89b75 touches packages/native-core, so the package gate was rerun): cargo fmt --all -- --check, pnpm -w check, pnpm -w typecheck and @native-dom/bench tests (88/88) pass. No new /code-review (already reviewed in t865).",
+ "summary": "Landed 63e6191 as 9ae2362 on main (test(bench): keep runtime caches out of the shared CodSpeed benchmarks), authored and committed by Dunqing. CI on 9ae2362 (run 50975091604): Build, Changed paths, Measurement screen, Benchmarks, Workspace Node 24 and Node 26 pass; Workspace Node 22 was cancelled by the next push to main (9c99de3, f1567aa), so its result is on later heads. WPT (run 50975091509): all 8 shards pass; Merge and classify cancelled by the newer push. CodSpeed (run 50975091546): the run succeeded; the analysis check reports 2 regressions, 2 new and 23 untouched benchmarks. The regressions are the intended count changes named in the commit message: 'Testing Library getByRole button by name' 10.2 ms -> 16.6 ms and 'dispatch delegated click on 100 buttons' (both now benchEach, counting fresh-state work). The 2 new benchmarks replace the 2 renamed ones. CodSpeed also warns those 2 ran on different hardware than base.",
+ "gotchas": "The bench package's WPT worker tests import the built runtime and Vitest package: running `pnpm --filter @native-dom/bench test` without first building them (as `pnpm -w test` does) fails 8 worker.test.ts tests with 'worker exited with 1'. Build with `pnpm --filter @native-dom/runtime --filter @native-dom/vitest build` first. Also `vp` was not on PATH in this container; pnpm worked.",
+ "wip_branch": "wip/perf-2-t888 (rebased copy, same as 9ae2362; can be deleted, as can wip/perf-2-t865)",
+ "question": null,
+ "plan": null,
+ "finding": "CodSpeed's 'Performance Regression' check on 9ae2362 is expected from the benchmark change and should be acknowledged in CodSpeed rather than treated as a runtime regression."
+}
