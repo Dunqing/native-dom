@@ -10,3 +10,79 @@
 ==11622== brk segment overflow in thread #1: can't grow to 0x7453000
 ==11622== (see section Limitations in user manual)
 ==11622== NOTE: further instances of this message will not be shown
+
+ RUN  v5.1.2 /home/user/native-dom/packages/bench
+
+[CodSpeed] @codspeed/vitest-plugin v6.1.1 - setup
+==11742== Callgrind, a call-graph generating cache profiler
+==11742== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==11742== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==11742== Command: /opt/node24/bin/node --experimental-import-meta-resolve --require /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/suppress-warnings.cjs --conditions node --conditions development --interpreted-frames-native-stack --allow-natives-syntax --hash-seed=1 --random-seed=1 --no-opt --always-sparkplug --predictable --predictable-gc-schedule --expose-gc --no-concurrent-sweeping --max-old-space-size=4096 --no-minor-gc-task --no-maglev /home/user/native-dom/node_modules/.pnpm/vitest@5.1.2_@types+node@26.6.12_@vitest+browser-playwright@5.1.2_@vitest+browser-previ_e1e1c767b3d89fec7765c666151cc390/node_modules/vitest/dist/workers/forks.js
+==11742== 
+--11742-- warning: L3 cache found, using its data for the LL simulation.
+--11742-- warning: specified LL cache: line_size 64  assoc 16  total_size 528,482,304
+--11742-- warning: simulated LL cache: line_size 64  assoc 32  total_size 536,870,912
+==11742== For interactive control, run 'callgrind_control -h'.
+==11742== brk segment overflow in thread #1: can't grow to 0x743d000
+==11742== (see section Limitations in user manual)
+==11742== NOTE: further instances of this message will not be shown
+==11742== Warning: unknown callgrind client request code 43540006
+==11742== 
+==11742== Process terminating with default action of signal 15 (SIGTERM)
+==11742==    at 0x7898B20: free (malloc.c:3359)
+==11742==    by 0xFD6F8A: v8::internal::PageMetadata::ReleaseFreeListCategories() (in /opt/node24/bin/node)
+==11742==    by 0xFB6C2A: v8::internal::MemoryAllocator::Free(v8::internal::MemoryAllocator::FreeMode, v8::internal::MutablePageMetadata*) (in /opt/node24/bin/node)
+==11742==    by 0xFDA50C: v8::internal::PagedSpaceBase::TearDown() (in /opt/node24/bin/node)
+==11742==    by 0xF2F337: v8::internal::CodeSpace::~CodeSpace() (in /opt/node24/bin/node)
+==11742==    by 0xF47864: v8::internal::Heap::TearDown() (in /opt/node24/bin/node)
+==11742==    by 0xE7BD7C: v8::internal::Isolate::Deinit() (in /opt/node24/bin/node)
+==11742==    by 0xE7EADD: v8::internal::Isolate::Deinitialize(v8::internal::Isolate*) (in /opt/node24/bin/node)
+==11742==    by 0x9EB194: node::MultiIsolatePlatform::DisposeIsolate(v8::Isolate*) (in /opt/node24/bin/node)
+==11742==    by 0x9A0DD2: node::NodeMainInstance::~NodeMainInstance() (in /opt/node24/bin/node)
+==11742==    by 0x8D3700: node::Start(int, char**) (in /opt/node24/bin/node)
+==11742==    by 0x78151C9: (below main) (libc_start_call_main.h:58)
+==11742== 
+==11742== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw
+==11742== Collected : 2834288794 812645892 450822036 14761742 13056174 4377977 62493 132114 1095846
+==11742== 
+==11742== I   refs:      2,834,288,794
+==11742== I1  misses:       14,761,742
+==11742== LLi misses:           62,493
+==11742== I1  miss rate:          0.52%
+==11742== LLi miss rate:          0.00%
+==11742== 
+==11742== D   refs:      1,263,467,928  (812,645,892 rd + 450,822,036 wr)
+==11742== D1  misses:       17,434,151  ( 13,056,174 rd +   4,377,977 wr)
+==11742== LLd misses:        1,227,960  (    132,114 rd +   1,095,846 wr)
+==11742== D1  miss rate:           1.4% (        1.6%   +         1.0%  )
+==11742== LLd miss rate:           0.1% (        0.0%   +         0.2%  )
+==11742== 
+==11742== LL refs:          32,195,893  ( 27,817,916 rd +   4,377,977 wr)
+==11742== LL misses:         1,290,453  (    194,607 rd +   1,095,846 wr)
+==11742== LL miss rate:            0.0% (        0.0%   +         0.2%  )
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 31 skipped (32)
+   Start at  22:20:16
+   Duration  145.30s (tests 52%, import 34%, transform 13%, worker 1%)
+
+[CodSpeed] @codspeed/vitest-plugin v6.1.1 - teardown
+==11622== 
+==11622== Events    : Ir Dr Dw I1mr D1mr D1mw ILmr DLmr DLmw
+==11622== Collected : 2538839381 714052248 385984470 16115062 12733566 4447117 133323 122494 1049909
+==11622== 
+==11622== I   refs:      2,538,839,381
+==11622== I1  misses:       16,115,062
+==11622== LLi misses:          133,323
+==11622== I1  miss rate:          0.63%
+==11622== LLi miss rate:          0.01%
+==11622== 
+==11622== D   refs:      1,100,036,718  (714,052,248 rd + 385,984,470 wr)
+==11622== D1  misses:       17,180,683  ( 12,733,566 rd +   4,447,117 wr)
+==11622== LLd misses:        1,172,403  (    122,494 rd +   1,049,909 wr)
+==11622== D1  miss rate:           1.6% (        1.8%   +         1.2%  )
+==11622== LLd miss rate:           0.1% (        0.0%   +         0.3%  )
+==11622== 
+==11622== LL refs:          33,295,745  ( 28,848,628 rd +   4,447,117 wr)
+==11622== LL misses:         1,305,726  (    255,817 rd +   1,049,909 wr)
+==11622== LL miss rate:            0.0% (        0.0%   +         0.3%  )

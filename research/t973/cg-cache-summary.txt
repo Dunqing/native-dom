@@ -1,0 +1,2 @@
+cache-head-1 {'Ir': 8363009, 'Dr': 2363581, 'Dw': 1162257, 'I1mr': 62501, 'D1mr': 134898, 'D1mw': 7559, 'ILmr': 4, 'DLmr': 0, 'DLmw': 0} L1m 204958 LLm 4 est_cycles 10412989
+cache-base-1 {'Ir': 8381659, 'Dr': 2369361, 'Dw': 1166210, 'I1mr': 63042, 'D1mr': 134938, 'D1mw': 7935, 'ILmr': 5, 'DLmr': 0, 'DLmw': 23} L1m 205915 LLm 28 est_cycles 10443609
