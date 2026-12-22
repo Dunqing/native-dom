@@ -1,0 +1,21 @@
+{
+ "status": "landed",
+ "sha": "5573e5af232789822d850f31e911496b55dde45b",
+ "gate": "Drafts only, no code change. Reproduction run outside any workspace with pnpm: fails on Vitest 5.1.2 and 5.2.0-beta.3, passes with the optimizer off or the mainFields workaround. Upstream main 0af8644 has no change to the resolve/optimizer code since v5.2.0-beta.3; main itself not built.",
+ "summary": [
+  "(B) research/t922/testing-library-dom-issue.md: no new issue, since the bug is already filed upstream by the user (2026-12-02, open, pending triage, no comments); a bot fix PR was auto-closed unmerged.",
+  "(B) It still reproduces without native-dom on Vitest 5.1.2 and 5.2.0-beta.3 (repro/ beside it, lib-a `export * from` a CJS-main/ESM-module lib-b), and main hasn't touched getDefaultResolveOptions or resolveOptimizerConfig since beta.3.",
+  "(B) Includes an optional one-line 'still happens on 5.2.0-beta.3' comment (not recommended) and the stale native-dom TODO/docs that could link the issue.",
+  "(A) research/t922/browser-client-api-proposal.md: feature-request draft for a public experimental tester entry (e.g. @vitest/browser/tester createTester({ provider, triggerCommand, cdp })) that runs Vitest's own browser client in a Node worker.",
+  "(A) Lists the five private parts it replaces with upstream file refs at 0af8644 (dist/ tester modules, __vitest_browser_runner__, runner _deadline, getIframeScale, command testPath); no existing API, issue or discussion covers it; cites Storybook's vitest-plugin-rsc experiment reimplementing page/Locator/expect.element.",
+  "(A) Keeps a 'provider in the Node pool with browser.enabled on' step out of scope, explains why the custom provider API's openPage doesn't fit, and has a table of which native-dom internals each piece removes and what stays."
+ ],
+ "question": "1) Vitest's AI_POLICY asks for issues in your own voice: rewrite both texts before posting. 2) (B): post the optional 'still happens on 5.2.0-beta.3' comment on the existing issue, or leave it? 3) (A): keep 'I can send a PR if you'd take this.' (a commitment), and is the API shape (createTester, provider named by package) what you want to propose? 4) Should a main task link the existing upstream issue in the TESTING_LIBRARY_DOM TODO and docs/design/vitest-integration.md (in files only, not the commit message)?",
+ "gotchas": [
+  "Run a reproduction outside the native-dom checkout: inside it Vite takes native-dom's pnpm workspace root, and pnpm joins the workspace.",
+  "Vitest 5.2 makes vite a peer dependency; npm 10.9 crashes resolving 5.2.0-beta.3's peers ('edgesOut'), pnpm works.",
+  "native-dom's root .gitignore ignores dist/: a repro that needs a dist/ folder must un-ignore it.",
+  "gh api works on vitest-dev/vitest only through search/issues (it returns issue bodies); repos/vitest-dev/vitest/... is refused unless attached with push access."
+ ],
+ "wip_branch": "wip/perf-2-t922"
+}
