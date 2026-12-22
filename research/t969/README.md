@@ -14,3 +14,14 @@ z*.head renamed z*.base) in /home/user/data/fz.
 - partly/: the 27 partly-worse cases (pw.idx maps to zN case), head 08d40f8 outputs; run.sh attributes each to a
   mechanism with NO_AVOID/NO_MINKW/NO_WIDTHKW/NO_TABLE/NO_NATURAL switches (a temporary patch to min_width_plan
   and block_item_flags, not committed).
+
+## Final (b2bd9ee)
+
+- fuzz/z*.head.gz now b2bd9ee (t965's 2,500); fuzz2/: gen2.py seeds 11-15 x 450 (weighted to display:table anonymous
+  cells and floats in floats), Chromium 159 / main 1950207 / head b2bd9ee. Same head output at every step on 871c006 and b2bd9ee.
+- repro/fb.txt: fallback probes (inline min-width, compressible replaced, grid min-width, tables beside floats).
+- perf/: callgrind LayoutEngine::update, blocks.mjs (t953), main 1950207 vs head; perf.txt head 871c006, perf2.txt head
+  b2bd9ee (main numbers rerun). Run-to-run spread is mimalloc.
+- trilium/: monitor-native-dom 76cb650 bench:browser trilium-ckeditor5, native-dom mode, head and main bindings with the
+  same JS (b2bd9ee's; JS is unchanged since main), Trilium 11f3e3fe.
+- gate.log: full gate + native-core commands + release:packages:pack on b2bd9ee.

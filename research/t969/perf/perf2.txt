@@ -1,0 +1,21 @@
+871c006 fix(native-core): find overstated min-content widths only where they reach the box
+ M packages/native-core/src/layout/reuse.rs
+release head 88e34a9e
+release1-main.plain 614,600,483
+release1-head.plain 618,753,780
+release1-main.floats 607,577,119
+release1-head.floats 609,692,288
+release2-main.plain 614,607,740
+release2-head.plain 616,742,065
+release2-main.floats 606,891,568
+release2-head.floats 609,662,980
+dist head 1bc6fe75
+dist1-main.plain 604,303,925
+dist1-head.plain 606,473,843
+dist1-main.floats 596,521,243
+dist1-head.floats 599,107,124
+dist2-main.plain 604,341,497
+dist2-head.plain 607,004,045
+dist2-main.floats 597,213,306
+dist2-head.floats 599,795,322
+done

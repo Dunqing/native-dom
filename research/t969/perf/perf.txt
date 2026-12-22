@@ -1,0 +1,22 @@
+871c006 fix(native-core): find overstated min-content widths only where they reach the box
+release main fc34b60e
+release head df367858
+release1-main.plain 615,124,929
+release1-head.plain 616,820,420
+release1-main.floats 607,590,847
+release1-head.floats 610,073,703
+release2-main.plain 615,117,087
+release2-head.plain 616,683,166
+release2-main.floats 607,590,351
+release2-head.floats 609,323,333
+dist main 465516e2
+dist head 57628a3b
+dist1-main.plain 604,339,386
+dist1-head.plain 607,712,394
+dist1-main.floats 596,511,301
+dist1-head.floats 600,303,084
+dist2-main.plain 604,341,867
+dist2-head.plain 608,223,296
+dist2-main.floats 596,512,323
+dist2-head.floats 600,301,893
+done

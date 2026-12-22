@@ -1,0 +1,50 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19425576,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b2bd9ee84af98420da375548752d711e14b63a4e",
+    "dirty": false,
+    "source": "/home/user/native-dom"
+  },
+  "checkouts": {
+    "trilium-ckeditor5": {
+      "dir": "trilium",
+      "commit": "11f3e3feb81170a7e5636e1d9f2e998a82bbc5aa",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "trilium-ckeditor5": {
+      "excludedFiles": 0,
+      "nativeDom": 36,
+      "runInPlace": 1
+    }
+  },
+  "runs": [
+    {
+      "project": "trilium-ckeditor5",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 89488.985507,
+      "tests": {
+        "passed": 3300,
+        "failed": 1,
+        "skipped": 36,
+        "todo": 0,
+        "total": 3337
+      },
+      "failedTests": [],
+      "acceptedFailures": [
+        "src/plugins/scrollable_bar.spec.ts > scrollable bar > stops a hold at the edge or a canceled pointer, and holds the main button"
+      ],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/trilium-ckeditor5-native-dom-1.log"
+    }
+  ]
+}

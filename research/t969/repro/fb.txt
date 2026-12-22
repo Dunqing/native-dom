@@ -1,0 +1,16 @@
+body { margin: 0; font: 16px/1 Arial } i { display: inline-block; width: 60px; height: 10px; vertical-align: top } b { display: inline-block; width: 30px; height: 10px; vertical-align: top } legend, fieldset { margin: 0; padding: 0 } fieldset { border: 2px solid } p { margin: 0 }
+<div style='width:130px'><div id=s style='display:inline;min-width:max-content'><canvas id=m style='display:block;margin:0 16px' width=100 height=10></canvas></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><img id=m style='display:block;max-width:100%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><canvas id=m style='display:block;max-width:100%' height=10></canvas><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><span><canvas id=m style='max-width:100%' height=10></canvas></span> <i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><img id=m style='display:block;width:50%' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><div style='width:70px'><img id=m style='display:block;max-width:100%' width=170 height=10></div><i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><img id=m style='display:block;max-width:100%;position:absolute' width=170 height=10><i></i></div></div>
+<div style='width:80px'><div id=s style='display:grid;min-width:min-content'><div id=m style='min-width:0;margin:4px'><i style='width:90px'></i></div></div></div>
+<div style='width:300px'><div id=f style='float:right;width:250px;height:20px'></div><table id=s><tr><td><div style='display:grid'><div id=m style='min-width:0'><i style='width:90px'></i></div></div></td></tr></table></div>
+<div style='width:300px'><div id=f style='float:right;width:250px;height:20px'></div><table id=s><tr><td><img id=m style='max-width:100%' width=90 height=10></td></tr></table></div>
+<div style='width:300px'><div id=f style='float:right;width:250px;height:20px'></div><table id=s style='min-width:max-content'><tr><td><img id=m style='max-width:100%' width=90 height=10></td></tr></table></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><span style='width:10px'><canvas id=m style='max-width:100%' height=10></canvas></span> <i></i></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><div style='display:flex'><img id=m style='width:50%' height=10 width=170></div></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><div style='display:flex'><canvas id=m style='width:50%' height=10></canvas></div></div></div>
+<div style='width:80px'><div id=s style='min-width:min-content'><table style='width:10px'><tr><td><img id=m style='max-width:100%' width=170 height=10></td></tr></table></div></div>
