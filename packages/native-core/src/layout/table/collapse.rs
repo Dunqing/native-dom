@@ -424,7 +424,11 @@ pub(crate) fn apply(
         for (r, row) in grid.rows.iter().enumerate() {
             for cell in &row.cells {
                 if !is_cell(&boxes[cell.cell as usize]) {
-                    // A moved box may have been a cell.
+                    // A moved box may have been a cell. A table keeps the border its own
+                    // pass gives it, which a build that keeps its layout doesn't rerun.
+                    if is_table(&boxes[cell.cell as usize]) {
+                        continue;
+                    }
                     set(
                         boxes,
                         styles,

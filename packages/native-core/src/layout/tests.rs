@@ -4938,3 +4938,62 @@ fn cells_align_their_content_vertically() {
         ],
     );
 }
+
+#[test]
+fn a_collapsing_table_taken_as_a_cell_keeps_its_collapsed_border() {
+    // A collapsing table moved into another collapsing table's row (or row group) is a box
+    // of the outer table's grid that isn't a cell, and its own table pass gives it its
+    // collapsed border. A later relayout that runs the outer table's pass but keeps the
+    // inner table's layout keeps that border, as a full layout does.
+    let css = "body { margin: 0; font: 16px/1 monospace } td, th { padding: 1px }";
+    let html = |outer: &str, cell: &str| {
+        format!(
+            "<!DOCTYPE html><table id=t style='{outer}'><tbody id=g><tr id=r>\
+             <{cell} id=c><span id=s>n</span></{cell}></tr></tbody></table>\
+             <div id=d><table id=i style='border-collapse:collapse'><tbody id=ig><tr id=ir>\
+             <td id=ic style='border:1px solid'></td></tr></tbody></table></div>"
+        )
+    };
+    for (outer, cell, into, later) in [
+        ("border-collapse:collapse", "td", "r", ("s", None)),
+        ("border-collapse:collapse", "td", "g", ("s", None)),
+        ("border-collapse:collapse", "th", "r", ("s", None)),
+        (
+            "border-collapse:collapse",
+            "td",
+            "r",
+            ("c", Some("width:30px")),
+        ),
+        ("", "td", "r", ("s", None)),
+    ] {
+        let mut doc = layout(&html(outer, cell), css);
+        let mut version = 2.0;
+        for step in 0..2 {
+            if step == 0 {
+                let (parent, child) = (doc.id(into), doc.id("i"));
+                doc.store.append_child(parent, child).unwrap();
+            } else {
+                let node = doc.id(later.0);
+                match later.1 {
+                    Some(style) => doc.store.set_attribute(node, "style", style).unwrap(),
+                    None => doc.store.set_text_content(node, "").unwrap(),
+                }
+            }
+            doc.relayout(version);
+            let mut fresh = LayoutEngine::new();
+            fresh.update(&doc.store, &doc.styles, version, (800, 600));
+            version += 1.0;
+            for id in ["t", "g", "r", "c", "s", "d", "i", "ig", "ir", "ic"] {
+                let node = doc.id(id);
+                let rect = |layout: &LayoutEngine| {
+                    layout.geometry(node).map(|g| (g.x, g.y, g.width, g.height))
+                };
+                assert_eq!(
+                    rect(&doc.layout),
+                    rect(&fresh),
+                    "#{id} after step {step} ({outer:?} {cell} into #{into}, then {later:?})"
+                );
+            }
+        }
+    }
+}
