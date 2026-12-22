@@ -1,0 +1,16 @@
+{
+  "task": "t959",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "1950207",
+  "gate": "main was still 702a760, so main was fast-forwarded to 1950207 (731cb25 + one docs-only commit) without a rebase. 731cb25's full gate (results/t957-a1.json) stands for the code; pnpm -w fmt and pnpm -w docs:links passed for the docs commit (results/t958-a1.json). No other landing task was running.",
+  "summary": [
+    "main 702a760..1950207: 731cb25 fix(native-core) (flex row ratio-only svg laid out at its current width) and 1950207 docs(layout). Both commits have author and committer Dunqing.",
+    "On 1950207: CI success (run 51073463523), WPT success (run 51073463475), CodSpeed success (run 51073463413; Performance Gate Passed, 32 untouched, 29 skipped).",
+    "CodSpeed 'getBoundingClientRect after width change': 142.98 ms on 1950207 (gql run 6b2a8056) vs 142.92 ms on 702a760 (run 6b2a75fe), +0.04%, untouched."
+  ],
+  "gotchas": [
+    "Branches to delete after landing (the user deletes them): wip/perf-2-t957, wip/perf-2-t957-scripts, wip/perf-2-t958, wip/perf-2-t958-scripts."
+  ],
+  "wip_branch": null
+}
