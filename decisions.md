@@ -1395,3 +1395,7 @@ Coordinator's instruction (not a user quote): t962 fixes t961's findings and t96
 Closes the question from pass 90 (t964: fix the display:block-row collapsed-border must-fix, or leave the second table task, t936/t962/t964, out of v0.0.15). The user: "fix the table bug too". The second table task stays in v0.0.15.
 
 Coordinator's instruction (not a user quote): t967 fixes it on 48ba911 by deciding in one place which cells take part in collapsed borders and alignment; t968, one independent review of the whole task, then t943 lands. A separate cause needing a new mechanism, or a must-fix in t968, comes back to the coordinator.
+
+## 2026-12-22 ~18:28 UTC (r22 pass 96): coordinator fixes the float fix's must-fix
+
+Coordinator's own call, not a new user decision or approval (the user is asleep). t965 found a must-fix in 14f32ac (a display:table anonymous-cell blind spot in reuse::float_hazard, pre-existing in main, that the fix makes reachable) and four full layouts worse than main. Consistent with the user's "Wait for both fixes" (v0.0.15 waits for the float fix), t969 fixes it on a wip branch, t970 reviews the whole float fix independently, then t954 lands. Nothing is pushed to main before that review.
