@@ -1,0 +1,25 @@
+{
+ "task": "t957",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 731cb25 on main",
+ "question": null,
+ "sha": "731cb25",
+ "wip_branch": "wip/perf-2-t957",
+ "gate": "Full AGENTS.md gate plus the native-core commands and release:packages:pack (16 steps) passed on the tree of 731cb25. The gate ran on 5b98d14, based on 2a3f206 (8735696 rebased on main 4fb4487). Main then landed t938 as 702a760, whose tree is identical to 2a3f206, so the rebase to 731cb25 changed no file. /code-review medium on 2a3f206..HEAD: no important findings, so no second review.",
+ "summary": [
+  "731cb25 (on main 702a760): a row flex container with a ratio-only item clears the item's layout cache each time the row is laid out. The item's flex basis is the row's inner width (flex_basis_fill_width), which Taffy leaves out of the item's cache key, so a size cached at an old width answered the next layout. Rows look for such items only once the engine has built a ratio-only box (LayoutEngine::ratio_only_built, set in build_element_box, never reset). Recorded in docs/design/incremental-layout.md (exact cache) and layout-precision.md (ratio-only boxes).",
+  "Regression test layout::tests::ratio_only_svg_follows_its_flex_rows_width: the brief's repro at 400, 260, 500 and 260 px, the same with the row's padding at 0 10%, and an svg that gets its viewBox after the first layout. Sizes are asserted against Chromium 159. It panics with 'incremental layout differs' before the fix and passes after. Making the flag always false also fails it.",
+  "Regenerated comparison, 2,520 cases (5 wrappers: block, grid, float, abspos, inline-block; 7 widths: px, %, calc, min, max, border-box with % padding, auto; 6 rows: flex, inline-flex, row-reverse, nested, in an RTL scroll container, border-box with % padding; 4 first items: fixed with min-width 0, % flex-basis, a scroll item with min-width:min-content, flex:1 text; 3 svgs: viewBox only, min-width, % margin). Each case has 6 cumulative mutations: wrapper width, row % padding, svg min-width, wrap, first item flex-basis, wrapper width. Every element's rect, scroll size and scrollLeft are compared with a fresh window at every step. Base 2a3f206: 1,770 cases panic under verify, and the same 1,770 differ without it. My generator differs from t948's, which gave 786. Head: 0 panics and 0 diffs, with verify on and off.",
+  "CodSpeed 'getBoundingClientRect after width change', callgrind, Node 24.24, release builds with a target dir per side: base 130,353,483 and 130,343,841; head 130,336,124 and 130,331,793. A first version that scanned every row's children read 130,647,808 and 130,648,400 (+0.23%), so the flag was added.",
+  "Chromium 159 check of main's fresh values: at 400px both give 320x160. At 260px native-dom gives 187.765625x93.875 and Chromium 187.78125x93.890625, 1/64 px apart (LayoutUnit rounding)."
+ ],
+ "known_gaps": [
+  "Fresh layout differs from Chromium 159 when the ratio-only svg has a horizontal % padding (style='padding:0 5%' in the brief's repro with the row at padding:0 10%, wrapper at 400px): native-dom 239.09x119.55, Chromium 245.77x106.88. native-dom applies the ratio to the border box and resolves the padding differently. The bug also predates this change. It isn't in the brief's done condition and wasn't fixed; whether v0.0.14 has it wasn't checked. It's a candidate follow-up."
+ ],
+ "gotchas": [
+  "The comparison scripts (layout-cmp.mjs, drive.sh, probe.mjs, cg.sh, chrome-repro.cjs) are on wip/perf-2-t957-scripts (d62ca66). That branch has its own root commit; fetch it, don't merge it. Running the 2,520 cases takes about a minute per mode on a release binding. drive.sh restarts node after a verify panic aborts it.",
+  "The runtime loads packages/native-core/*.node, so swap bindings by copying and check the md5 before each run. A runtime build doesn't replace the binding.",
+  "Branches to delete after landing: wip/perf-2-t957 and wip/perf-2-t957-scripts."
+ ]
+}
