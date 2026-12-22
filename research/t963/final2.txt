@@ -1,0 +1,32 @@
+5201c81
+release main 9f1e8e6b
+release t953 31a79c62
+release head fe4d1ddf
+release1-main.plain 615,112,620
+release1-t953.plain 634,616,569
+release1-head.plain 615,744,447
+release1-main.floats 606,892,103
+release1-t953.floats 633,563,874
+release1-head.floats 607,986,678
+release2-main.plain 614,610,892
+release2-t953.plain 634,622,360
+release2-head.plain 615,744,341
+release2-main.floats 607,559,047
+release2-t953.floats 633,573,331
+release2-head.floats 611,071,242
+dist main 465516e2
+dist t953 a36f58dc
+dist head 4a455d1f
+dist1-main.plain 604,321,148
+dist1-t953.plain 613,358,195
+dist1-head.plain 606,330,183
+dist1-main.floats 597,221,866
+dist1-t953.floats 611,327,593
+dist1-head.floats 599,086,738
+dist2-main.plain 604,309,344
+dist2-t953.plain 613,392,616
+dist2-head.plain 606,325,523
+dist2-main.floats 596,507,209
+dist2-t953.floats 611,326,274
+dist2-head.floats 598,426,814
+done
