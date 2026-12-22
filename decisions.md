@@ -1407,3 +1407,11 @@ Not decided; the user is asleep. t968 found two must-fixes in 0b0b4b8: M1 (a col
 ## 2026-12-22 ~20:15 UTC (r22 pass 99): float fix limits (t969, t970)
 
 Coordinator's own call, not a user decision. t970 reviews 1950207..b2bd9ee independently before t954 lands. For v0.0.15, leave Taffy's max-content width with floats and the atomic inline beside a float as known differences unless t970 disagrees.
+
+## 2026-12-22 ~20:40 UTC (r22 pass 100): DECIDED, one last table fix round
+
+Closes the question from pass 99 (t968). The coordinator asked "Should the table task get one last fix round, or be left out of v0.0.15?" and recommended the fix round. The user: "Yes".
+
+Coordinator's reading (not a user quote): one last fix round, and if the review after it finds another must-fix, the table task moves to v0.0.16 without asking again.
+
+Coordinator's instruction (not a user quote): t971 fixes M1, M2 and the no-table cost (0.3% or less) on 0b0b4b8; a fix that needs a new mechanism comes back to the coordinator. t972, one independent review by a session that wrote none of the table code, finishes its whole list; then t943 lands, one at a time with t954. If t972 finds a must-fix: postpone the table task and t943 to v0.0.16 with its head and data recorded, let t944-t946 go ahead without it (remove t943 from their depends_on), and tell the coordinator.
