@@ -1,0 +1,27 @@
+{
+ "task": "t889",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "00d23d1",
+ "wip_branch": "wip/perf-2-t889",
+ "commits": {
+  "base": "4e58821 (wip/perf-2-t874, on main b02410a)",
+  "fix": "00d23d1 fix(runtime): reject an oversized code cache by its size"
+ },
+ "gate": "pnpm -w check, pnpm -w typecheck, runtime build + test (95 files, 1396 tests) passed on 00d23d1's tree; no Rust changed. /code-review medium on ef7e699...4e58821: 1 important finding, fixed in 00d23d1; /code-review medium on the 00d23d1 diff: no important findings.",
+ "summary": [
+  "Both bugs reproduce on the parents with 4e58821's tests: with ef7e699's loader the two-bit-damaged cache is accepted and never rewritten (in this build the process ran rather than crashed with SIGTRAP, but the damaged data loaded); with d68ffdc's loader the 5 GiB file stays. 4e58821 passes both.",
+  "WebAssembly module: disassembled with wabt; it matches the stated text format (constants, xorshift 13/7/17 per lane, offsets, store) and matches a BigInt reference on 65 random inputs of 1 B to 70 KB at random start offsets. 2-bit claim checked in Rust: no power M^1..M^(2^28) maps a one-bit value to a one-bit value (claim was 2^24, i.e. 512 MiB; it holds to 8 GiB).",
+  "Must-fix from review, fixed in 00d23d1: 4e58821's digestMemory(0) probe after a RangeError could mark a good cache bad when an allocation failed transiently (V8 reserves the same guard region for every memory), and every such worker then rewrote it without the lock. Now a file over 256 MiB is bad data, rewritten without being read, and any RangeError again means no cache this time. The 5 GiB test still covers it.",
+  "Load time claim not reproduced: fresh node per run, 60 interleaved rounds, 1.15 MB, Node 22.24, 4 vCPUs: read+compile+digest 1.56 ms (ef7e699 multiply) vs 1.71 / 1.71 ms (4e58821 xorshift, A/A); digest call alone 0.40 vs 0.55 / 0.54 ms. Xorshift costs about 0.15 ms per process, not 0.01 ms. 00d23d1 corrects the loader comment; t873's gain shrinks by that much."
+ ],
+ "known_gaps": [
+  "Xorshift lanes cost ~0.15 ms more per process than multiply lanes (Liftoff runs 7 ops per lane step). Not retimed in Vitest workers; a cheaper 2-bit-safe mix was not explored.",
+  "If the first cache directory holds a bad (or oversized) file and the tmpdir one is good, the good one is used and the bad file stays; pre-existing, same as any digest mismatch.",
+  "The 5 GiB sparse test file assumes a filesystem with sparse files (CI is Linux only)."
+ ],
+ "gotchas": [
+  "wabt's JS readWasm misreads a pooled Buffer (Buffer.from(base64) of a small string): pass a fresh Uint8Array copy.",
+  "The ef7e699 two-bit repro did not crash with SIGTRAP here; the test's file-unchanged assertion is what catches it."
+ ]
+}
