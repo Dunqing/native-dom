@@ -1,0 +1,30 @@
+{
+ "task": "t963",
+ "attempt": "a1",
+ "status": "blocked",
+ "question": "land 2b646e6 on main",
+ "plan": "land 2b646e6 on main: wip/perf-2-t963 is 14f32ac (t953's float fix) plus 2b646e6 (this task), two commits on main 1950207, Dunqing %an/%cn. Land both, in order. If main moves: git rebase origin/main.",
+ "sha": "2b646e6",
+ "base": "1950207",
+ "wip_branch": "wip/perf-2-t963",
+ "gate": "Full gate plus the native-core commands, release:packages:pack and fmt passed on 5201c81 (same code as 2b646e6; only one doc sentence differs, after which pnpm -w fmt and docs:links passed again). native-core cargo test: 478 passed. Screen base 1950207 vs head (runs=3): no CHANGED row. WPT not dispatched: native layout only, the runner runs with layout off.",
+ "summary": [
+  "The float fix's cost is gone for pages that don't need it. A box's build records whether it is replaced or its style may ask for a measured minimum (LBox.block_item_candidate, kept by moved boxes). After each build block_item_flags works out from those boxes and float_hazard which children avoid floats (AVOIDS_FLOATS) or get a measured min-width (OWN_MIN_WIDTH) and which parents have such a child (ITEM_MIN_WIDTHS, in a reused engine buffer). Other block containers skip resolve_item_min_widths.",
+  "Most of 14f32ac's cost wasn't the per-child loop: reading the flags in get_block_child_style made Taffy's per-child closure in generate_item_list too big to inline (BlockItem memcpy, stylo_taffy accessors out of line). BlockChildStyle now holds the BoxStyle plus &LBox and the flag buffer, and reads the flags in is_block/min_size, gated on rare.is_some().",
+  "LBox would have grown 368 -> 376 B (box_sizes test): fieldset and rendered_legend became one FieldsetRole field (no box is both).",
+  "Callgrind LayoutEngine::update, t953's blocks.mjs, two runs per side. Release: plain main 615.11/614.61M, 14f32ac 634.62/634.62M (+3.2%), head 615.74/615.74M (+0.14%); one float: main 606.89/607.56M, 14f32ac 633.56/633.57M (+4.3%), head 607.99/611.07M (+0.18%/+0.58%, allocator noise; mean +0.38%). Dist (fat LTO): plain main 604.32/604.31M, 14f32ac 613.36/613.39M (+1.5%), head 606.33/606.33M (+0.33%); float main 597.22/596.51M, 14f32ac 611.33/611.33M (+2.4%), head 599.09/598.43M (+0.32%). Remaining head cost: candidate test at build 0.54M, flags pass 0.54M (6 updates), compute_inner/closure inlining ~1.5M.",
+  "Layouts identical to 14f32ac on t953's 105 cases (debug probe, every relayout checked against a full layout). New regression test block_item_flags_follow_moves_and_style_changes: min-width keyword box moved to another parent, keyword moved between boxes, replaced and width-keyword boxes moved between float/no-float contexts, float removed/narrowed/widened; plus a debug_assert in block_layout that no OWN_MIN_WIDTH child sits under a parent without ITEM_MIN_WIDTHS. Decision and numbers in layout-precision.md (Boxes beside floats).",
+  "/code-review medium on 14f32ac..HEAD: no findings."
+ ],
+ "known_gaps": [
+  "Floats page release run 2 measured +0.58% for head against +0.18% in run 1: the spread is mimalloc and V8 startup (HashSeed), not layout code; layout functions differ by the same amount in both runs.",
+  "A page that has a candidate box anywhere pays the flags pass per update (about 0.09M instructions per update at 18k boxes) even if no candidate is in a float context."
+ ],
+ "data": "wip/perf-2-t963-data 262fa87, research/t963/ (final2.txt, probe outputs, screen.log, gate.log, scripts)",
+ "gotchas": [
+  "valgrind on `node` from PATH (/root/.local/bin/node, a shim) profiles only the shim: run /opt/node22/bin/node directly.",
+  "Callgrind totals on blocks.mjs vary 1-3M between runs of the same binding (mimalloc, V8 HashSeed); compare layout functions or take two runs.",
+  "Taffy's generate_item_list inlining is sensitive to any branch or lookup in get_block_child_style: put per-child overrides in the getters Taffy calls once per item.",
+  "The screen's env-setup/jest-file-cycle probes fail on a side whose worktree hasn't built packages/vitest and jest-environment; they're skipped, other rows compare."
+ ]
+}
