@@ -41,7 +41,9 @@ export function benchEach<State>(
 
 /**
  * A benchmark whose state is built once and shared by every call, for
- * benchmarks that leave the document as they found it.
+ * benchmarks that leave the document as they found it. A result the runtime
+ * caches until the document changes is computed by the first warm-up call only,
+ * so a benchmark of the computation changes the document between reads.
  */
 export function benchShared<State>(
   name: string,

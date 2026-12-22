@@ -12,7 +12,9 @@ import {
 const typedText = "native-dom@example.com";
 
 export function eventBenchmarks(): void {
-  benchShared(
+  // Fresh state per call: a document keeps each target's event path until it changes, and a
+  // test usually clicks a button once after rendering.
+  benchEach(
     "dispatch delegated click on 100 buttons",
     {
       setup: () => {
