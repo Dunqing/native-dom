@@ -117,6 +117,23 @@ One `FinalizationRegistry` serves every store, each entry naming the `TreeLinks`
 
 At 62c69e4 (release binding with layout, Node 22), JS heap kept after collection is 1108 B per `innerHTML` replace of a queried and touched 31-node component. Freed trees go only when V8 runs a major GC, which reporting native memory brings sooner.
 
+## Transparent huge pages
+
+On Linux the binding's mimalloc 2 doesn't ask for transparent huge pages. By default mimalloc `madvise`s its segments with `MADV_HUGEPAGE`, and under the `madvise` THP policy (Ubuntu's and GitHub runners' default) the first write to a 2 MiB range commits all of it. A test process's native heap fits in the first 32 MiB segment, so it stayed resident in 2 MiB pages: 3.9 MB for an empty window, 19.9 MB for one with 60,000 nodes.
+
+- **How.** A constructor in `lib.rs` (`mimalloc_options`) starts mimalloc and turns its `allow_thp` option off. It runs at `.init_array` priority 101, before native-dom's first allocation; from a `module_init` constructor, which runs after napi's registration constructors have allocated, it changed nothing, as the first segment was already advised.
+- **Not `MIMALLOC_ALLOW_THP=0`.** The variable also makes mimalloc call `prctl(PR_SET_THP_DISABLE)` at start, which turns huge pages off for the whole process: V8's heap under the `always` policy, and Rolldown's mimalloc in Vitest's main process when the pool uses threads. Setting the option after mimalloc started skips the `prctl`. A set variable still wins, so `MIMALLOC_ALLOW_THP=1` restores huge pages.
+- **One process.** PSS fell from 62.2 to 58.3 MB with an empty window and from 78.4 to 71.1 MB with 60,000 nodes, as much as `MIMALLOC_ALLOW_THP=0` saved (58.5 and 71.6 MB), and the process kept THP on (medians of 3 runs; release bindings of `b90a068` without and with this change, Node 22.24.0, 4 vCPU container, THP `madvise`).
+- **Suites.** 10 rounds of base, head and an A/A copy of head (monitor-native-dom 4544c97, same machine):
+
+  | Suite, pool                  | Tree peak PSS, head - base (A/A) | Huge pages at peak, base → head | Wall time, head - base (A/A) |
+  | ---------------------------- | -------------------------------- | ------------------------------- | ---------------------------- |
+  | antd (threads)               | -27 MB, lower in 8/10 (-8 MB)    | 49 → 21 MB                      | -3.1% (+0.5%)                |
+  | tanstack-react-query (forks) | -5 MB, lower in 7/10 (-5 MB)     | 54 → 48 MB, lower in 10/10      | +0.1% (+0.9%)                |
+  | tldraw-editor (threads)      | +5 MB (+3 MB)                    | 49 → 48 MB                      | -1.7% (+3.3%)                |
+
+  All runs passed the same tests, and the times are ties. tanstack-react-query's and tldraw-editor's PSS changes are inside the A/A spread. antd's A/A ranged from -55 to +120 MB, so its gain rests on the huge pages and the 8 lower rounds; its heaviest file holds 45-49 MB of Rust (t859). The huge pages left on head aren't native-dom's: in a tanstack-react-query run only pnpm's own process (24 MB) and Vitest's main process (18 MB) held any, and in a threads pool Rolldown's mimalloc shares the workers' process. t859's -37 and -56 MB on these two suites with `MIMALLOC_ALLOW_THP=0` came mostly from those. The scripts and data are on the `wip/perf-2-t860-research` branch (`96ca08d`, `research/t860/`).
+
 ## Reporting native memory to V8
 
 V8 sees only the wrappers, so a growing store would not bring a collection sooner, and freed trees would wait for a major GC scheduled from V8's heap alone. Each `NativeDocument` reports an estimate of its nodes' native memory with `napi_adjust_external_memory`:
