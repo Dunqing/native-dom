@@ -1,0 +1,29 @@
+{
+ "task": "t953",
+ "attempt": "a1",
+ "status": "blocked",
+ "question": "land 14f32ac on main",
+ "plan": "land 14f32ac on main (wip/perf-2-t953: t935's d7838db rebased without t936 onto main 702a760 as eedaf86, then onto main 1950207, with two known differences added to docs/design/layout-precision.md by amend). One commit, Dunqing %an/%cn; main is still 1950207. If main moves: git rebase origin/main.",
+ "sha": "14f32ac",
+ "base": "1950207",
+ "wip_branch": "wip/perf-2-t953",
+ "gate": "Full gate plus the native-core commands and release:packages:pack passed on 14f32ac (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy, napi release build, runtime build+test, native-core cargo test 477 passed, build, typecheck:dts, pack --dry-run, release:packages:pack, fmt). Also passed on 33a7345 (the same commit on 702a760) before main moved; main's 731cb25/1950207 touch tree.rs, mod.rs, tests.rs and the doc, rebase clean, gate rerun.",
+ "summary": [
+  "No must-fix. Rebase onto 702a760 without t936: only conflict was tests.rs's end; kept t935's 3 tests plus the assert_rects helper they use (t936 added it), dropped t936's table tests.",
+  "Chromium 159 vs base 702a760 vs head, 105 cases (debug probe, every relayout checked against a full layout): beside floats (50 cases) head mismatches 6, base 34; no floats + intrinsic min-width on ordinary blocks (32) head 3, base 22; 13 mutation sequences (add/resize/remove floats, container width, content, canvas/img attributes, float moved into a sibling flow-root, display toggles) head 3, base 5, no panic. No case where head matches Chromium and base did not... reversed: no case is right on base and wrong on head. Trilium repro cases match (h2 0,100,300,24).",
+  "Remaining head mismatches are documented gaps (width:20px or max-width with min-width:min-content, multicol, shrink-to-fit max-content child) or pre-existing (textarea/select size beside floats, fieldset not moved below, inline canvas beside float).",
+  "/code-review medium on the commit: 2 findings, both reproduced, neither worse than base, recorded in layout-precision.md Known differences (amended into the commit): (a) a block-level replaced box with max-width and auto width (canvas, max-width:100%) gets no natural-width minimum, so beside a float it lands in the too-narrow space and overflows (Chromium: below; base: over the float); images with width attributes are fine (fixed width). (b) the measured intrinsic minimum leaves out percentage padding: border-box + padding:0 10% + min-width:min-content in 50px is 60 (Chromium 70, base 50). Fixing either needs the containing block in the measurement: not a few lines.",
+  "Cost: screen base 702a760 vs 33a7345, runs=3: no CHANGED row, blocking []. Callgrind (release bindings, block-only page of 1,500 sections, 1 layout + 5 width relayouts, identical geometry): LayoutEngine::update 615.1M -> 635.1M (+3.3%) without floats, 606.8M -> 632.8M (+4.3%) with one float. About 5.6M is the per-child loop in block_layout (resolve_item_min_widths), the rest is inlining moving to stylo_taffy's margin/padding/align_content accessors behind the BlockChildStyle wrapper. Release profile; dist (fat LTO) not measured. Flagging it for your call: main's recent commits treat 0.2% on CodSpeed's width-change benchmark as worth a gate.",
+  "Real suites, local, release bindings, base 702a760 vs head 33a7345 (= 14f32ac before main's two commits): Trilium ckeditor5 browser mode 3300/3337 (1 failed, the accepted flaky scrollable bar hold) vs 3301/3337 (0 failed), 36 skipped each, no failure differs. Mantine with --layout: 14570 passed, 269 failed, 2436 skipped on both, the same 269 tests (layout-on failures that predate this; Compatibility runs Mantine with layout off, which can't reach this code)."
+ ],
+ "known_gaps": [
+  "Replaced box with max-width and auto width beside floats (finding a) and percentage padding left out of the measured minimum (finding b): documented.",
+  "+3.3%/+4.3% layout instructions on a block-only page (see summary); a per-box flag set at build time (has an intrinsic min-width keyword child, or float hazard) would skip the loop, a new mechanism outside this task's fix rule."
+ ],
+ "data": "wip/perf-2-t953-data 0f993b1, research/t953-probe/ (cases, Chromium/base/head outputs, blocks.mjs, callgrind.txt, screen.log)",
+ "gotchas": [
+  "t937's probe harness (wip/perf-2-t937-data research/t937-probe) works as is for layout reviews: append probe4.rs to tests.rs in each side's worktree, debug builds verify every relayout.",
+  "Compatibility (and bench:real:raw without --layout) runs Mantine with layout off; pass --layout to reach native layout changes.",
+  "The release-profile callgrind diff of a wrapper style type mostly shows inlining shifts (compute_block_layout folded into block_layout, stylo_taffy accessors split out); compare inclusive LayoutEngine::update, not self costs."
+ ]
+}
