@@ -1,0 +1,16 @@
+{
+  "task": "t926",
+  "status": "landed",
+  "sha": "4472ab494e9ab462177e2c5ce1086c92f281072f",
+  "wip_branch": "wip/perf-2-t926",
+  "base": "wip/perf-2-t925 (2ea4c5d) rebased cleanly over wip/perf-2-t923 (e5fa35d); branch = e5fa35d, 3b453bc (t925 rebased), 4472ab4",
+  "gate": "pnpm -w fmt: pass; pnpm -w docs:links: pass (736 links, none broken); pnpm -w check: pass; pnpm -w typecheck: pass; @native-dom/vitest tests: 221 passed, 2 skipped",
+  "summary": [
+    "vitest-internals.ts header now lists every private Vitest use, including those outside the file: __vitest_* command names, ctx.files, externalModulesExecutor (node/realm.ts), the __vitest__ Vite environment and Vitest.reporters (node/realm-pool.ts), _docblock in config.ts, the configureVitest hook order (config.ts), and __vitest_worker__.filepath/config.root (node/realm-leak-warning.ts). Each checked against the code.",
+    "vitest-browser-mode.md: the 'missing from the header' list folded into the main failure-mode list; the wip/perf-2-t922 reference replaced by a sentence that a public entry point would replace most private parts (the existing 'That would remove...' paragraph stays).",
+    "pointer.ts:255 comment now cites docs/design/vitest-browser-mode.md#behavior-details."
+  ],
+  "gotchas": [
+    "@native-dom/vitest tests fail with 'Cannot find module .../@native-dom/runtime/dist/index.js' in a fresh container until `pnpm --filter @native-dom/runtime build` runs."
+  ]
+}
