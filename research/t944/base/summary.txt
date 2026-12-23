@@ -16,3 +16,4 @@ tanstack-query-core vmForks exit=1 6s
 vueuse vmThreads exit=1 13s
 vueuse vmForks exit=0 12s
 reka-ui-core vmThreads exit=1 132s
+reka-ui-core vmForks exit=1 129s
