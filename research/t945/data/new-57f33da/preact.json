@@ -1,0 +1,46 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19426384,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "57f33da35b23d43ef65ad1e86715bd8d4bd055e8",
+    "dirty": false,
+    "source": "/home/user/pack-new"
+  },
+  "checkouts": {
+    "preact": {
+      "dir": "preact",
+      "commit": "05d9e9bfbf89fd0e9d2121f7b8eb92982fcc1295",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "preact": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    }
+  },
+  "runs": [
+    {
+      "project": "preact",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 12472.486873,
+      "tests": {
+        "passed": 1486,
+        "failed": 0,
+        "skipped": 11,
+        "todo": 0,
+        "total": 1497
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/preact-native-dom-1.log"
+    }
+  ]
+}
