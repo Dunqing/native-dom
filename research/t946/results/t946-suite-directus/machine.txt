@@ -1,0 +1,12 @@
+kind: suite name: directus rounds: 3 pools: project,realm
+cpu: model name	: AMD EPYC 7763 64-Core Processor
+nproc: 4
+7.0.0-1024-azure
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1455       12512          47        2373       14527
+v26.15.0
+base b90a068aeb02b8f490d86f980b146ece806537f4
+642c249cba9746def1900647ad438b24 19357680 native_dom_native_core.linux-x64-gnu.node
+head 57f33da35b23d43ef65ad1e86715bd8d4bd055e8
+2ca669cbb84f1102a528bc2645cd535e 19451064 native_dom_native_core.linux-x64-gnu.node
+checkout: directus
