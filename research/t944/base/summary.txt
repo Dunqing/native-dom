@@ -13,3 +13,4 @@ tanstack-lit-query vmThreads exit=0 8s
 tanstack-lit-query vmForks exit=0 4s
 tanstack-query-core vmThreads exit=1 12s
 tanstack-query-core vmForks exit=1 6s
+vueuse vmThreads exit=1 13s
