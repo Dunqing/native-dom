@@ -1,0 +1,2 @@
+{"label": "sample-happy-dom", "exit": 1, "wall_s": 42.92, "cpu_s": 116.44, "peak_tree_rss_mb": 1822, "max_single_rss_mb": 1751, "time": "2026-12-23T16:50:14Z"}
+{"label": "sample-native-dom", "exit": 1, "wall_s": 28.79, "cpu_s": 85.15, "peak_tree_rss_mb": 1501, "max_single_rss_mb": 1420, "time": "2026-12-23T16:50:43Z"}
