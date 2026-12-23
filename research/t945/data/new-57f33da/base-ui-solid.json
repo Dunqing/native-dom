@@ -1,0 +1,46 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19426384,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "57f33da35b23d43ef65ad1e86715bd8d4bd055e8",
+    "dirty": false,
+    "source": "/home/user/pack-new"
+  },
+  "checkouts": {
+    "base-ui-solid": {
+      "dir": "base-ui-solid",
+      "commit": "7110af2ca04074ad4c8339e49ce46c89a78260b8",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "base-ui-solid": {
+      "excludedFiles": 0,
+      "nativeDom": 4
+    }
+  },
+  "runs": [
+    {
+      "project": "base-ui-solid",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 137846.711383,
+      "tests": {
+        "passed": 10166,
+        "failed": 0,
+        "skipped": 478,
+        "todo": 0,
+        "total": 10644
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/base-ui-solid-native-dom-1.log"
+    }
+  ]
+}
