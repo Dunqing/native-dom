@@ -10,13 +10,13 @@
   "docs/design/environments.md",
   "tests for realmPool in packages/vitest if one is needed"
  ],
- "brief": "Fresh review of t979's landed diff (SHAs in results/t979-a1.json): reproduce the bug on 8d91280b and confirm the fix under realmPool, a Vitest VM pool, forks and Jest; run /code-review on the diff; look for new problems, such as undici loaded at setup under forks/threads, changed instanceof answers for subclasses or unrelated objects, or objects that pass instanceof but break when used with the window's FormData methods, fetch or Request. Each finding comes back in the result as a fix to make; follow the worker brief on fixing small ones here.",
+ "brief": "Fresh review of t979's landed diff (SHAs in results/t979-a1.json): reproduce the bug on 8d91280b and confirm the fix under realmPool, a Vitest VM pool, forks and Jest; run /code-review on the diff; look for new problems, such as undici loaded at setup under forks/threads, changed instanceof answers for subclasses or unrelated objects, or objects that pass instanceof but break when used with the window's FormData methods, fetch or Request. Each finding comes back in the result as a fix to make; follow the worker brief on fixing small ones here. t979 landed as ddbdaa97 on main (diff 8d91280b..ddbdaa97; result in results/t979-a1.json). Known and out of scope: under forks/threads nothing links, so formData() results still fail instanceof there. Realm tests load packages/runtime/dist/index.script.js, so build @native-dom/runtime first.",
  "model": null,
  "effort": "high",
- "status": "todo",
+ "status": "running",
  "session": null,
- "attempts": 0,
- "wip_branch": null,
+ "attempts": 1,
+ "wip_branch": "wip/perf-2-t980",
  "approval": null,
  "blocked_by": null,
  "archived": false
