@@ -1,0 +1,18 @@
+{
+  "task": "t979",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ddbdaa9",
+  "wip_branch": "wip/perf-2-t979",
+  "gate": "Local (Node 22.24.0): pnpm -w check, typecheck, fmt, docs:links pass; @native-dom/runtime tests 1426/1426, @native-dom/vitest tests 221 passed + 2 skipped. No Rust changed. /code-review medium on the diff against main: no important findings. CI on main ddbdaa9: https://github.com/Dunqing/native-dom/actions/runs/51458111981 - Workspace (Node 22), (Node 24), (Node 26) and Measurement screen all success.",
+  "summary": "The window's FormData gets a static Symbol.hasInstance (platform/form-data.ts): once linked to Node's FormData it answers `value instanceof HostFormData`, so Node's FormData from Request/Response formData() counts as the window's, as Blob/File already do; a subclass keeps the ordinary check; unlinked, the check is the ordinary one and reads nothing of undici (no setup or per-file work added). Decision and reason (smaller than wrapping Response/Request/fetch/clone, as One Blob explains) recorded in docs/design/environments.md 'One FormData'. Regression tests: runtime form-data.test.ts (instanceof for Request and Response results, entry File, {} and Object.create(null) false, subclass ordinary, round-trip as a body through Request, window fetch and XHR) fails before the fix on Node 22 and 26 and passes after on 22/24/26; realm-fixture a.test.js (vmThreads, vmForks, realmPool managed worker) fails before (3 tests) and passes after on Node 24, passes after on 22/24/26. Checked with the t978 repro: realmPool, vmThreads, vmForks give Chromium's answers on Node 22.24/24.24/26.15.1; Jest (jest-environment via a throwaway test) gives [true,true,true,false,false,true, multipart] on 22/24/26, as Chromium.",
+  "known_gaps": [
+    "forks/threads: nothing links (global Request/Response are Node's untouched lazy globals), so formData() results still fail instanceof FormData on every Node; on Node 24/26 a FormData body there is still text/plain. Part of the out-of-scope forks/threads gap; now stated in environments.md. A fix belongs with the lazy-link question from t978's REPORT.md."
+  ],
+  "gotchas": [
+    "Realm mode loads the runtime from packages/runtime/dist/index.script.js, so a realm test of a runtime change needs `pnpm --filter @native-dom/runtime build` first; stashing the source alone doesn't change what the realm runs.",
+    "Vitest in this workspace hides console output from passing tests: use --silent=false or write to a file when probing.",
+    "Node 26 isn't preinstalled; nodejs.org's v26.15.1 linux-x64 tarball downloads in seconds and runs the binding."
+  ],
+  "branches_for_cleanup": ["wip/perf-2-t979"]
+}
