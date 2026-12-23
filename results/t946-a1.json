@@ -1,0 +1,21 @@
+{
+ "task": "t946",
+ "status": "landed",
+ "sha": "c9af0f5",
+ "wip_branch": "wip/perf-2-t946",
+ "finding": "negative",
+ "gate": "Measurement only: no product code changed, nothing landed on main, no gate needed. Run 51249083941 (all 32 jobs succeeded). Release bindings built on the runner, each in its own target dir: v0.0.14 b90a068 (md5 642c249c, 19,357,680 B) and 57f33da (md5 2ca669cb, 19,451,064 B). The harness confirmed release stylo+layout bindings for b90a068aeb and 57f33da35b.",
+ "summary": [
+  "No timing or memory regression from v0.0.14 (b90a068) to the v0.0.15 candidate 57f33da on any timed suite or browser project. Method: GitHub ubuntu-latest runners, push-triggered workflow on wip/perf-2-t946 (t974/t976 approach, no dispatch), monitor harness 76cb650, Node 26.15.0. One job per suite or project, each on its own machine. bench:real:paired for suites (project and realm pools) and a rotating bench:browser --memory driver for browser mode. Sides base/head/aa (aa = a second install of 57f33da), rotated, with one warmup round.",
+  "Wall head/base medians are 0.97-1.03 and inside the A/A spread on all 22 suites (49 suite/pool rows) and 8 browser projects. Examples (median s, v0.0.14 -> 57f33da): vuetify browser 73.6 -> 73.9, bits-ui browser 30.3 -> 30.0, trilium-client 143.4 -> 133.2 (project) and 84.8 -> 85.5 (realm), trilium-ckeditor5 81.8 -> 76.2, tiptap 47.5 -> 47.5, element-plus 40.1 -> 39.9, gitbutler 10.3 -> 10.5, mattermost 477 -> 491 (2 rounds, 1.029 [0.978, 1.079], A/A 1.016). directus realm is faster on 57f33da (0.924), but v0.0.14's own runs are noisy.",
+  "Peak PSS: no regression beyond A/A. element-web shows +31% (2 rounds), but the A/A install alone spans 1875-2967 MB, so it is noise. mattermost +4.8%, inside the 4148-4827 MB run spread.",
+  "Full table (wall and peak PSS per side with min-max, ratios with ranges, CPU per row): wip/perf-2-t946 research/t946/summary.md; raw reports in research/t946/results/.",
+  "Not timed: n8n (about 5 h a round whole) and tanstack-query-core (one DOM, which the monitor doesn't compare). The realm pool doesn't apply to the Jest suites (react-hook-form, mantine, element-web, mattermost)."
+ ],
+ "gotchas": [
+  "A push-triggered workflow fits the whole set of suites and browser projects on runners in about 4.5 h (30 parallel jobs plus a 15-min build job that packs both commits once as artifacts): .github/workflows/t946-timing.yml and research/t946/ci/ on wip/perf-2-t946. Edit summarize.py outside research/t946/ci/ so a push doesn't start the run again.",
+  "These fail on both commits (same tests): vueuse browser (8), element-plus, nuxt-ui, chatwoot, mattermost, trilium-client realm. trilium-ckeditor5: v0.0.14 fails 29-30 more tests than 57f33da under the 76cb650 known failures, so its sides run slightly different test sets.",
+  "Peak PSS on element-web and directus varies by up to 1 GB between runs of one install: time them with more rounds before drawing a memory conclusion.",
+  "wip/perf-2-t946 holds the probe workflow, which runs only on pushes to that branch; the user can delete the branch."
+ ]
+}
