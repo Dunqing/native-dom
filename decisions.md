@@ -1419,3 +1419,7 @@ Coordinator's instruction (not a user quote): t971 fixes M1, M2 and the no-table
 ## 2026-12-22 ~21:40 UTC (r22 pass 102): float fix limits stay known differences in v0.0.15
 
 Coordinator's instruction (not a user quote), following t970's recommendation (results/t970-a1.json): both remaining causes (Taffy's block max-content width with floats; an atomic inline that doesn't fit beside a float stays beside it) stay known differences in v0.0.15. The vendored Taffy max-content fix is a candidate for after v0.0.15, not queued.
+
+## 2026-12-23 ~00:20 UTC (r22 pass 106): t972 classifies t971's 157 worse cases; t943 held
+
+Coordinator's own call (not a user decision): t971 missed "no layout worse than main", the review the user approved now classifies those cases, and the user's rule still applies (a must-fix moves the table task to v0.0.16). Landing (t943) doesn't start until the coordinator has seen t972's result, even if it passes.
