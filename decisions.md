@@ -1447,3 +1447,7 @@ User's decision. Answering the report that v0.0.15 waits only on the forks slowd
 ## 2026-12-23 ~03:45 UTC (r23 pass 113): the code-cache digest fix goes into v0.0.15
 
 Coordinator's own call, not a user decision: the slowdown is release-blocking, so t974's fix (6d6a46d on wip/perf-2-t974) goes into v0.0.15 through an independent review (t975) and then a landing task (t976). t944-t946 also wait for t976.
+
+## 2026-12-23 ~04:35 UTC (r23 pass 115): 57f33da is the v0.0.15 candidate
+
+Coordinator's own call, not a user decision: 57f33da is the v0.0.15 candidate, and nothing else lands on main before the user's release unless t944-t946 find a release blocker.
