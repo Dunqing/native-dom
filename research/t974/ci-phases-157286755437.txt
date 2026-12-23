@@ -1,0 +1,94 @@
+Version: 20261207.648
+Image: ubuntu-26.04
+Version: 20261214.36.1
+[native-dom] run 1: exit=0 passed=454/454 wall=15.18s peakPss=713MB peakProcPss=363MB anonHugeAtPeak=14MB duration=- env=3.91s transform=4.32s setup=13.82s import=2.15s tests=2.04s ndSetups=56 ndSetup=691ms ndPopulate=237ms rtProfiles=- rtWrappers=-
+[happy-dom] run 1: exit=0 passed=454/454 wall=19.24s peakPss=708MB peakProcPss=368MB anonHugeAtPeak=8MB duration=- env=19.81s transform=4.27s setup=13.69s import=1.81s tests=1.75s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[jsdom] run 1: exit=0 passed=454/454 wall=20.97s peakPss=806MB peakProcPss=389MB anonHugeAtPeak=8MB duration=- env=25.58s transform=4.16s setup=12.58s import=1.99s tests=2.03s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=454/454 wall=13.98s peakPss=728MB peakProcPss=347MB anonHugeAtPeak=14MB duration=- env=3.85s transform=4.42s setup=13.86s import=2.09s tests=2.02s ndSetups=56 ndSetup=677ms ndPopulate=232ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=454/454 wall=7.88s peakPss=993MB peakProcPss=361MB anonHugeAtPeak=6MB duration=- env=2.36s transform=617ms setup=6.51s import=1.44s tests=1.75s ndSetups=56 ndSetup=447ms ndPopulate=108ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=454/454 wall=7.87s peakPss=1181MB peakProcPss=388MB anonHugeAtPeak=2MB duration=- env=2.42s transform=765ms setup=6.41s import=1.41s tests=1.85s ndSetups=56 ndSetup=483ms ndPopulate=118ms rtProfiles=- rtWrappers=-
+02:17:59 suite-gitbutler main round 1/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.91s peakPss=621MB peakProcPss=284MB anonHugeAtPeak=8MB duration=- env=3.83s transform=1.22s setup=13.86s import=2.16s tests=2.02s ndSetups=56 ndSetup=680ms ndPopulate=219ms rtProfiles=- rtWrappers=-
+02:18:13 suite-gitbutler happy-dom round 1/5
+[happy-dom] run 1: exit=0 passed=454/454 wall=18.00s peakPss=636MB peakProcPss=273MB anonHugeAtPeak=2MB duration=- env=19.54s transform=1.35s setup=13.35s import=1.76s tests=1.69s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:18:31 suite-gitbutler jsdom round 1/5
+[jsdom] run 1: exit=0 passed=454/454 wall=19.87s peakPss=738MB peakProcPss=273MB anonHugeAtPeak=2MB duration=- env=25.88s transform=1.05s setup=12.38s import=1.90s tests=2.01s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:18:51 suite-gitbutler aa round 1/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.97s peakPss=620MB peakProcPss=280MB anonHugeAtPeak=8MB duration=- env=3.98s transform=1.28s setup=13.92s import=2.03s tests=2.02s ndSetups=56 ndSetup=699ms ndPopulate=234ms rtProfiles=- rtWrappers=-
+02:19:04 suite-gitbutler realm round 1/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.87s peakPss=966MB peakProcPss=296MB anonHugeAtPeak=4MB duration=- env=2.10s transform=260ms setup=5.34s import=1.23s tests=1.74s ndSetups=56 ndSetup=398ms ndPopulate=110ms rtProfiles=- rtWrappers=-
+02:19:11 suite-gitbutler realm-aa round 1/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.94s peakPss=924MB peakProcPss=297MB anonHugeAtPeak=4MB duration=- env=2.18s transform=223ms setup=5.44s import=1.30s tests=1.70s ndSetups=56 ndSetup=423ms ndPopulate=117ms rtProfiles=- rtWrappers=-
+02:19:19 suite-gitbutler happy-dom round 2/5
+[happy-dom] run 1: exit=0 passed=454/454 wall=18.04s peakPss=641MB peakProcPss=291MB anonHugeAtPeak=2MB duration=- env=19.48s transform=1.25s setup=13.46s import=1.81s tests=1.76s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:19:37 suite-gitbutler jsdom round 2/5
+[jsdom] run 1: exit=0 passed=454/454 wall=19.65s peakPss=738MB peakProcPss=282MB anonHugeAtPeak=2MB duration=- env=26.04s transform=875ms setup=12.44s import=1.80s tests=1.93s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:19:57 suite-gitbutler aa round 2/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.87s peakPss=613MB peakProcPss=282MB anonHugeAtPeak=8MB duration=- env=3.84s transform=1.26s setup=14.16s import=2.06s tests=1.97s ndSetups=56 ndSetup=699ms ndPopulate=234ms rtProfiles=- rtWrappers=-
+02:20:10 suite-gitbutler realm round 2/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.91s peakPss=990MB peakProcPss=282MB anonHugeAtPeak=4MB duration=- env=2.25s transform=214ms setup=5.31s import=1.30s tests=1.66s ndSetups=56 ndSetup=395ms ndPopulate=104ms rtProfiles=- rtWrappers=-
+02:20:17 suite-gitbutler realm-aa round 2/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.83s peakPss=923MB peakProcPss=285MB anonHugeAtPeak=6MB duration=- env=2.09s transform=273ms setup=5.32s import=1.28s tests=1.73s ndSetups=56 ndSetup=390ms ndPopulate=93ms rtProfiles=- rtWrappers=-
+02:20:24 suite-gitbutler main round 2/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.75s peakPss=618MB peakProcPss=278MB anonHugeAtPeak=8MB duration=- env=3.77s transform=1.21s setup=14.04s import=2.07s tests=2.02s ndSetups=56 ndSetup=665ms ndPopulate=235ms rtProfiles=- rtWrappers=-
+02:20:37 suite-gitbutler jsdom round 3/5
+[jsdom] run 1: exit=0 passed=454/454 wall=19.67s peakPss=740MB peakProcPss=275MB anonHugeAtPeak=2MB duration=- env=25.91s transform=861ms setup=12.29s import=1.87s tests=2.04s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:20:57 suite-gitbutler aa round 3/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.85s peakPss=614MB peakProcPss=280MB anonHugeAtPeak=8MB duration=- env=3.79s transform=1.18s setup=14.28s import=2.00s tests=1.99s ndSetups=56 ndSetup=677ms ndPopulate=226ms rtProfiles=- rtWrappers=-
+02:21:10 suite-gitbutler realm round 3/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.86s peakPss=1018MB peakProcPss=287MB anonHugeAtPeak=4MB duration=- env=2.06s transform=209ms setup=5.52s import=1.23s tests=1.69s ndSetups=56 ndSetup=360ms ndPopulate=94ms rtProfiles=- rtWrappers=-
+02:21:18 suite-gitbutler realm-aa round 3/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.89s peakPss=963MB peakProcPss=300MB anonHugeAtPeak=4MB duration=- env=2.10s transform=301ms setup=5.29s import=1.26s tests=1.71s ndSetups=56 ndSetup=400ms ndPopulate=100ms rtProfiles=- rtWrappers=-
+02:21:25 suite-gitbutler main round 3/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.76s peakPss=625MB peakProcPss=271MB anonHugeAtPeak=8MB duration=- env=3.76s transform=1.34s setup=14.00s import=2.07s tests=1.99s ndSetups=56 ndSetup=702ms ndPopulate=226ms rtProfiles=- rtWrappers=-
+02:21:38 suite-gitbutler happy-dom round 3/5
+[happy-dom] run 1: exit=0 passed=454/454 wall=18.00s peakPss=629MB peakProcPss=273MB anonHugeAtPeak=2MB duration=- env=19.36s transform=1.48s setup=13.30s import=1.78s tests=1.71s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:21:56 suite-gitbutler aa round 4/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.89s peakPss=651MB peakProcPss=279MB anonHugeAtPeak=8MB duration=- env=3.88s transform=1.23s setup=14.14s import=2.12s tests=2.03s ndSetups=56 ndSetup=668ms ndPopulate=228ms rtProfiles=- rtWrappers=-
+02:22:09 suite-gitbutler realm round 4/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.86s peakPss=973MB peakProcPss=301MB anonHugeAtPeak=4MB duration=- env=2.05s transform=260ms setup=5.42s import=1.27s tests=1.74s ndSetups=56 ndSetup=409ms ndPopulate=101ms rtProfiles=- rtWrappers=-
+02:22:16 suite-gitbutler realm-aa round 4/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.91s peakPss=990MB peakProcPss=287MB anonHugeAtPeak=4MB duration=- env=2.27s transform=304ms setup=5.29s import=1.32s tests=1.78s ndSetups=56 ndSetup=398ms ndPopulate=107ms rtProfiles=- rtWrappers=-
+02:22:24 suite-gitbutler main round 4/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.85s peakPss=625MB peakProcPss=277MB anonHugeAtPeak=8MB duration=- env=3.88s transform=1.12s setup=13.77s import=2.08s tests=2.10s ndSetups=56 ndSetup=658ms ndPopulate=224ms rtProfiles=- rtWrappers=-
+02:22:37 suite-gitbutler happy-dom round 4/5
+[happy-dom] run 1: exit=0 passed=454/454 wall=17.84s peakPss=623MB peakProcPss=273MB anonHugeAtPeak=0MB duration=- env=19.19s transform=1.21s setup=13.41s import=1.79s tests=1.70s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:22:55 suite-gitbutler jsdom round 4/5
+[jsdom] run 1: exit=0 passed=454/454 wall=19.68s peakPss=722MB peakProcPss=276MB anonHugeAtPeak=2MB duration=- env=25.83s transform=890ms setup=12.57s import=1.89s tests=1.98s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:23:15 suite-gitbutler realm round 5/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.85s peakPss=914MB peakProcPss=289MB anonHugeAtPeak=4MB duration=- env=2.16s transform=236ms setup=5.27s import=1.32s tests=1.73s ndSetups=56 ndSetup=407ms ndPopulate=99ms rtProfiles=- rtWrappers=-
+02:23:22 suite-gitbutler realm-aa round 5/5
+[native-dom] run 1: exit=0 passed=454/454 wall=6.85s peakPss=995MB peakProcPss=286MB anonHugeAtPeak=2MB duration=- env=2.19s transform=284ms setup=5.34s import=1.32s tests=1.76s ndSetups=56 ndSetup=431ms ndPopulate=100ms rtProfiles=- rtWrappers=-
+02:23:29 suite-gitbutler main round 5/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.78s peakPss=636MB peakProcPss=277MB anonHugeAtPeak=8MB duration=- env=3.86s transform=1.13s setup=14.08s import=2.07s tests=2.00s ndSetups=56 ndSetup=680ms ndPopulate=229ms rtProfiles=- rtWrappers=-
+02:23:42 suite-gitbutler happy-dom round 5/5
+[happy-dom] run 1: exit=0 passed=454/454 wall=17.81s peakPss=633MB peakProcPss=278MB anonHugeAtPeak=2MB duration=- env=19.33s transform=1.12s setup=13.60s import=1.76s tests=1.69s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:24:00 suite-gitbutler jsdom round 5/5
+[jsdom] run 1: exit=0 passed=454/454 wall=19.65s peakPss=762MB peakProcPss=294MB anonHugeAtPeak=2MB duration=- env=26.00s transform=1.03s setup=12.39s import=1.82s tests=1.96s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+02:24:20 suite-gitbutler aa round 5/5
+[native-dom] run 1: exit=0 passed=454/454 wall=12.79s peakPss=642MB peakProcPss=295MB anonHugeAtPeak=10MB duration=- env=3.74s transform=1.23s setup=13.71s import=2.02s tests=1.96s ndSetups=56 ndSetup=699ms ndPopulate=231ms rtProfiles=- rtWrappers=-
+02:24:33 suite-gitbutler main round 1/5 profile
+02:24:50 suite-gitbutler happy-dom round 1/5 profile
+02:25:13 suite-gitbutler jsdom round 1/5 profile
+02:25:38 suite-gitbutler aa round 1/5 profile
+02:25:55 suite-gitbutler realm round 1/5 profile
+02:26:04 suite-gitbutler happy-dom round 2/5 profile
+02:26:27 suite-gitbutler jsdom round 2/5 profile
+02:26:52 suite-gitbutler aa round 2/5 profile
+02:27:09 suite-gitbutler realm round 2/5 profile
+02:27:19 suite-gitbutler main round 2/5 profile
+02:27:35 suite-gitbutler jsdom round 3/5 profile
+02:28:01 suite-gitbutler aa round 3/5 profile
+02:28:18 suite-gitbutler realm round 3/5 profile
+02:28:27 suite-gitbutler main round 3/5 profile
+02:28:44 suite-gitbutler happy-dom round 3/5 profile
+02:29:07 suite-gitbutler aa round 4/5 profile
+02:29:24 suite-gitbutler realm round 4/5 profile
+02:29:33 suite-gitbutler main round 4/5 profile
+02:29:50 suite-gitbutler happy-dom round 4/5 profile
+02:30:13 suite-gitbutler jsdom round 4/5 profile
+02:30:38 suite-gitbutler realm round 5/5 profile
+02:30:48 suite-gitbutler main round 5/5 profile
+02:31:05 suite-gitbutler happy-dom round 5/5 profile
+02:31:28 suite-gitbutler jsdom round 5/5 profile
+02:31:53 suite-gitbutler aa round 5/5 profile

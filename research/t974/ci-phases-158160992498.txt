@@ -1,0 +1,43 @@
+Version: 20261207.648
+Image: ubuntu-26.04
+Version: 20261214.36.1
+[native-dom] run 1: exit=0 passed=2562/2617 wall=36.44s peakPss=840MB peakProcPss=488MB anonHugeAtPeak=132MB duration=- env=14.81s transform=8.46s setup=0ms import=33.65s tests=16.74s ndSetups=264 ndSetup=2.22s ndPopulate=893ms rtProfiles=- rtWrappers=-
+[happy-dom] run 1: exit=0 passed=2562/2617 wall=43.67s peakPss=739MB peakProcPss=421MB anonHugeAtPeak=120MB duration=- env=51.20s transform=7.38s setup=0ms import=25.42s tests=15.52s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[jsdom] run 1: exit=0 passed=2562/2617 wall=62.26s peakPss=917MB peakProcPss=424MB anonHugeAtPeak=158MB duration=- env=95.41s transform=7.27s setup=0ms import=26.54s tests=27.36s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=2562/2617 wall=36.23s peakPss=857MB peakProcPss=450MB anonHugeAtPeak=134MB duration=- env=15.25s transform=8.32s setup=0ms import=34.61s tests=17.09s ndSetups=264 ndSetup=2.25s ndPopulate=921ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.07s peakPss=1109MB peakProcPss=478MB anonHugeAtPeak=140MB duration=- env=8.17s transform=2.79s setup=0ms import=11.97s tests=14.22s ndSetups=264 ndSetup=1.25s ndPopulate=296ms rtProfiles=- rtWrappers=-
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.15s peakPss=1231MB peakProcPss=490MB anonHugeAtPeak=162MB duration=- env=8.12s transform=3.08s setup=0ms import=11.71s tests=14.42s ndSetups=264 ndSetup=1.25s ndPopulate=298ms rtProfiles=- rtWrappers=-
+00:19:21 suite-tiptap main round 1/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=35.07s peakPss=523MB peakProcPss=202MB anonHugeAtPeak=22MB duration=- env=15.97s transform=2.94s setup=0ms import=35.08s tests=17.61s ndSetups=264 ndSetup=2.39s ndPopulate=951ms rtProfiles=- rtWrappers=-
+00:19:56 suite-tiptap happy-dom round 1/2
+[happy-dom] run 1: exit=0 passed=2562/2617 wall=43.34s peakPss=647MB peakProcPss=209MB anonHugeAtPeak=24MB duration=- env=53.13s transform=2.82s setup=0ms import=25.97s tests=15.76s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+00:20:40 suite-tiptap jsdom round 1/2
+[jsdom] run 1: exit=0 passed=2562/2617 wall=64.98s peakPss=663MB peakProcPss=209MB anonHugeAtPeak=24MB duration=- env=102.82s transform=2.68s setup=0ms import=27.23s tests=29.20s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+00:21:45 suite-tiptap aa round 1/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=37.00s peakPss=564MB peakProcPss=206MB anonHugeAtPeak=24MB duration=- env=16.32s transform=3.30s setup=0ms import=37.07s tests=18.71s ndSetups=264 ndSetup=2.40s ndPopulate=958ms rtProfiles=- rtWrappers=-
+00:22:22 suite-tiptap realm round 1/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.52s peakPss=870MB peakProcPss=250MB anonHugeAtPeak=22MB duration=- env=8.63s transform=1.16s setup=0ms import=12.54s tests=15.55s ndSetups=264 ndSetup=1.27s ndPopulate=286ms rtProfiles=- rtWrappers=-
+00:22:40 suite-tiptap realm-aa round 1/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.35s peakPss=926MB peakProcPss=333MB anonHugeAtPeak=26MB duration=- env=8.81s transform=1.20s setup=0ms import=12.61s tests=14.81s ndSetups=264 ndSetup=1.27s ndPopulate=287ms rtProfiles=- rtWrappers=-
+00:22:58 suite-tiptap aa round 2/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=37.01s peakPss=594MB peakProcPss=204MB anonHugeAtPeak=16MB duration=- env=16.57s transform=3.28s setup=0ms import=36.91s tests=18.97s ndSetups=264 ndSetup=2.43s ndPopulate=967ms rtProfiles=- rtWrappers=-
+00:23:35 suite-tiptap realm round 2/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.39s peakPss=890MB peakProcPss=255MB anonHugeAtPeak=30MB duration=- env=8.77s transform=1.14s setup=0ms import=12.47s tests=15.10s ndSetups=264 ndSetup=1.31s ndPopulate=282ms rtProfiles=- rtWrappers=-
+00:23:52 suite-tiptap realm-aa round 2/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=17.67s peakPss=944MB peakProcPss=319MB anonHugeAtPeak=26MB duration=- env=8.43s transform=1.23s setup=0ms import=12.79s tests=15.75s ndSetups=264 ndSetup=1.34s ndPopulate=299ms rtProfiles=- rtWrappers=-
+00:24:10 suite-tiptap main round 2/2
+[native-dom] run 1: exit=0 passed=2562/2617 wall=37.79s peakPss=588MB peakProcPss=209MB anonHugeAtPeak=8MB duration=- env=16.83s transform=3.17s setup=0ms import=37.76s tests=19.08s ndSetups=264 ndSetup=2.52s ndPopulate=1.01s rtProfiles=- rtWrappers=-
+00:24:48 suite-tiptap happy-dom round 2/2
+[happy-dom] run 1: exit=0 passed=2562/2617 wall=44.61s peakPss=647MB peakProcPss=207MB anonHugeAtPeak=24MB duration=- env=54.60s transform=2.85s setup=0ms import=26.83s tests=16.19s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+00:25:33 suite-tiptap jsdom round 2/2
+[jsdom] run 1: exit=0 passed=2562/2617 wall=66.18s peakPss=650MB peakProcPss=207MB anonHugeAtPeak=24MB duration=- env=105.19s transform=2.59s setup=0ms import=27.73s tests=29.62s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+00:26:39 suite-tiptap main round 1/2 profile
+00:27:26 suite-tiptap happy-dom round 1/2 profile
+00:28:19 suite-tiptap jsdom round 1/2 profile
+00:29:33 suite-tiptap aa round 1/2 profile
+00:30:16 suite-tiptap realm round 1/2 profile
+00:30:36 suite-tiptap aa round 2/2 profile
+00:31:21 suite-tiptap realm round 2/2 profile
+00:31:42 suite-tiptap main round 2/2 profile
+00:32:28 suite-tiptap happy-dom round 2/2 profile
+00:33:19 suite-tiptap jsdom round 2/2 profile

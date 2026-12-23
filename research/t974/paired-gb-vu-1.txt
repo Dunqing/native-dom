@@ -1,0 +1,49 @@
+native-dom binding: /home/user/inst-a/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, be9a13d007)
+native-dom binding: /home/user/inst-b/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, 18024db23c)
+gitbutler project warmup head: 14.12 s
+gitbutler project warmup aa: 12.63 s
+gitbutler project warmup base: 12.64 s
+gitbutler project round 1 aa: 10.95 s
+gitbutler project round 1 base: 9.92 s
+gitbutler project round 1 head: 10.34 s
+gitbutler project round 2 base: 10.46 s
+gitbutler project round 2 head: 10.18 s
+gitbutler project round 2 aa: 10.47 s
+gitbutler project round 3 head: 10.99 s
+gitbutler project round 3 aa: 11.78 s
+gitbutler project round 3 base: 10.52 s
+gitbutler project round 4 aa: 11.07 s
+gitbutler project round 4 base: 11.53 s
+gitbutler project round 4 head: 11.95 s
+gitbutler project round 5 base: 12.93 s
+gitbutler project round 5 head: 11.84 s
+gitbutler project round 5 aa: 12.47 s
+gitbutler project round 6 head: 12.08 s
+gitbutler project round 6 aa: 12.24 s
+gitbutler project round 6 base: 13.25 s
+gitbutler (project): head/base +0.5% [-8.8%, +4.5%], A/A +4.1% [-7.4%, +7.2%]: within noise
+vueuse project warmup head: 28.48 s
+vueuse project warmup aa: 26.91 s
+vueuse project warmup base: 26.91 s
+vueuse project round 1 aa: 26.53 s
+vueuse project round 1 base: 39.03 s
+vueuse project round 1 head: 40.21 s
+vueuse project round 2 base: 36.91 s
+vueuse project round 2 head: 38.21 s
+vueuse project round 2 aa: 44.00 s
+vueuse project round 3 head: 38.61 s
+vueuse project round 3 aa: 38.42 s
+vueuse project round 3 base: 43.38 s
+vueuse project round 4 aa: 39.62 s
+vueuse project round 4 base: 41.37 s
+vueuse project round 4 head: 43.26 s
+vueuse project round 5 base: 43.96 s
+vueuse project round 5 head: 43.66 s
+vueuse project round 5 aa: 40.18 s
+vueuse project round 6 head: 39.36 s
+vueuse project round 6 aa: 37.92 s
+vueuse project round 6 base: 37.49 s
+vueuse (project): head/base +3.3% [-11.0%, +5.0%], A/A -5.8% [-34.0%, +15.2%]: within noise
+(node:9763) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+EXIT 0

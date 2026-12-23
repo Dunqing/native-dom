@@ -1,0 +1,32 @@
+# Research for perf-2 t974 only: lives on wip/perf-2-t974, never on main.
+name: t974 probe
+on:
+  push:
+    branches: [wip/perf-2-t974]
+    paths: [.github/workflows/t974-probe.yml, research/t974/ci/**]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+      - run: npm install -g pnpm@10.28.0
+      - run: bash research/t974/ci/run.sh
+        env:
+          OUT: ${{ runner.temp }}/t974-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: t974-machine-${{ matrix.machine }}
+          path: ${{ runner.temp }}/t974-out

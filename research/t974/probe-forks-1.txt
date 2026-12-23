@@ -1,0 +1,114 @@
+r0 a                              wall=2.689
+r0 a2                             wall=2.683
+r0 b                              wall=2.451
+r0 b:MIMALLOC_ALLOW_THP=1         wall=2.670
+r1 a2                             wall=3.053
+r1 b                              wall=3.238
+r1 b:MIMALLOC_ALLOW_THP=1         wall=2.909
+r1 a                              wall=2.678
+r2 b                              wall=2.578
+r2 b:MIMALLOC_ALLOW_THP=1         wall=2.640
+r2 a                              wall=2.887
+r2 a2                             wall=2.833
+r3 b:MIMALLOC_ALLOW_THP=1         wall=2.511
+r3 a                              wall=2.567
+r3 a2                             wall=2.448
+r3 b                              wall=2.490
+r4 a                              wall=2.628
+r4 a2                             wall=2.704
+r4 b                              wall=2.494
+r4 b:MIMALLOC_ALLOW_THP=1         wall=2.487
+r5 a2                             wall=2.633
+r5 b                              wall=2.668
+r5 b:MIMALLOC_ALLOW_THP=1         wall=2.597
+r5 a                              wall=2.555
+r6 b                              wall=2.671
+r6 b:MIMALLOC_ALLOW_THP=1         wall=2.412
+r6 a                              wall=2.639
+r6 a2                             wall=2.509
+r7 b:MIMALLOC_ALLOW_THP=1         wall=2.489
+r7 a                              wall=2.555
+r7 a2                             wall=2.768
+r7 b                              wall=2.884
+r8 a                              wall=2.684
+r8 a2                             wall=2.606
+r8 b                              wall=2.513
+r8 b:MIMALLOC_ALLOW_THP=1         wall=2.591
+r9 a2                             wall=2.534
+r9 b                              wall=2.697
+r9 b:MIMALLOC_ALLOW_THP=1         wall=2.592
+r9 a                              wall=2.727
+r10 b                              wall=2.647
+r10 b:MIMALLOC_ALLOW_THP=1         wall=2.727
+r10 a                              wall=2.710
+r10 a2                             wall=2.677
+{
+ "a": {
+  "median": 2.6584621230000494,
+  "min": 2.554733944000077,
+  "n": 10,
+  "all": [
+   2.678,
+   2.887,
+   2.567,
+   2.628,
+   2.555,
+   2.639,
+   2.555,
+   2.684,
+   2.727,
+   2.71
+  ]
+ },
+ "a2": {
+  "median": 2.65471884599998,
+  "min": 2.448228051000001,
+  "n": 10,
+  "all": [
+   3.053,
+   2.833,
+   2.448,
+   2.704,
+   2.633,
+   2.509,
+   2.768,
+   2.606,
+   2.534,
+   2.677
+  ]
+ },
+ "b": {
+  "median": 2.657187737000015,
+  "min": 2.4899739410000166,
+  "n": 10,
+  "all": [
+   3.238,
+   2.578,
+   2.49,
+   2.494,
+   2.668,
+   2.671,
+   2.884,
+   2.513,
+   2.697,
+   2.647
+  ]
+ },
+ "b:MIMALLOC_ALLOW_THP=1": {
+  "median": 2.5912981149999723,
+  "min": 2.411867796000024,
+  "n": 10,
+  "all": [
+   2.909,
+   2.64,
+   2.511,
+   2.487,
+   2.597,
+   2.412,
+   2.489,
+   2.591,
+   2.592,
+   2.727
+  ]
+ }
+}
