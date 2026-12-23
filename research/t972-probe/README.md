@@ -57,3 +57,10 @@ the suites.
 - antd --layout 1893/2011 on both, same 85 failures. Trilium ckeditor5 3300/3337 on both (one
   flaky "scrollable bar" test each).
 - 13 hand float/table cases: no incremental failure; head exact 10, main 9.
+
+## b86884e (the reviewed version)
+
+Same final geometry as 113cb22 on all 2,000 t971 sequences and all 2,800 of mine. Callgrind on
+the no-table page: update +0.24% and +0.33% over main (two runs, noise 0.07%), against 113cb22's
+-0.04%. Table page: update +6.8%, `table::compute` +9.1%. antd --layout 1893/2011 (85 failed,
+as main); Trilium ckeditor5 3301/3337, 0 failed.
