@@ -10,3 +10,4 @@ trilium-client default exit=0 187s
 mantine default exit=0 139s
 react-hook-form default exit=0 15s
 tanstack-lit-query vmThreads exit=0 11s
+tanstack-lit-query vmForks exit=0 6s
