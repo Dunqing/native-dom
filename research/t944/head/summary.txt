@@ -3,3 +3,4 @@ tanstack-react-query vmForks exit=0 6s
 tanstack-solid-query vmThreads exit=0 5s
 tanstack-solid-query vmForks exit=0 3s
 nuxt-ui vmThreads exit=0 52s
+nuxt-ui vmForks exit=0 48s
