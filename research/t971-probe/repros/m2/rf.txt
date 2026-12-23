@@ -1,0 +1,15 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px}
+<div id=a style='width:1000px'><table id=t style='width:33.3333%'><tbody><tr><td id=c>x</td></tr></tbody></table></div>
+<div id=a style='width:1000px'><table id=t style='width:100.3px'><tbody><tr><td id=c>x</td><td id=d>y</td></tr></tbody></table></div>
+<div id=a style='width:100.7px'><table id=t style='width:100%;border-collapse:collapse'><tbody><tr><td id=c>x</td><td id=d style='border:3px solid'>y</td></tr></tbody></table></div>
+<div id=a style='display:flex;width:333.3px'><table id=t style='flex:1'><tbody><tr><td id=c>x</td></tr></tbody></table><div style='flex:2'>y</div></div>
+<div id=a style='position:relative;width:300px;height:100px'><table id=t style='position:absolute;right:0;width:10px'><tbody><tr><td id=c>wide content</td></tr></tbody></table></div>
+<div id=a style='display:grid;grid-template-columns:20px;width:300px'><table id=t style='justify-self:end'><tbody><tr><td id=c>wide content</td></tr></tbody></table></div>
+<div id=a style='display:grid;grid-template-columns:20px;width:300px'><table id=t style='justify-self:center;width:10px'><tbody><tr><td id=c>wide content</td></tr></tbody></table></div>
+<div id=a style='position:relative;width:300px;height:100px'><table id=t style='position:absolute;left:0;right:0;margin:auto;width:10px'><tbody><tr><td id=c>wide content</td></tr></tbody></table></div>
+<div id=a style='position:relative;width:300px;height:100px;direction:rtl'><table id=t style='position:absolute;width:10px'><tbody><tr><td id=c>wide content</td></tr></tbody></table></div>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><span id=ab style='position:absolute'>x</span></td><td id=c2 style='padding-bottom:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1 style='height:50px'><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='float:left'>x</div></td><td id=c2 style='padding-bottom:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td><td id=c3><b style='display:inline-block;height:40px;width:5px'></b></td></tr></tbody></table>

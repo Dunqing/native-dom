@@ -1,0 +1,7 @@
+body{margin:0;font:16px/1 monospace}
+<div id=w style='width:10px'>t <div id=ab style='position:absolute'>o</div> y</div>
+<div id=w style='width:100px'>t <div id=ab style='position:absolute'>o</div> y</div>
+<div id=w style='width:10px'>t <div id=ab style='position:absolute'>o</div>y</div>
+<div id=w style='width:10px'>t<div id=ab style='position:absolute'>o</div> y</div>
+<table><tr><td id=w>t <div id=ab style='position:absolute'>o</div> y</td><td style='width:500px'>q</td></tr></table>
+<div id=w style='width:min-content'>t <div id=ab style='position:absolute'>o</div> y</div>

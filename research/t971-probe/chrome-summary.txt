@@ -1,0 +1,4 @@
+Chromium 159, seeds 101-105 x 400 x 8, boxes off by >1px (final geometry, fresh mode)
+{'cases': 2000, 'head_off': 114015, 'main_off': 125797, 'base_off': 114112, 'head_worse_than_main': 157, 'base_worse_than_main': 160, 'head_differs_from_base': 452, 'head_better_than_base': 88, 'head_worse_than_base': 11}
+head worse than main but base not: [('n103', 86), ('n104', 155)]
+head worse than base: [('n101', 87, 42, 41, 59), ('n101', 290, 92, 91, 93), ('n102', 127, 15, 3, 39), ('n102', 142, 126, 125, 141), ('n103', 86, 145, 144, 144), ('n103', 123, 52, 51, 58), ('n103', 203, 58, 57, 58), ('n103', 394, 57, 47, 64), ('n104', 155, 59, 58, 58), ('n104', 339, 48, 47, 48), ('n105', 334, 64, 63, 102)]

@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<div id='e2'><table id='e3'><tfoot id='e12'><tr id='e13'><td id='e14'></td></tr><tr id='e15'><td id='e16' style='vertical-align:super'>word</td></tr></tfoot></table></div><div id='e27'><table id='e28'><caption id='e29' style='display:block'></caption><tbody id='e30'></tbody></table></div>	ib|e15|e28|e16	ap|e15|e28

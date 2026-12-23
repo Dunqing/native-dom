@@ -1,0 +1,11 @@
+body{margin:0;font:16px/1 monospace}
+<div id=c1><div id=ab style='position:absolute'>x</div>y</div>
+<div id=c1>y<div id=ab style='position:absolute'>x</div></div>
+<div id=c1> <div id=ab style='position:absolute'>x</div> y</div>
+<div id=c1><span></span><div id=ab style='position:absolute'>x</div>y</div>
+<div id=c1><span style='padding-left:3px'></span><div id=ab style='position:absolute'>x</div>y</div>
+<div id=c1><b style='display:inline-block;width:4px;height:4px'></b><div id=ab style='position:absolute'>x</div>y</div>
+<div id=c1>y<br><div id=ab style='position:absolute'>x</div>z</div>
+<div id=c1><span id=ab2 style='position:absolute'>q</span><div id=ab style='position:absolute'>x</div>y</div>
+<div id=c1><span>y</span><div id=ab style='position:absolute'>x</div>z</div>
+<div id=c1><span><div id=ab style='position:absolute'>x</div></span>y</div>

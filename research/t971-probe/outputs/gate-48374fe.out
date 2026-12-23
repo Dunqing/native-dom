@@ -1,0 +1,18 @@
+### pnpm install --frozen-lockfile --offline
+### cargo fmt --all -- --check
+### pnpm -w check
+### pnpm -w docs:links
+### pnpm -w typecheck
+### pnpm -w test
+### pnpm -w build
+### pnpm -w pack:js:check
+### pnpm -w test:consumer
+### cargo clippy -p native_dom_native_core -- -D warnings
+### (cd packages/native-core && pnpm exec napi build --platform --release)
+### pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+### pnpm --filter @native-dom/native-core test
+### pnpm --filter @native-dom/native-core build
+### pnpm --filter @native-dom/native-core typecheck:dts
+### pnpm --filter @native-dom/native-core pack --dry-run
+### pnpm -w release:packages:pack
+GATEDONE

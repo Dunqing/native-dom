@@ -1,0 +1,12 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px}
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=in style='height:10px'></div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=in style='height:10px'></div><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='position:absolute'>x</div><div id=in style='height:10px'></div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=fl style='float:left;width:5px;height:5px'></div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=in style='height:10px;overflow:hidden'>y</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1 style='height:80px'><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><span id=ab style='position:absolute'>x</span></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=in style='display:flex;height:10px'></div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=in style='display:flex;height:10px'></div><div id=ab style='position:absolute'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>
+<table id=t><tbody><tr id=r style='vertical-align:baseline'><td id=c1><div id=ab style='position:fixed'>x</div></td><td id=c2 style='padding-bottom:30px;font-size:30px'>text</td></tr></tbody></table>

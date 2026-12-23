@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<div id='e5'><table id='e6'><colgroup id='e8'></colgroup><tbody id='e11'></tbody></table></div><div id='e12'><table id='e13'><tbody id='e17'><tr id='e18'><td id='e19'><canvas id='e20'></canvas></td></tr><tr id='e21'><td id='e27' style='vertical-align:baseline'>a b c</td></tr></tbody></table></div>	s|e11|vertical-align:-3px;display:flex ;; ap|e21|e6	s|e20|float:left;display:flex

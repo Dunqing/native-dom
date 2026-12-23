@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td{padding:1px}
+<table><tr><td><div id=ab style='position:absolute'>x</div>y</td><td style='padding-bottom:30px'><div style='height:20px'></div></td></tr></table>

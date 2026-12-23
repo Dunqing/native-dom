@@ -1,0 +1,60 @@
+--------------------------------------------------------------------------------
+Profile data file '/tmp/claude-0/s/088400729644/scratchpad/cg/cg.base.table.out' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 147913425
+Trigger: Program termination
+Profiled target:  /opt/node22/bin/node --expose-gc /tmp/claude-0/s/088400729644/scratchpad/cg/time.mjs /home/user/wt-base table 3 (PID 25015, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+765,748,902 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+77,219,465 (10.08%)  ???:v8::internal::Scanner::Next() [/opt/node22/bin/node]
+23,160,116 ( 3.02%)  ???:v8::internal::Scanner::CurrentSymbol(v8::internal::AstValueFactory*) const [/opt/node22/bin/node]
+21,498,019 ( 2.81%)  ???:int v8::internal::Deserializer<v8::internal::Isolate>::ReadSingleBytecodeData<v8::internal::SlotAccessorForHeapObject>(unsigned char, v8::internal::SlotAccessorForHeapObject)'2 [/opt/node22/bin/node]
+20,501,919 ( 2.68%)  ???:native_dom_native_core::layout::table::compute [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+15,887,031 ( 2.07%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+13,817,494 ( 1.80%)  ???:v8::internal::CodeSerializer::SerializeObjectImpl(v8::internal::Handle<v8::internal::HeapObject>, v8::internal::SerializerDeserializer::SlotType)'2 [/opt/node22/bin/node]
+12,589,000 ( 1.64%)  ???:native_dom_native_core::layout::inline::compute [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+11,844,288 ( 1.55%)  ???:native_dom_native_core::layout::cache::same_input [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+10,697,559 ( 1.40%)  ???:v8::internal::Scavenger::Process(v8::JobDelegate*) [/opt/node22/bin/node]
+10,362,909 ( 1.35%)  ???:selectors::matching::matches_complex_selector_internal::<native_dom_native_core::stylo::dom::SN>'2 [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+10,033,188 ( 1.31%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 9,119,928 ( 1.19%)  ???:v8::internal::Map::CopyAddDescriptor(v8::internal::Isolate*, v8::internal::Handle<v8::internal::Map>, v8::internal::Descriptor*, v8::internal::TransitionFlag) [/opt/node22/bin/node]
+ 8,553,161 ( 1.12%)  ???:v8::internal::Serializer::ObjectSerializer::VisitPointers(v8::internal::Tagged<v8::internal::HeapObject>, v8::internal::FullMaybeObjectSlot, v8::internal::FullMaybeObjectSlot)'2 [/opt/node22/bin/node]
+ 8,040,543 ( 1.05%)  ???:selectors::matching::matches_simple_selector::<native_dom_native_core::stylo::dom::SN> [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 7,831,173 ( 1.02%)  ???:<native_dom_native_core::layout::cache::ExactCache>::get [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,619,555 ( 0.86%)  ???:selectors::matching::matches_complex_selector_internal::<native_dom_native_core::stylo::dom::SN> [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,003,176 ( 0.78%)  ???:v8::internal::Serializer::ObjectSerializer::SerializePrologue(v8::internal::SnapshotSpace, int, v8::internal::Tagged<v8::internal::Map>) [/opt/node22/bin/node]
+ 5,916,560 ( 0.77%)  ???:v8::internal::HashSeed::InitializeRoots(v8::internal::Isolate*) [/opt/node22/bin/node]
+ 5,567,502 ( 0.73%)  ???:v8::internal::ParserBase<v8::internal::PreParser>::ParsePrimaryExpression() [/opt/node22/bin/node]
+ 5,283,258 ( 0.69%)  ???:v8::internal::Scavenger::ScavengePage(v8::internal::MutablePageMetadata*) [/opt/node22/bin/node]
+ 5,069,352 ( 0.66%)  ???:native_dom_native_core::layout::reuse::carry_over [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 5,057,107 ( 0.66%)  ???:v8::internal::interpreter::BytecodeArrayWriter::EmitBytecode(v8::internal::interpreter::BytecodeNode const*) [/opt/node22/bin/node]
+ 4,972,000 ( 0.65%)  ???:<style::stylist::Stylist>::match_revalidation_selectors::<native_dom_native_core::stylo::dom::SN>::{closure#1} [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 4,760,689 ( 0.62%)  ???:v8::internal::Serializer::ObjectSerializer::OutputRawData(unsigned long) [/opt/node22/bin/node]
+ 4,753,584 ( 0.62%)  ???:native_dom_native_core::layout::tree::size_containment [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 4,381,104 ( 0.57%)  ???:v8::internal::Scope::AnalyzePartially(v8::internal::DeclarationScope*, v8::internal::AstNodeFactory*, v8::base::ThreadedListBase<v8::internal::VariableProxy, v8::base::EmptyBase, v8::internal::VariableProxy::UnresolvedNext, false>*, bool) [/opt/node22/bin/node]
+ 4,123,223 ( 0.54%)  ???:v8::internal::ExpressionScope<v8::internal::ParserTypes<v8::internal::PreParser> >::NewVariable(v8::internal::AstRawString const*, int) [/opt/node22/bin/node]
+ 4,070,226 ( 0.53%)  ???:<native_dom_native_core::stylo::engine::StyleEngine>::sync_node [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,975,073 ( 0.52%)  ???:<native_dom_native_core::layout::build::Builder>::element_box'2 [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,953,280 ( 0.52%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 3,897,219 ( 0.51%)  ???:v8::internal::JSObject::DefineOwnPropertyIgnoreAttributes(v8::internal::LookupIterator*, v8::internal::Handle<v8::internal::Object>, v8::internal::PropertyAttributes, v8::Maybe<v8::internal::ShouldThrow>, v8::internal::JSObject::AccessorInfoHandling, v8::internal::EnforceDefineSemantics, v8::internal::StoreOrigin) [/opt/node22/bin/node]
+ 3,851,096 ( 0.50%)  ???:v8::internal::Serializer::ObjectSerializer::Serialize(v8::internal::SerializerDeserializer::SlotType)'2 [/opt/node22/bin/node]
+ 3,700,000 ( 0.48%)  ???:native_dom_native_core::layout::inline::break_lines [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 3,654,526 ( 0.48%)  ???:v8::internal::IdentityMapBase::Resize(int) [/opt/node22/bin/node]
+ 3,517,619 ( 0.46%)  ???:int v8::internal::Deserializer<v8::internal::Isolate>::ReadSingleBytecodeData<v8::internal::SlotAccessorForHeapObject>(unsigned char, v8::internal::SlotAccessorForHeapObject) [/opt/node22/bin/node]
