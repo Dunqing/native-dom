@@ -42,3 +42,28 @@ Head: `wip/perf-2-t971` 48374fe = 0b0b4b8 + 64e52c4 (M1), 8a2b673 (M2), 56ce2fe 
 4. Instructions (callgrind, release bindings): no-table page (time.mjs notable 3)
    LayoutEngine::update main 370,444,334, base 373,291,787, head 370,506,632 (+0.02%);
    1,000-row table: table::compute base 99,731,674, head 99,310,180.
+
+## After the rebase on main 18024db (r22 pass 103)
+
+Rebased head: `wip/perf-2-t971` b86884e (the same tree as 1e1a302, which the gate and sweeps
+ran on): 16 commits on 18024db. The rebase kept main's `FieldsetRole` (so the legend no longer
+moves into `Rare`) and, because main's `block_item_candidate` took the padding the table flag
+used, moved the flag into `Rare::table` (LBox stays 368 B, Rare 152 B). Scripts in `rebase/`;
+side `rh` = rebased head, `m2` = main 18024db, `rb` = rebased base 8e7dd4d.
+
+- Gate: full gate plus native-core commands and release:packages:pack passed on 1e1a302
+  (`outputs/gate-1e1a302.out`).
+- Instructions (callgrind, release bindings): no-table page LayoutEngine::update m2 371,273,719,
+  rh 372,169,055 (+0.24%); 1,000-row table table::compute rb 99,732,620, rh 99,635,056
+  (`rebase/cg2.log`, `outputs/cg.18024db.*`).
+- Sweeps (stopped at the coordinator's request, r23 pass 111): rh finished every t968 and
+  new-seed chunk (176 of 176 outputs): 118 failing cases, the same set as 48374fe. m2 got 108 of
+  176 outputs: t968 seeds 1-6 in full and 300 of n101's 400; n101's rest and n102-n105 not run
+  on m2. t967's seeds (`run967.sh` part) not run on either side. On the 54 chunks both sides
+  finished: rh 82 failing, m2 86, head-only 0 (`rebase/partial-cmp.txt`).
+- Chromium 159, new seeds, fresh final geometry: rh 114,015 boxes off by >1px over all 2,000
+  (48374fe: 114,015). On the 300 n101 cases with m2: rh 16,187, m2 17,917; rh closer in 228,
+  same 40, further in 32 (listed in `rebase/partial-cmp.txt`). 7 of 4,400 rh cases differ in
+  final geometry from 48374fe (main's float fix).
+- `outputs/sweep-out.tgz` now holds `out/` and `out967/` with the rh and m2 outputs;
+  `outputs/*.tgz` are force-added (the repository ignores `*.tgz`).

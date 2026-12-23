@@ -1,0 +1,17 @@
+PASS cargo fmt --all -- --check
+PASS pnpm -w check
+PASS pnpm -w docs:links
+PASS pnpm -w typecheck
+PASS pnpm -w test
+PASS pnpm -w build
+PASS pnpm -w pack:js:check
+PASS pnpm -w test:consumer
+PASS cargo clippy -p native_dom_native_core -- -D warnings
+PASS cd packages/native-core && pnpm exec napi build --platform --release
+PASS pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
+PASS pnpm --filter @native-dom/native-core test
+PASS pnpm --filter @native-dom/native-core build
+PASS pnpm --filter @native-dom/native-core typecheck:dts
+PASS pnpm --filter @native-dom/native-core pack --dry-run
+PASS pnpm -w release:packages:pack
+GATEDONE

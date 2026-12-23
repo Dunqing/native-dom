@@ -1,0 +1,22 @@
+== rh notable
+   372,169,055 (51.60%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+68,262,000 ( 9.46%)  ???:native_dom_native_core::layout::inline::compute [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+12,936,000 ( 1.79%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,809,103 ( 0.94%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::set_unrounded_layout [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+== m2 notable
+   371,273,719 (51.14%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/wt-main/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+68,150,000 ( 9.39%)  ???:native_dom_native_core::layout::inline::compute [/home/user/wt-main/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+12,051,000 ( 1.66%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/wt-main/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+ 6,701,022 ( 0.92%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::set_unrounded_layout [/home/user/wt-main/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+== rh table
+   138,755,244 (27.27%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+    99,635,056 (19.58%)  ???:native_dom_native_core::layout::table::compute [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+12,474,000 ( 2.45%)  ???:native_dom_native_core::layout::inline::compute [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+10,033,188 ( 1.97%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+     6,831 ( 0.00%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::set_unrounded_layout [/home/user/native-dom/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+== rb table
+   138,497,641 (27.22%)  ???:<native_dom_native_core::layout::LayoutEngine>::update [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+    99,732,620 (19.60%)  ???:native_dom_native_core::layout::table::compute [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+12,589,000 ( 2.47%)  ???:native_dom_native_core::layout::inline::compute [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+10,033,188 ( 1.97%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::compute_child_layout'2 [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
+     8,604 ( 0.00%)  ???:<native_dom_native_core::layout::tree::LayoutPass as taffy::tree::traits::LayoutPartialTree>::set_unrounded_layout [/home/user/wt-base/packages/native-core/native_dom_native_core.linux-x64-gnu.node]
