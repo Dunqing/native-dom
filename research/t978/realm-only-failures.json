@@ -1,0 +1,52 @@
+[
+ [
+  "app/components/apps/__tests__/index.spec.tsx",
+  "tracks creation through the real preview and closes it after submission",
+  "Error: Unable to find role=\"button\" and name \"explore.tryApp.createFromSampleApp\""
+ ],
+ [
+  "app/components/apps/__tests__/index.spec.tsx",
+  "waits for version confirmation before importing and tracking preview creation",
+  "Error: Unable to find role=\"dialog\" and name \"Sample App\""
+ ],
+ [
+  "app/components/apps/__tests__/index.spec.tsx",
+  "shows generic import failure without tracking or navigating",
+  "Error: Unable to find role=\"dialog\" and name \"Sample App\""
+ ],
+ [
+  "app/components/apps/__tests__/index.spec.tsx",
+  "shows import error details without tracking or navigating",
+  "Error: Unable to find role=\"dialog\" and name \"Sample App\""
+ ],
+ [
+  "__tests__/embed.spec.ts",
+  "embed.js should delegate clipboard-write permission to the chatbot iframe",
+  "evalmachine.<anonymous>:14"
+ ],
+ [
+  "__tests__/embed.spec.ts",
+  "embed.js should position the bubble window above the toggle button",
+  "evalmachine.<anonymous>:14"
+ ],
+ [
+  "__tests__/embed.spec.ts",
+  "embed.min.js should delegate clipboard-write permission to the chatbot iframe",
+  "evalmachine.<anonymous>:1"
+ ],
+ [
+  "__tests__/embed.spec.ts",
+  "embed.min.js should position the bubble window above the toggle button",
+  "evalmachine.<anonymous>:1"
+ ],
+ [
+  "service/__tests__/webapp-response-races.spec.ts",
+  "public SSE POST does not notify for a public request canceled while its error body is pending",
+  "AssertionError: expected \"json\" to resolve with: { code: 'server_error', \u2026(1) } at least once"
+ ],
+ [
+  "service/__tests__/webapp-response-races.spec.ts",
+  "public SSE GET does not notify for a public request canceled while its error body is pending",
+  "AssertionError: expected \"json\" to resolve with: { code: 'server_error', \u2026(1) } at least once"
+ ]
+]

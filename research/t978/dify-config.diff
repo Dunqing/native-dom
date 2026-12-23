@@ -1,0 +1,71 @@
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index d9d48613..f7b78a5a 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -44,6 +44,7 @@ catalog:
+   '@mediabunny/mp3-encoder': 1.66.7
+   '@monaco-editor/react': 4.7.0
+   '@napi-rs/keyring': 2.1.2
++  '@native-dom/vitest': 0.0.15
+   '@orpc/client': 1.17.3
+   '@orpc/contract': 1.17.3
+   '@orpc/json-schema': 1.17.3
+@@ -221,6 +222,7 @@ catalog:
+   vitest: 5.1.2
+   vitest-browser-react: 2.3.0
+   vitest-canvas-mock: 1.2.0
++  vitest-environment-native-dom: 0.0.15
+   wrangler: 4.173.1
+   zod: 4.6.7
+   zundo: 2.3.0
+diff --git a/web/package.json b/web/package.json
+index 1d4e9692..9980c648 100644
+--- a/web/package.json
++++ b/web/package.json
+@@ -143,6 +143,7 @@
+     "@iconify-json/logos": "catalog:",
+     "@iconify-json/ri": "catalog:",
+     "@langgenius/dev-proxy": "workspace:*",
++    "@native-dom/vitest": "catalog:",
+     "@orpc/json-schema": "catalog:",
+     "@orpc/openapi": "catalog:",
+     "@orpc/server": "catalog:",
+@@ -180,7 +181,8 @@
+     "vite-plus": "catalog:",
+     "vitest": "catalog:",
+     "vitest-browser-react": "catalog:",
+-    "vitest-canvas-mock": "catalog:"
++    "vitest-canvas-mock": "catalog:",
++    "vitest-environment-native-dom": "catalog:"
+   },
+   "browserslist": [
+     "chrome 111",
+diff --git a/web/vite.config.ts b/web/vite.config.ts
+index c2d634c8..7a92910d 100644
+--- a/web/vite.config.ts
++++ b/web/vite.config.ts
+@@ -13,6 +13,9 @@ import { nextStaticImageTestPlugin } from './plugins/vite/next-static-image-test
+ import { spaDevPlugin } from './plugins/vite/spa-html.ts'
+ import { loadServerEnvFiles } from './server/load-env.ts'
+ 
++// t978: TEST_POOL=realm selects native-dom's realmPool(); other values are passed as the pool name.
++const nativeRealmPool =
++  process.env.TEST_POOL === 'realm' ? (await import('@native-dom/vitest/config')).realmPool : undefined
+ const projectRoot = fileURLToPath(new URL('.', import.meta.url))
+ const isCI = !!process.env.CI
+ // For builds whose revision another build already checks. Only the exact value `true` opts out.
+@@ -216,10 +219,11 @@ export default defineConfig(({ mode }) => {
+           extends: true,
+           test: {
+             name: 'unit',
+-            pool: 'threads',
+-            environment: 'happy-dom',
++            pool: nativeRealmPool ? nativeRealmPool() : (process.env.TEST_POOL ?? 'threads'),
++            environment: process.env.TEST_DOM ?? 'happy-dom',
+             globals: true,
+-            setupFiles: ['./vitest.setup.ts'],
++            // t978: TEST_EXP_SETUP adds a diagnostic setup file.
++            setupFiles: ['./vitest.setup.ts', ...(process.env.TEST_EXP_SETUP ? [process.env.TEST_EXP_SETUP] : [])],
+             exclude: [...configDefaults.exclude, browserTestPattern],
+             server: {
+               deps: {

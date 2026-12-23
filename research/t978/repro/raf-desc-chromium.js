@@ -1,0 +1,1 @@
+(() => { const d = Object.getOwnPropertyDescriptor(window, 'requestAnimationFrame'); return { windowIsGlobal: window === globalThis, own: !!d, kind: d && ('value' in d ? 'data' : 'accessor'), writable: d && d.writable, configurable: d && d.configurable } })()

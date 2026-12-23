@@ -1,0 +1,5 @@
+s1:happy-dom-threads         wall [193, 193, 175] med 193s (1.00x s1) cpu med 582s peak MB [1517, 1516, 1594] med 1517 tests pass/fail/total [(2824, 0, 2824)]
+s2:happy-dom-threads         wall [176, 165, 177] med 176s (0.91x s1) cpu med 532s peak MB [1619, 1547, 1508] med 1547 tests pass/fail/total [(2824, 0, 2824)]
+s3:native-dom-threads        wall [159, 165, 158] med 159s (0.82x s1) cpu med 449s peak MB [1932, 1934, 1937] med 1934 tests pass/fail/total [(2726, 98, 2824)]
+s4:native-dom-realm          wall [183, 185, 171] med 183s (0.95x s1) cpu med 522s peak MB [2016, 2032, 2038] med 2032 tests pass/fail/total [(2733, 91, 2824)]
+s5:native-dom-vmThreads      wall [108, 114, 106] med 108s (0.56x s1) cpu med 301s peak MB [2261, 2367, 2248] med 2261 tests pass/fail/total [(2733, 91, 2824)]
