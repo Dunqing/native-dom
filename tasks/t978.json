@@ -1,0 +1,16 @@
+{
+ "id": "t978",
+ "title": "Test Dify's web app on native-dom v0.0.15",
+ "depends_on": [],
+ "files": [],
+ "brief": "Goal: how does the published native-dom v0.0.15 do on a large real Vitest app nobody here has tested: does it pass, how fast, how much memory, and which failures are native-dom bugs. Investigation; nothing lands on native-dom main.\n\nProject: public langgenius/dify at 2c39cc49, directory web/. Get it as a read-only clone through add_repo with access read. Never push to it, and open no issues, PRs or comments there. About 2,744 test files; React 19.3, Vitest 5.1.2 through vite-plus 1.11.1, happy-dom 21.0.4, `pool: threads`, globals on, setup file web/vitest.setup.ts, test script `vp test --project unit`, Node ^24.24, pnpm 12.29. Don't run its browser project; use Chromium only where the classification below needs it.\n\nSetup: install vitest-environment-native-dom and @native-dom/vitest 0.0.15 from npm, following the published README as a user would, changing only the environment (and what the README says is needed). Record every setup problem a new user would hit.\n\nRuns: first a small sample of files on both DOMs, then the whole unit suite on happy-dom (the project's own setup) and on native-dom, on the same machine, one at a time, not in parallel. Shard long runs, push results after each shard, and resume a stopped run instead of rerunning it. If full runs take too long, say what was left out.\n\nClassify every test that fails on native-dom and passes on happy-dom: (a) a native-dom bug (minimal repro without Dify, checked in Chromium, likely area), (b) native-dom matches Chromium and the test depends on happy-dom's behavior, (c) a setup or test-order problem, or (d) flaky (rerun it alone). Also list the tests that pass only on native-dom. Group by cause, with counts.\n\nTiming and peak memory: interleaved runs with an A/A side, on a representative set of shards if the whole suite is too long; Dify's own pool (threads) first, then realmPool()/vmThreads if the README supports it. State commit, version, Node and machine for each number. The cloud container doesn't show process-wide slowdowns that GitHub runners do, so label the numbers as container numbers.\n\nFix nothing: list proposed fixes, ranked by the number of tests each affects. No release, no version bump, no monitor-native-dom workflow dispatch or monitor changes. Say in the result whether Dify is worth adding to monitor-native-dom and what that would take. No vitest-dev/vitest issues or PRs; record upstream findings in the result. Before investigating a failure, check what is already recorded (the board's decisions.md and progress.md, docs/design/ in native-dom).\n\nData goes on wip/perf-2-t978 under research/t978/. Send the coordinator (board.json's dispatcher) a one-line message after the first full comparison with the pass counts, then again when done.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}

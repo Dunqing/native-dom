@@ -568,7 +568,7 @@
  "worker_model": "claude-opus-5-5",
  "pending_user_items": [
   "Vitest API proposal: the user has the shorter text from the coordinator's chat, to rewrite in their own words; nothing posted.",
-  "Whether to replace the packages-v0.0.15 GitHub release body with the draft at wip/perf-2-t945 dc00dcd research/t945/release-notes-v0.0.15.md (asked, unanswered; nothing posted).",
+  "packages-v0.0.15 GitHub release body: the user approved publishing the draft (wip/perf-2-t945 dc00dcd research/t945/release-notes-v0.0.15.md), but editing a release returned 403 for this session type; the user has the command to run themselves. Not confirmed run.",
   "What v0.0.16 contains, including whether to keep, trim or replace the table fix (its fix rounds kept finding new problems). Start nothing until the user answers."
  ],
  "handoff": "HANDOFF-r23.md on wip/perf-2-handoff-r23; also carry board.json vitest_pr_plan into the next handoff",

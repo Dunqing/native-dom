@@ -1465,3 +1465,10 @@ State: the 0.0.15 release is in progress (Release: native core is run 5128829179
 ## 2026-12-23 ~09:30 UTC (r23 pass 122): v0.0.15 is released
 
 Verified by the coordinator, not a user decision: Release: native core run 51288291799 and Release: JS packages run 51291512815 succeeded; all 13 packages are on npm at 0.0.15 with dist-tag latest; CI, WPT and CodSpeed passed on 8d91280b. Two questions wait for the user (board.json pending_user_items: the release body, and what v0.0.16 contains). Nothing starts until the user answers.
+
+## 2026-12-23 (recorded in r23 pass 123): benchmark run, release notes, Dify test
+
+User's words since pass 122.
+- "Trigger a full benchmark in monitor, upload data": the coordinator dispatched monitor-native-dom Benchmark run 51385000366 (ref main, suites all; it publishes to the dashboard) and checks it itself at 19:29 UTC (trig_01Xp82p2qwBfu7oX1gPPXPiq, not a board check).
+- "Publish drafted notes": approved for the packages-v0.0.15 release body. Editing a release returned 403 for this session type; the user has the command to run themselves.
+- "Test in untested large project that" (cut off), then "Is there a vitest one?": the coordinator picked Dify's web app (langgenius/dify) and starts the test (t978). The pick is the coordinator's, not the user's.
