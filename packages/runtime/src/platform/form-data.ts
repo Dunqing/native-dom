@@ -45,6 +45,17 @@ export class FormData extends FormDataObject {
     isUnlinkedFormData = (value) => #entries in value && !(value as FormData).#linked;
   }
 
+  // Request and Response formData() return Node's FormData, as Chromium returns its one
+  // FormData. Once linked, the window's prototype chain holds Node's, so Node's counts as the
+  // window's here, as Node's Blob does (file.ts), and the window's still does. Until the link
+  // the check is the ordinary one, which reads nothing of undici. A subclass keeps the
+  // ordinary check.
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return this === FormData && HostFormData !== undefined
+      ? value instanceof HostFormData
+      : Function.prototype[Symbol.hasInstance].call(this, value);
+  }
+
   constructor(form?: HTMLElement, submitter?: HTMLElement | null) {
     super();
     if (!form) {

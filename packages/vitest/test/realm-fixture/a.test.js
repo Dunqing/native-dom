@@ -54,3 +54,20 @@ it("sends the realm's FormData from Request and Response as multipart", async ()
   expect((await request.formData()).get("name")).toBe("value");
   expect(new Response(formData).headers.get("content-type")).toMatch(/^multipart\/form-data/);
 });
+
+// formData() returns the worker's FormData, which counts as the realm's, as Chromium's
+// single FormData does. A subclass keeps the ordinary check.
+it("counts formData() results as the realm's FormData", async () => {
+  const formData = new FormData();
+  formData.append("file", new File(["%PDF"], "report.pdf", { type: "application/pdf" }));
+  const parsed = await new Request("/upload", { method: "POST", body: formData }).formData();
+  expect(parsed).toBeInstanceOf(FormData);
+  expect(await new Response(formData).formData()).toBeInstanceOf(FormData);
+  expect(parsed.get("file")).toBeInstanceOf(File);
+  expect({}).not.toBeInstanceOf(FormData);
+  class SubFormData extends FormData {}
+  expect(new SubFormData()).toBeInstanceOf(FormData);
+  expect(parsed).not.toBeInstanceOf(SubFormData);
+  const again = new Request("/upload", { method: "POST", body: parsed });
+  expect(again.headers.get("content-type")).toMatch(/^multipart\/form-data; boundary=/);
+});

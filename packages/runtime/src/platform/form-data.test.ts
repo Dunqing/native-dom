@@ -66,6 +66,23 @@ it("sends a FormData body from fetch and XMLHttpRequest as multipart", async () 
     const sent = xhr.response as { type: string; body: string };
     expect(sent.type).toMatch(multipart);
     expect(sent.body).toContain('name="name"\r\n\r\nvalue');
+
+    // Node's FormData, from formData(), goes out the same way.
+    const parsed = await new window.Response(formWithFile(window)).formData();
+    const refetched = (await (
+      await window.fetch("/upload", { method: "POST", body: parsed })
+    ).json()) as { type: string; body: string };
+    expect(refetched.type).toMatch(multipart);
+    expect(refetched.body).toContain('filename="hello.txt"');
+    const xhrAgain = new window.XMLHttpRequest();
+    xhrAgain.open("POST", "/upload");
+    xhrAgain.responseType = "json";
+    const loadedAgain = new Promise((resolve) => xhrAgain.addEventListener("load", resolve));
+    xhrAgain.send(parsed);
+    await loadedAgain;
+    const sentAgain = xhrAgain.response as { type: string; body: string };
+    expect(sentAgain.type).toMatch(multipart);
+    expect(sentAgain.body).toContain('name="name"\r\n\r\nvalue');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -99,6 +116,33 @@ it("sends FormData through a replaced host fetch as multipart", async () => {
     globalThis.fetch = originalFetch;
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+// Node's formData() returns Node's FormData, which Chromium's single FormData answers for.
+it("counts Node's FormData from formData() as the window's, as Chromium does", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  const formData = formWithFile(window);
+  const request = new window.Request("/upload", { method: "POST", body: formData });
+  const parsed = await request.formData();
+  const fromResponse = await new window.Response(formData).formData();
+  expect(parsed).toBeInstanceOf(window.FormData);
+  expect(fromResponse).toBeInstanceOf(window.FormData);
+  expect(parsed.get("file")).toBeInstanceOf(window.File);
+  expect(formData).toBeInstanceOf(window.FormData);
+
+  // An unrelated object isn't one, and a subclass keeps the ordinary check.
+  expect({}).not.toBeInstanceOf(window.FormData);
+  expect(Object.create(null)).not.toBeInstanceOf(window.FormData);
+  class SubFormData extends window.FormData {}
+  expect(new SubFormData()).toBeInstanceOf(window.FormData);
+  expect(new SubFormData()).toBeInstanceOf(SubFormData);
+  expect(parsed).not.toBeInstanceOf(SubFormData);
+  expect(formData).not.toBeInstanceOf(SubFormData);
+
+  // Node's FormData goes back out as a multipart body.
+  const again = new window.Request("/upload", { method: "POST", body: parsed });
+  expect(again.headers.get("content-type")).toMatch(multipart);
+  expect((await again.formData()).get("name")).toBe("value");
 });
 
 it("inspects a FormData's entries", () => {
