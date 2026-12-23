@@ -1,0 +1,10 @@
+npm warn Unknown env config "reporter". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "verify-deps-before-run". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "npm-globalconfig". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "_jsr-registry". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+installed native-dom 57f33da35b23d43ef65ad1e86715bd8d4bd055e8 from /home/user/packed/head into /tmp/native-dom-realworld/.native-dom-install
+npm warn Unknown env config "reporter". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "verify-deps-before-run". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "npm-globalconfig". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "_jsr-registry". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+installed happy-dom 20.9.0's Jest environment into /tmp/native-dom-realworld/.happy-dom-jest-install
