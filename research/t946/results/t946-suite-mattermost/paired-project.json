@@ -1,0 +1,193 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 2,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "rounds": 2,
+      "medianMs": {
+        "base": 477105.5399805,
+        "head": 490760.8172115,
+        "aa": 498442.90555200004
+      },
+      "ratio": {
+        "median": 1.0288021200189092,
+        "min": 0.9783634408695663,
+        "max": 1.079240799168252
+      },
+      "aa": {
+        "median": 1.0159409168257483,
+        "min": 1.0096148487427914,
+        "max": 1.0222669849087054
+      },
+      "verdict": "failed",
+      "memory": {
+        "ratio": {
+          "median": 1.0475185302704197,
+          "min": 1.0453219546298305,
+          "max": 1.0497151059110088
+        },
+        "aa": {
+          "median": 0.9626976419873613,
+          "min": 0.9455747078809978,
+          "max": 0.9798205760937247
+        },
+        "verdict": "failed",
+        "medianMB": {
+          "base": 4373.15,
+          "head": 4581.450000000001,
+          "aa": 4406.35
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 557402.171292,
+      "peakPssMB": 4630.1,
+      "anonHugePagesAtPeakPssMB": 30,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button",
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 558404.064253,
+      "peakPssMB": 4452.9,
+      "anonHugePagesAtPeakPssMB": 54,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button",
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 577008.6418359999,
+      "peakPssMB": 4572,
+      "anonHugePagesAtPeakPssMB": 60,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button",
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 478889.165334,
+      "peakPssMB": 4248.6,
+      "anonHugePagesAtPeakPssMB": 60,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 478817.99150899996,
+      "peakPssMB": 4148.1,
+      "anonHugePagesAtPeakPssMB": 76,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 468458.01772299997,
+      "peakPssMB": 4336.1,
+      "anonHugePagesAtPeakPssMB": 72,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 475393.088452,
+      "peakPssMB": 4598.2,
+      "anonHugePagesAtPeakPssMB": 68,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 513063.6167,
+      "peakPssMB": 4826.8,
+      "anonHugePagesAtPeakPssMB": 56,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    },
+    {
+      "suite": "mattermost",
+      "pool": "project",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 517996.64577,
+      "peakPssMB": 4564.1,
+      "anonHugePagesAtPeakPssMB": 66,
+      "passed": 18530,
+      "acceptedFailures": [
+        "src/components/post_attributes/post_attributes_field_picker.test.tsx > PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
+        "src/components/apps_form/apps_form_component.test.tsx > AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+      ]
+    }
+  ]
+}
