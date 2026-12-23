@@ -20,6 +20,6 @@
  "wip_branch": "wip/perf-2-t919",
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": "landing only: t942 (3d0c091); 3b40b04 needs t950 (t920 finding 1)",
- "archived": false,
+ "archived": true,
  "note": "r22 pass 42; r22 pass 54: waits until t913 is on main (t928); r22 pass 63: t928 on main, started; r22 pass 68: ready 3b40b04, files outside the list accepted; review t920, landing t942; r22 pass 72: split after t920"
 }

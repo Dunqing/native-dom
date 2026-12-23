@@ -749,3 +749,18 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - Patch Taffy's `determine_content_based_container_width` so max-content adds floats to a following float-avoiding child (vendor taffy-0.16.1 with `[patch.crates-io]`): a 240px float and a 100px image in a `width:max-content` box give 240, Chromium 340, so the image goes below the float.
 - An atomic inline that doesn't fit beside a float stays beside it.
 - Both are recorded in layout-precision.md Known differences; coordinator's call for v0.0.15 is to leave them unless t970 disagrees.
+
+## v0.0.16: the table task (from t971/t972, 2026-12-23; postponed, not queued)
+
+- Start from b86884e on wip/perf-2-t971 (on main 18024db). It does not land as it stands (decisions.md, r23 pass 111; t943 stays blocked).
+- Must-fix causes, counted over t971's 2,000 sequences (results/t972-a1.json); main is right in each:
+  - C1 (69): anonymous cell or row in a collapsing table loses its half borders.
+  - C2 (26): nested table in a baseline-aligned cell.
+  - C3 (14): cell baseline taken from a later line.
+  - C4 (7): colspan past the last column, collapsed borders.
+  - C5 (6): blockified td in a flex row is shifted.
+  - C6 (13): rowspan with non-row children.
+  - C7 (3 of the 8 worse cases of t972's own generator; needs no table): static position of an out-of-flow box after a span edge.
+- Gaps main also has: 10 of the sequences (D). A further 11 are unclear, mostly under 2px (E).
+- Research: research/t972-probe on wip/perf-2-t972-data (proposed-fixes.diff, the one-line fixes for C4, C5 and C7, untested beyond the repros; min/; final_classes.json).
+- Every fix needs an independent review.

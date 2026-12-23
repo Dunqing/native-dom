@@ -21,7 +21,7 @@
   "wip_branch": null,
   "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "r22 pass 74: must-fix here postpones t941 until after v0.0.15 and t944-t946 drop it",
   "finding": "negative"
 }

@@ -20,6 +20,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 72: queued; r22 pass 76: started on 4fb4487..aea70db (t950 blocked only on landing); r22 pass 80: no must-fix, blocked only on landing (1c44b6e); t952 lands"
 }

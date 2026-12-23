@@ -1429,3 +1429,13 @@ Coordinator's own call (not a user decision): t971 missed "no layout worse than 
 Asked whether to drop the second table task from v0.0.15 so the pre-release tests can start, the user: "wait for it." v0.0.15 keeps waiting for the table review (t972); the must-fix rule stands.
 
 The user also asked "slower in last monitor benchmark run?". Coordinator's own call, not a user decision: the data backs it (run 51205746467 on 18024db against 50949580435 on be9a13d), so t974 investigates it as release-blocking, and t944-t946 also wait for t974. It lands nothing; the result comes back to the coordinator.
+
+## 2026-12-23 ~02:25 UTC (r23 pass 111): table task and t943 move to v0.0.16
+
+Coordinator's decision, applying the existing rule. Not a user quote. The user is being told and can overrule.
+
+t972 confirmed must-fix problems in the table task at b86884e: six causes (C1-C6) where main is right, 135 of t971's 2,000 sequences, plus C7, which needs no table (results/t972-a1.json). Under the rule from 2026-12-22 ~20:40 (r22's reading of the user's "Yes", told to the user), the table task and its landing t943 move to v0.0.16. b86884e does not land as it stands.
+
+Not taken: t972's alternative, landing with the three one-line fixes for C4, C5 and C7 and accepting C1-C3 and C6 as known gaps. The four remaining causes would still make layouts worse than main, and the proposed fixes are untested beyond the repros.
+
+t944-t946 go ahead without the table task; they still wait for t974. No fix task is created or started: v0.0.15's scope is frozen.

@@ -17,6 +17,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "r22 pass 71: started on da8027c; r22 pass 75: blocked only on landing (8735696, t949); pre-existing viewBox bug -> t957"
 }

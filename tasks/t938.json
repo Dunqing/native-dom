@@ -17,6 +17,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "r22 pass 75: t948 found the fix correct; land 8735696 (da8027c, comments corrected) through t949"
 }

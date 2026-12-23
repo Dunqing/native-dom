@@ -18,6 +18,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"Wait for both fixes\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 87: starts when t963 is blocked only on landing (that counts as its dependency met); r22 pass 94: started on 2b646e6; r22 pass 96: must-fix in 14f32ac (results/t965-a1.json); the coordinator had t969 fix it and t970 review that; nothing from wip/perf-2-t965 lands by itself"
 }

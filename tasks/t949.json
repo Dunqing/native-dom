@@ -17,6 +17,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "r22 pass 71: queued; r22 pass 75: lands 8735696; first in the landing queue, start as soon as no landing is running (after t942); r22 pass 77: started"
 }

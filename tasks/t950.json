@@ -20,6 +20,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"start the ckeditor follow-ups now that v0.0.14 is out\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 72: from t920; not part of the v0.0.15 scope gate; r22 pass 76: blocked only on landing (aea70db on 4fb4487); review t951, landing t952"
 }

@@ -16,6 +16,6 @@
  "wip_branch": null,
  "approval": "User: \"start the svg and input type=image layout gaps too\"",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 64: one landing at a time.; r22 pass 66: main f58785e, CI/WPT/CodSpeed success"
 }
