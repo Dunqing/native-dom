@@ -47,9 +47,9 @@ export class FormData extends FormDataObject {
 
   // Request and Response formData() return Node's FormData, as Chromium returns its one
   // FormData. Once linked, the window's prototype chain holds Node's, so Node's counts as the
-  // window's here, as Node's Blob does (file.ts), and the window's still does. Until the link
-  // the check is the ordinary one, which reads nothing of undici. A subclass keeps the
-  // ordinary check.
+  // window's here, as Node's Blob does (file.ts), and the window's still does; the window's
+  // methods take it through Node's (callHost). Until the link the check is the ordinary one,
+  // which reads nothing of undici. A subclass keeps the ordinary check.
   static [Symbol.hasInstance](value: unknown): boolean {
     return this === FormData && HostFormData !== undefined
       ? value instanceof HostFormData
@@ -92,28 +92,34 @@ export class FormData extends FormDataObject {
   }
 
   append(name: string, value: Blob | FormDataEntryValue, filename?: string): void {
+    if (!(#entries in this)) return void callHost(this, "append", arguments);
     this.#entries.push([String(name), normalizeFormDataValue(value, filename, "append")]);
   }
 
   delete(name: string): void {
+    if (!(#entries in this)) return void callHost(this, "delete", arguments);
     removeEntries(this.#entries, String(name), 0);
   }
 
   get(name: string): FormDataEntryValue | null {
+    if (!(#entries in this)) return callHost(this, "get", arguments) as FormDataEntryValue | null;
     return this.#entries.find(([entryName]) => entryName === String(name))?.[1] ?? null;
   }
 
   getAll(name: string): FormDataEntryValue[] {
+    if (!(#entries in this)) return callHost(this, "getAll", arguments) as FormDataEntryValue[];
     return this.#entries
       .filter(([entryName]) => entryName === String(name))
       .map(([, value]) => value);
   }
 
   has(name: string): boolean {
+    if (!(#entries in this)) return callHost(this, "has", arguments) as boolean;
     return this.#entries.some(([entryName]) => entryName === String(name));
   }
 
   set(name: string, value: Blob | FormDataEntryValue, filename?: string): void {
+    if (!(#entries in this)) return void callHost(this, "set", arguments);
     const normalizedName = String(name);
     const normalizedValue = normalizeFormDataValue(value, filename, "set");
     const firstIndex = this.#entries.findIndex(([entryName]) => entryName === normalizedName);
@@ -129,6 +135,7 @@ export class FormData extends FormDataObject {
     callback: (value: FormDataEntryValue, key: string, formData: FormData) => void,
     thisArg?: unknown
   ): void {
+    if (!(#entries in this)) return void callHost(this, "forEach", arguments);
     for (const [name, value] of this.#entries) {
       callback.call(thisArg, value, name, this);
     }
@@ -137,6 +144,8 @@ export class FormData extends FormDataObject {
   // The iterators read the entry list by index, so they see entries added or removed while
   // they run, and give a new pair per entry, as Chromium's do.
   *entries(): IterableIterator<[string, FormDataEntryValue]> {
+    if (!(#entries in this))
+      return yield* callHost(this, "entries", arguments) as Iterable<[string, FormDataEntryValue]>;
     const entries = this.#entries;
     for (let index = 0; index < entries.length; index++) {
       yield [entries[index][0], entries[index][1]];
@@ -144,6 +153,7 @@ export class FormData extends FormDataObject {
   }
 
   *keys(): IterableIterator<string> {
+    if (!(#entries in this)) return yield* callHost(this, "keys", arguments) as Iterable<string>;
     const entries = this.#entries;
     for (let index = 0; index < entries.length; index++) {
       yield entries[index][0];
@@ -151,6 +161,8 @@ export class FormData extends FormDataObject {
   }
 
   *values(): IterableIterator<FormDataEntryValue> {
+    if (!(#entries in this))
+      return yield* callHost(this, "values", arguments) as Iterable<FormDataEntryValue>;
     const entries = this.#entries;
     for (let index = 0; index < entries.length; index++) {
       yield entries[index][1];
@@ -179,6 +191,23 @@ export class FormData extends FormDataObject {
     // Drops inspect's "[Object: null prototype] " prefix.
     return `FormData ${output.slice(output.indexOf("]") + 2)}`;
   }
+}
+
+/**
+ * Runs Node's FormData method on `self`, which has no window entries. Once linked, Node's
+ * FormData counts as the window's (Symbol.hasInstance), so the window's methods take it too,
+ * as Chromium's one FormData does. Node's methods throw on any other object, as the window's
+ * do before the link.
+ */
+function callHost(self: object, name: string, args: IArguments): unknown {
+  if (HostFormData === undefined) {
+    throw new TypeError("Illegal invocation");
+  }
+  return Reflect.apply(
+    (HostFormData.prototype as Record<string, (...args: unknown[]) => unknown>)[name],
+    self,
+    args
+  );
 }
 
 /**

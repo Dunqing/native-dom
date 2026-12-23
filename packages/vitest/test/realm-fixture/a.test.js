@@ -64,6 +64,7 @@ it("counts formData() results as the realm's FormData", async () => {
   expect(parsed).toBeInstanceOf(FormData);
   expect(await new Response(formData).formData()).toBeInstanceOf(FormData);
   expect(parsed.get("file")).toBeInstanceOf(File);
+  expect(FormData.prototype.get.call(parsed, "file")).toBeInstanceOf(File);
   expect({}).not.toBeInstanceOf(FormData);
   class SubFormData extends FormData {}
   expect(new SubFormData()).toBeInstanceOf(FormData);

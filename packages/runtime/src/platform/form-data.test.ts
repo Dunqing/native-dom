@@ -139,6 +139,33 @@ it("counts Node's FormData from formData() as the window's, as Chromium does", a
   expect(parsed).not.toBeInstanceOf(SubFormData);
   expect(formData).not.toBeInstanceOf(SubFormData);
 
+  // The window's methods take it too, as Chromium's one FormData's do, and still throw on
+  // an object that isn't a FormData.
+  const { prototype } = window.FormData;
+  expect(prototype.get.call(parsed, "name")).toBe("value");
+  expect(prototype.getAll.call(parsed, "file")[0]).toBeInstanceOf(window.File);
+  expect(prototype.has.call(parsed, "file")).toBe(true);
+  const names: string[] = [];
+  prototype.forEach.call(parsed, (_value, name, formData) => {
+    expect(formData).toBe(parsed);
+    names.push(name);
+  });
+  expect(names).toEqual(["name", "file"]);
+  expect([...prototype.keys.call(parsed)]).toEqual(["name", "file"]);
+  expect([...prototype.values.call(parsed)][0]).toBe("value");
+  expect([...prototype.entries.call(parsed)][0]).toEqual(["name", "value"]);
+  expect([...prototype[Symbol.iterator].call(parsed)]).toHaveLength(2);
+  const copy = await new window.Response(formData).formData();
+  prototype.append.call(copy, "extra", "1");
+  prototype.set.call(copy, "name", "changed");
+  prototype.delete.call(copy, "file");
+  expect([...copy.entries()]).toEqual([
+    ["name", "changed"],
+    ["extra", "1"]
+  ]);
+  expect(() => prototype.get.call({}, "name")).toThrow(TypeError);
+  expect(() => prototype.get.call(Object.create(prototype), "name")).toThrow(TypeError);
+
   // Node's FormData goes back out as a multipart body.
   const again = new window.Request("/upload", { method: "POST", body: parsed });
   expect(again.headers.get("content-type")).toMatch(multipart);
