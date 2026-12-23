@@ -1451,3 +1451,7 @@ Coordinator's own call, not a user decision: the slowdown is release-blocking, s
 ## 2026-12-23 ~04:35 UTC (r23 pass 115): 57f33da is the v0.0.15 candidate
 
 Coordinator's own call, not a user decision: 57f33da is the v0.0.15 candidate, and nothing else lands on main before the user's release unless t944-t946 find a release blocker.
+
+## 2026-12-23 ~05:55 UTC (r23 pass 117): v0.0.15 also waits for t977's real-or-not answer
+
+Coordinator's own call, not a user decision: v0.0.15 also waits for t977 to say whether element-web's higher peak PSS against v0.0.14 (t946, 1.307 over 2 rounds) is real.
