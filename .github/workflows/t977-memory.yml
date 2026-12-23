@@ -1,0 +1,68 @@
+# Research for perf-2 t977 only: lives on wip/perf-2-t977, never on main. Is element-web's peak
+# PSS really higher on 57f33da than on v0.0.14 (b90a068)? Interleaved runs on GitHub runners
+# with an A/A install for each version, a PSS timeline per run, and heap logs per Node thread
+# in the diagnostic job. The release builds are t946's (run 51249083941, packed-base and
+# packed-head), whose md5s machine.txt records.
+name: t977 memory
+on:
+  push:
+    branches: [wip/perf-2-t977]
+    paths: [.github/workflows/t977-memory.yml, research/t977/ci/**]
+permissions:
+  contents: read
+  actions: read
+env:
+  MONITOR_SHA: 76cb65056f90f130e8a711ade58046f9dabe9b29
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: element-web, job: 0, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 1, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 2, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 3, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 4, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 5, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 6, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 7, rounds: 2, warmup: "1", diag: "0" }
+          - { name: element-web, job: 8, rounds: 1, warmup: "1", diag: "1" }
+          - { name: trilium-client, job: 0, rounds: 3, warmup: "1", diag: "0" }
+          - { name: trilium-client, job: 2, rounds: 3, warmup: "1", diag: "0" }
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packed
+          run-id: 51249083941
+          github-token: ${{ github.token }}
+      - name: Time
+        timeout-minutes: 140
+        run: bash research/t977/ci/time.sh
+        env:
+          NAME: ${{ matrix.name }}
+          ROUNDS: ${{ matrix.rounds }}
+          JOB: ${{ matrix.job }}
+          WARMUP: ${{ matrix.warmup }}
+          DIAG: ${{ matrix.diag }}
+          PACKED: ${{ runner.temp }}/packed
+          OUT: ${{ runner.temp }}/t977-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: t977-${{ matrix.name }}-${{ matrix.job }}
+          path: ${{ runner.temp }}/t977-out
