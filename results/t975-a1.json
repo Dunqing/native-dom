@@ -1,0 +1,26 @@
+{
+ "task": "t975",
+ "status": "landed",
+ "sha": "57f33da",
+ "wip_branch": "wip/perf-2-t975",
+ "gate": "Nothing landed on main. On wip/perf-2-t975 (57f33da, on main 18024db, Node 22.24.0): runtime-compile-cache tests 9/9 with a release binding; pnpm -w check (0 errors, the 53 warnings are elsewhere), pnpm -w typecheck and pnpm -w docs:links pass. /code-review high on 6d6a46d against main: no findings. Measurement screen 18024db vs the fix (alloc-counter release sides, --runs=3): import-runtime and env-setup counters within spread; one counter CHANGED, dist/runtime:index-closure -4.4% (16,393 -> 15,674 bytes). Full gate not run.",
+ "summary": [
+  "Review of 6d6a46d (cherry-picked onto main 18024db without t974's probe workflow or research files). The CRC-32 digest change is correct: header compared in full, then the CRC of exactly the data read; a short read shrinks size before the digest; Buffer.allocUnsafe bytes past size are never read.",
+  "1. node:zlib crc32 exists since Node 22.2 / 20.15; every published package's engines is ^22.12 || ^24 || >=26, and process.getBuiltinModule (22.3) was already required. OK.",
+  "2. CRC-32 catches every burst up to 32 bits and every 2-bit error under 512 MiB (maxCacheSize is 256 MiB), what the loader's comments require; random damage passes with probability 2^-32 (the 256-bit xorshift digest gave far less, but was linear too and this was main's digest before t873). Truncation is also caught by V8's payload-length check; torn files can't occur (temp file + rename); stale files fail the full header (key material) and V8's version/flag checks. Adequate.",
+  "3. Format v4: the magic is in the header compared in full, so a v3 file under the same name is bad data, ignored and rewritten by the lock holder; different builds have different file names (build hash). Mixed-version workers only overwrite each other, never load the other's data. Now tested.",
+  "4. No other WebAssembly kept per process: the only WebAssembly in runtime/vitest/vitest-environment/jest-environment sources was the digest (vitest has a .wasm MIME type for browser uploads); native-core ships no wasm32 target, and the WASI loader path runs only under NAPI_RS_FORCE_WASI/NAPI_RS_WASI_FLAVOR.",
+  "5. Tests covered damaged, two-bit and oversized files but not truncated ones: added a file cut in the data and one cut in the digest line, plus an old-format (v3) header (57f33da).",
+  "6. The comment above digestOf states the mechanism and the measurements (t873, t974). OK.",
+  "7. Perf doc figures match t974's results (14 ms per bare process, 17% compile, 19% TipTap wall, 0.9 ms per file from t873); added the fix's measured outcome (TipTap forks 29.4 vs 34.8 s, EPYC 9V45, run 51235979936).",
+  "8. AGENTS.md setup counters: import-runtime and env-setup unchanged; dist/runtime:index-closure fell 4.4%, which CI's screen job (--fail-on-changed --threshold=2) fails unless the commit message says it moves on purpose. 6d6a46d didn't; the fix commit's message is amended to say so (e1abaa6)."
+ ],
+ "must_fix": [
+  "6d6a46d's commit message didn't state the intended dist/runtime:index-closure change (-4.4%), so CI's screen job would fail on main. Fixed in e1abaa6 (message only; diff identical to 6d6a46d)."
+ ],
+ "land": "wip/perf-2-t975 at 57f33da: e1abaa6 (6d6a46d with the amended message) then 57f33da (tests + one doc sentence), on main 18024db. 57f33da is new code and needs its own look at the diff (tests and a doc sentence only).",
+ "gotchas": [
+  "The measurement screen's dist probe counts the minified loader's bytes, so removing code from code-cache-loader.js moves dist/runtime:index-closure past CI's 2% threshold; say so in the commit message.",
+  "pnpm --filter @native-dom/bench screen:side builds an alloc-counter release binding per side (~6 min each cold here); a shared CARGO_TARGET_DIR is safe when both sides' native sources are identical."
+ ]
+}
