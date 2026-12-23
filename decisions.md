@@ -1439,3 +1439,11 @@ t972 confirmed must-fix problems in the table task at b86884e: six causes (C1-C6
 Not taken: t972's alternative, landing with the three one-line fixes for C4, C5 and C7 and accepting C1-C3 and C6 as known gaps. The four remaining causes would still make layouts worse than main, and the proposed fixes are untested beyond the repros.
 
 t944-t946 go ahead without the table task; they still wait for t974. No fix task is created or started: v0.0.15's scope is frozen.
+
+## 2026-12-23 ~03:05 UTC (recorded in r23 pass 113): v0.0.15 waits for the slowdown work
+
+User's decision. Answering the report that v0.0.15 waits only on the forks slowdown investigation, the user: "wait for it." v0.0.15 waits for the slowdown work.
+
+## 2026-12-23 ~03:45 UTC (r23 pass 113): the code-cache digest fix goes into v0.0.15
+
+Coordinator's own call, not a user decision: the slowdown is release-blocking, so t974's fix (6d6a46d on wip/perf-2-t974) goes into v0.0.15 through an independent review (t975) and then a landing task (t976). t944-t946 also wait for t976.
