@@ -27,3 +27,4 @@ svelte vmThreads exit=0 55s
 svelte vmForks exit=0 38s
 tldraw-editor vmThreads exit=0 9s
 tldraw-editor vmForks exit=0 7s
+tldraw-ui vmThreads exit=0 37s
