@@ -5,3 +5,4 @@ tanstack-solid-query vmForks exit=0 3s
 nuxt-ui vmThreads exit=0 48s
 nuxt-ui vmForks exit=0 50s
 element-plus vmThreads exit=1 44s
+element-plus vmForks exit=1 42s
