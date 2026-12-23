@@ -1,0 +1,59 @@
+{
+ "task": "t945",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "no regressions",
+ "sha": "dc00dcd",
+ "research_sha": "dc00dcd",
+ "wip_branch": "wip/perf-2-t945",
+ "measured": {
+  "candidate": "57f33da",
+  "baseline": "b90a068 (packages-v0.0.14)",
+  "harness": "monitor-native-dom 76cb650",
+  "build": "release bindings (stylo+layout) from scripts/build-native-dom.sh, a worktree and target dir per side; md5 57f33da 2509a820, b90a068 71cce30c",
+  "node": "22.24.0",
+  "machine": "4-CPU 15 GiB cloud container"
+ },
+ "gate": "not run: research only, nothing landed on main (brief rules out product changes and landing)",
+ "pass_counts": {
+  "preact": {
+   "b90a068": "1486/1497 (11 skipped)",
+   "57f33da": "1486/1497 (11 skipped)"
+  },
+  "vueuse": {
+   "b90a068": "750/766, 8 failed",
+   "57f33da": "750/766, 8 failed"
+  },
+  "base-ui-solid": {
+   "b90a068": "10166/10644 (478 skipped)",
+   "57f33da": "10166/10644 (478 skipped)"
+  },
+  "umbraco-ui": {
+   "b90a068": "1122/1122",
+   "57f33da": "1122/1122"
+  },
+  "bootstrap": {
+   "b90a068": "1664/1664",
+   "57f33da": "1664/1664"
+  },
+  "bits-ui": {
+   "b90a068": "1609/1620 (11 skipped)",
+   "57f33da": "1609/1620 (11 skipped)"
+  },
+  "vuetify": {
+   "b90a068": "1455/1491 (36 skipped)",
+   "57f33da": "1455/1491 (36 skipped)"
+  },
+  "trilium-ckeditor5": {
+   "b90a068": "3271/3337, 30 failed",
+   "57f33da": "3300/3337, 1 failed (accepted in-place known failure: scrollable bar hold)"
+  }
+ },
+ "new_failures": [],
+ "change_list": "research/t945/release-notes-v0.0.15.md on wip/perf-2-t945 (dc00dcd)",
+ "summary": "All 8 bench:browser projects, run with --mode=native-dom on both commits: no test fails on 57f33da that passes on v0.0.14. Pass counts match on 7 projects; trilium-ckeditor5 goes from 3271 to 3300 (29 v0.0.14 failures fixed: table column bar, math form, hidden-block drags, inline-widget caret, format painter, collapsible toggle). With no new failures, no Chromium runs were needed. The change-list draft follows the packages-v0.0.12 release body (Upgrade notes/Features/Fixes/Performance/Docs). It leaves out the caret change, the table task t936 and the code-cache digest series: f6c91c1 is not in v0.0.14, so it is a change and fix between the two releases. Findings: research/t945/README.md.",
+ "gotchas": [
+  "vueuse's useIDBKeyval browser file (8 tests, indexedDB is not defined) fails on both commits in plain bench:browser runs: the harness excludes it only through benchmarkExcludedFiles, which apply only when ND_COMPARE_POOL is set.",
+  "bench:browser's per-run logs (monitor tmp/browser-mode/<project>-<mode>-1.log) are overwritten by the next side's run; copy them before reinstalling."
+ ]
+}
