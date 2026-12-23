@@ -52,3 +52,11 @@ Each row is one job on one machine (CPU in brackets): compare within a row only.
 | trilium-client (realm) [AMD EPYC 9V45 96-Core Processor] | 3 | 84.8 (84.8-85.6) | 85.5 (83.8-85.8) | 84.7 (84.6-84.8) | 1.000 [0.987, 1.011] | 0.990 [0.989, 1.010] | 1817.6 (1799.0-1923.3) | 1882.4 (1850.1-1900.9) | 1778.9 (1743.1-1785.1) | 1.018 [0.979, 1.057] | 0.948 [0.917, 0.962] | [10492]/[10492] aa:exit1 base:exit1 head:exit1 |
 | vueuse (project) [AMD EPYC 9V45 96-Core Processor] | 5 | 19.6 (18.6-19.8) | 18.9 (18.4-19.6) | 18.8 (18.4-19.6) | 0.990 [0.963, 1.009] | 1.003 [0.993, 1.007] | 561.0 (537.1-571.9) | 523.4 (521.2-594.3) | 543.5 (522.9-549.7) | 0.973 [0.911, 1.055] | 1.018 [0.882, 1.050] | [925]/[925]  |
 | vueuse (realm) [AMD EPYC 9V45 96-Core Processor] | 5 | 7.4 (7.2-7.7) | 7.3 (7.1-7.6) | 7.3 (7.1-7.5) | 0.991 [0.938, 1.019] | 0.993 [0.974, 1.025] | 918.0 (896.5-932.9) | 891.5 (846.4-949.3) | 913.5 (870.4-947.4) | 0.960 [0.907, 1.034] | 0.998 [0.994, 1.090] | [925]/[925]  |
+
+## Reading
+
+- No suite or browser project is slower on 57f33da than on v0.0.14 beyond its A/A spread. Wall head/base medians are 0.97-1.03 everywhere. One exception: directus realm at 0.924, where v0.0.14 is the slower side and its own runs span 113-124 s.
+- Peak PSS shows no regression either. The large ratios come from noisy runs. element-web (2 rounds): v0.0.14 1780/1762 MB, 57f33da 2287/2341 MB, and the A/A install of 57f33da alone 1875/2967 MB. directus realm: v0.0.14 3256/2605/3266 MB, 57f33da about 2460 MB, A/A 2528-2954 MB. mattermost: +4.8% (2 rounds), the A/A spread is -3.7%, and the runs span 4148-4827 MB. Repeat element-web and mattermost with more rounds before reading a memory change into them.
+- Exit 1 on both commits (the same failures on each side, so the same test set is timed): vueuse browser (8 failures), element-plus, nuxt-ui, chatwoot, mattermost, trilium-client realm. Pass counts are t944/t945's work.
+- trilium-ckeditor5 browser: v0.0.14 fails 29-30 more tests than 57f33da (3271-3272 against 3300 passed), so its two sides run slightly different test sets.
+- Not timed: n8n (about 5 h a round whole, 12 shards in the monitor) and tanstack-query-core (one DOM, which the monitor doesn't compare). The realm pool doesn't apply to the Jest suites (react-hook-form, mantine, element-web, mattermost).
