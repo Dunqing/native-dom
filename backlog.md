@@ -763,4 +763,5 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
   - C7 (3 of the 8 worse cases of t972's own generator; needs no table): static position of an out-of-flow box after a span edge.
 - Gaps main also has: 10 of the sequences (D). A further 11 are unclear, mostly under 2px (E).
 - Research: research/t972-probe on wip/perf-2-t972-data (proposed-fixes.diff, the one-line fixes for C4, C5 and C7, untested beyond the repros; min/; final_classes.json).
+- t971's data: wip/perf-2-t971-data 29e1623 (research/t971-probe). Its known gaps: `known_gaps` in results/t971-a1.json.
 - Every fix needs an independent review.
