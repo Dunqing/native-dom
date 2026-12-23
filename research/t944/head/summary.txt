@@ -6,3 +6,4 @@ nuxt-ui vmThreads exit=0 52s
 nuxt-ui vmForks exit=0 48s
 element-plus vmThreads exit=1 45s
 element-plus vmForks exit=1 42s
+trilium-client default exit=0 187s
