@@ -6,6 +6,7 @@ mkdir -p $d/full
 cp /home/user/t978/*.py /home/user/t978/*.sh /home/user/t978/*.txt /home/user/t978/*.jsonl $d/ 2>/dev/null
 cp /home/user/t978/sample-*.json $d/ 2>/dev/null
 for f in /home/user/t978/full/*.json /home/user/t978/full/*.jsonl; do [ -e "$f" ] && gzip -c "$f" > $d/full/$(basename $f).gz; done
+mkdir -p $d/timing; for f in /home/user/t978/timing/*.json; do [ -e "$f" ] && gzip -c "$f" > $d/timing/$(basename $f).gz; done; cp /home/user/t978/timing/times.jsonl $d/timing/ 2>/dev/null
 cp /home/user/t978/*.md $d/ 2>/dev/null
 cd $w && git add research/t978 && \
 GIT_AUTHOR_NAME=Dunqing GIT_AUTHOR_EMAIL=dengqing0821@gmail.com GIT_COMMITTER_NAME=Dunqing GIT_COMMITTER_EMAIL=dengqing0821@gmail.com \

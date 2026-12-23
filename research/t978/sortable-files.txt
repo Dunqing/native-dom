@@ -1,0 +1,13 @@
+app/components/app/configuration/__tests__/configuration-flow.spec.tsx
+app/components/app/configuration/dataset-config/__tests__/index.spec.tsx
+app/components/integrations/__tests__/page.spec.tsx
+app/components/plugins/plugin-detail-panel/tool-selector/components/__tests__/reasoning-config-form.spec.tsx
+app/components/workflow-app/components/__tests__/workflow-main.spec.tsx
+app/components/workflow-app/components/__tests__/workflow-panel.spec.tsx
+app/components/workflow/nodes/_base/components/workflow-panel/__tests__/index.spec.tsx
+app/components/workflow/nodes/agent-v2/__tests__/panel.spec.tsx
+app/components/workflow/nodes/knowledge-retrieval/__tests__/panel.spec.tsx
+app/components/workflow/nodes/tool/components/tool-form/__tests__/item.spec.tsx
+features/agent-v2/agent-editor/configuration/knowledge/__tests__/index.spec.tsx
+features/skills/__tests__/detail-page-clipboard.spec.tsx
+features/skills/__tests__/detail-page-uploads.spec.tsx
