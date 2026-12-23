@@ -197,6 +197,23 @@ describe("runtime code cache", () => {
     expectRuns(run(), "two bits");
     expect(readFileSync(path).equals(twoBits)).toBe(false);
 
+    // A truncated file, cut in the data and in the digest line: bad data, rewritten.
+    for (const [length, label] of [
+      [good.length - 1000, "truncated data"],
+      [dataStart - 4, "truncated digest"]
+    ] as const) {
+      writeFileSync(path, good.subarray(0, length));
+      expectRuns(run(), label);
+      expect(readFileSync(path).length).toBeGreaterThan(length);
+    }
+
+    // A file in the previous format (version 3), with a digest valid for this one: ignored.
+    const oldFormat = Buffer.from(good);
+    oldFormat.write("native-dom code cache 3\n", 0, "latin1");
+    writeFileSync(path, oldFormat);
+    expectRuns(run(), "old format");
+    expect(readFileSync(path).equals(oldFormat)).toBe(false);
+
     // Far larger than a cache: bad data, rewritten without being read. Sparse, so cheap.
     truncateSync(path, 5 * 2 ** 30);
     expectRuns(run(), "too large");
