@@ -1,0 +1,7 @@
+suite: tiptap fix: HEAD~1
+cpu: model name	: INTEL(R) XEON(R) PLATINUM 8573C
+nproc: 4
+7.0.0-1024-azure
+               total        used        free      shared  buff/cache   available
+Mem:           15982        1665       12648          45        2019       14316
+v26.15.0

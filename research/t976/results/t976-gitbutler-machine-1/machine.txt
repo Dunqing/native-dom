@@ -1,0 +1,7 @@
+suite: gitbutler fix: HEAD~1
+cpu: model name	: Intel(R) Xeon(R) 6973P-C
+nproc: 4
+7.0.0-1024-azure
+               total        used        free      shared  buff/cache   available
+Mem:           15982        1615       12700          45        2017       14366
+v26.15.0

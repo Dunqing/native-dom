@@ -1,0 +1,7 @@
+suite: gitbutler fix: HEAD~1
+cpu: model name	: AMD EPYC 7763 64-Core Processor
+nproc: 4
+7.0.0-1024-azure
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1632       12663          43        2036       14350
+v26.15.0

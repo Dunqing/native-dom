@@ -1,0 +1,7 @@
+suite: vueuse fix: HEAD~1
+cpu: model name	: Intel(R) Xeon(R) 6973P-C
+nproc: 4
+7.0.0-1024-azure
+               total        used        free      shared  buff/cache   available
+Mem:           15982        1712       12602          43        2016       14269
+v26.15.0
