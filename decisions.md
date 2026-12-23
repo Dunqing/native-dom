@@ -1472,3 +1472,4 @@ User's words since pass 122.
 - "Trigger a full benchmark in monitor, upload data": the coordinator dispatched monitor-native-dom Benchmark run 51385000366 (ref main, suites all; it publishes to the dashboard) and checks it itself at 19:29 UTC (trig_01Xp82p2qwBfu7oX1gPPXPiq, not a board check).
 - "Publish drafted notes": approved for the packages-v0.0.15 release body. Editing a release returned 403 for this session type; the user has the command to run themselves.
 - "Test in untested large project that" (cut off), then "Is there a vitest one?": the coordinator picked Dify's web app (langgenius/dify) and starts the test (t978). The pick is the coordinator's, not the user's.
+- Later (recorded in r24 pass 125): the user asked "How we choose diff?" (read as Dify), was told the pick was r23's and why it fits, and answered "Good". Dify stays.
