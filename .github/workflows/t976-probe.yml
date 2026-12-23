@@ -1,0 +1,37 @@
+# Research for perf-2 t976 only: lives on wip/perf-2-t976, never on main.
+name: t976 probe
+on:
+  push:
+    branches: [wip/perf-2-t976]
+    paths: [.github/workflows/t976-probe.yml, research/t976/ci/**]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [tiptap, gitbutler, vueuse]
+        machine: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - run: bash research/t976/ci/run.sh
+        env:
+          OUT: ${{ runner.temp }}/t976-out
+          SUITE: ${{ matrix.suite }}
+          FIX: HEAD~1
+          ROUNDS: 4
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: t976-${{ matrix.suite }}-machine-${{ matrix.machine }}
+          path: ${{ runner.temp }}/t976-out
