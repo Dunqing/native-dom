@@ -770,3 +770,14 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 
 - State the minimum Rust version: `rust-version = "1.96"` and a CONTRIBUTING setup line (the user's rustc 1.91 failed `pnpm release`; stylo_taffy needs 1.96).
 - Have CI run native-core `notices:check`. Only the release gate (`release:unified:check`) runs it today; ci.yml and native-core.yml don't (checked at 8d91280b).
+
+## From t978 (Dify web on v0.0.15; report research/t978/REPORT.md at 27d3037 on wip/perf-2-t978)
+
+All proposed; none approved by the user.
+
+- A FormData body in Node's Request/Response is sent as text/plain under forks/threads: the documented gap (environments.md "One FormData"), 25 Dify tests. Idea: link lazily without loading undici at setup; open question how to reach Node's Request after `delete`.
+- New bug: under realmPool, Request/Response.formData() returns undici's FormData, not instanceof the window's (2 tests; repro research/t978/repro/vt/formdata-parse.spec.mjs). Likely packages/runtime platform/form-data.ts, with Symbol.hasInstance as Blob/File do. VM pools and Jest not checked.
+- DragEvent accepts a non-DataTransfer dataTransfer; Chromium throws (0 tests).
+- realmPool is 0.95x happy-dom's wall on Dify against vmThreads' 0.56x, 1.7x slower. Suspected worker restarts at the memory thresholds, unverified; a restart count would settle it.
+- Docs: a line on react-sortablejs 6.1.4 failing to load in Vitest's VM pools (171 Dify files, same with happy-dom vmThreads), as nativeDom() defaults to realmPool.
+- Add Dify to monitor-native-dom as an extended suite.
