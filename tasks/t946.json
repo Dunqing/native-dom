@@ -21,6 +21,6 @@
  "wip_branch": null,
  "approval": "User (2026-12-22, r22): \"Go ahead\", to the coordinator's proposal to finish the running fixes and then run the real-world suites once on the final commit so v0.0.15 is ready for the user to release. Test run only: no release, tag, publish, version bump or workflow dispatch.",
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 69; r22 pass 71: also waits for t949; if t941's caret change is dropped, remove t941 from depends_on; r22 pass 72: does not wait for t950-t952 (after the release if not landed); r22 pass 74: if t956 finds a must-fix, remove t941 from depends_on (no need to ask); r22 pass 75: also waits for t959; r22 pass 87: user \"Wait for both fixes\": waits for t943 and t954; r23 pass 111: t943 removed from depends_on (table task moved to v0.0.16); still waits for t974; r23 pass 113: also waits for t976 (code-cache digest fix); r23 pass 115: started on 57f33da; r23 pass 118: landed (c9af0f5); its reading that element-web's +31% peak PSS is noise is not settled, t977 decides"
 }
