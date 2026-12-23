@@ -1,0 +1,108 @@
+# Research for perf-2 t946 only: lives on wip/perf-2-t946, never on main. Interleaved wall time
+# and peak PSS of native-dom v0.0.14 (b90a068) against the v0.0.15 candidate (57f33da), with a
+# second install of the candidate as the A/A control, on GitHub runners with the monitor's harness.
+name: t946 timing
+on:
+  push:
+    branches: [wip/perf-2-t946]
+    paths: [.github/workflows/t946-timing.yml, research/t946/ci/**]
+permissions:
+  contents: read
+env:
+  MONITOR_SHA: 76cb65056f90f130e8a711ade58046f9dabe9b29
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - { side: base, commit: b90a068a }
+          - { side: head, commit: 57f33da3 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - run: bash research/t946/ci/build.sh ${{ matrix.side }} ${{ matrix.commit }} ${{ runner.temp }}/packed
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: packed-${{ matrix.side }}
+          path: ${{ runner.temp }}/packed
+  time:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: suite, name: tanstack-react-query, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: tanstack-solid-query, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: tanstack-lit-query, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: nuxt-ui, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: tldraw-editor, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: tldraw-ui, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: element-plus, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: reka-ui-core, rounds: 4, pools: "project,realm" }
+          - { kind: suite, name: antd, rounds: 3, pools: "project,realm" }
+          - { kind: suite, name: lexical, rounds: 4, pools: "project,realm" }
+          - { kind: suite, name: vueuse, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: mantine, rounds: 4, pools: "project,realm" }
+          - { kind: suite, name: react-hook-form, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: radix-ui, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: tiptap, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: svelte, rounds: 3, pools: "project,realm" }
+          - { kind: suite, name: gitbutler, rounds: 5, pools: "project,realm" }
+          - { kind: suite, name: directus, rounds: 3, pools: "project,realm" }
+          - { kind: suite, name: chatwoot, rounds: 3, pools: "project,realm" }
+          - { kind: suite, name: element-web, rounds: 2, pools: "project" }
+          - { kind: suite, name: mattermost, rounds: 2, pools: "project" }
+          - { kind: suite, name: trilium-client, rounds: 3, pools: "project,realm" }
+          - { kind: browser, name: vuetify, rounds: 5 }
+          - { kind: browser, name: bits-ui, rounds: 5 }
+          - { kind: browser, name: umbraco-ui, rounds: 5 }
+          - { kind: browser, name: bootstrap, rounds: 5 }
+          - { kind: browser, name: preact, rounds: 5 }
+          - { kind: browser, name: vueuse, rounds: 5 }
+          - { kind: browser, name: base-ui-solid, rounds: 5 }
+          - { kind: browser, name: trilium-ckeditor5, rounds: 3 }
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packed
+      - name: Time
+        timeout-minutes: 325
+        run: bash research/t946/ci/time.sh
+        env:
+          KIND: ${{ matrix.kind }}
+          NAME: ${{ matrix.name }}
+          ROUNDS: ${{ matrix.rounds }}
+          POOLS: ${{ matrix.pools }}
+          PACKED: ${{ runner.temp }}/packed
+          OUT: ${{ runner.temp }}/t946-out
+      - name: Keep the per-run reports
+        if: always()
+        run: cp -r "$HOME/t946/monitor/tmp/realworld/paired" "$RUNNER_TEMP/t946-out/paired-runs" 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: t946-${{ matrix.kind }}-${{ matrix.name }}
+          path: ${{ runner.temp }}/t946-out
