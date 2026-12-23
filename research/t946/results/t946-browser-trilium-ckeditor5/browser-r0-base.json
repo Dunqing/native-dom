@@ -1,0 +1,86 @@
+{
+  "nativeBinding": {
+    "path": "/home/runner/t946/inst-base/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19357680,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/runner/work/_temp/packed/packed-base"
+  },
+  "checkouts": {
+    "trilium-ckeditor5": {
+      "dir": "trilium",
+      "commit": "11f3e3feb81170a7e5636e1d9f2e998a82bbc5aa",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "trilium-ckeditor5": {
+      "excludedFiles": 0,
+      "nativeDom": 36,
+      "runInPlace": 1
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "trilium-ckeditor5",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 78328.008757,
+      "peakPssMB": 1990.6,
+      "peakProcessPssMB": 704.2,
+      "anonHugePagesAtPeakPssMB": 56,
+      "pssSamples": 157,
+      "tests": {
+        "passed": 3271,
+        "failed": 30,
+        "skipped": 36,
+        "todo": 0,
+        "total": 3337
+      },
+      "failedTests": [
+        "src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drags a collapsed section whole with the handle, which stays collapsed",
+        "src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drops a block below a collapsed heading after its section, which expands",
+        "src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drops a collapsed section below a collapsed heading after its section",
+        "src/plugins/hidden_blocks.spec.ts > HiddenBlocks while dragging > drags the section of a heading selected whole, without the handle",
+        "src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves down from the start of a widget over its middle line to its end",
+        "src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves up from the text after a widget over its middle line to its start",
+        "src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > Up and Down > moves down to the edge between two widgets",
+        "src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > real key presses > goes on from the edge between two widgets to the line after it",
+        "src/plugins/inline_widget_caret.spec.ts > InlineWidgetCaret > real key presses > moves over the middle line of a widget, and on from the line after it",
+        "src/plugins/table_distribute_columns.spec.ts > DistributeTableColumnsCommand > on a table that was never resized > measures right-to-left content",
+        "src/plugins/table_scroll.spec.ts > the edge fades of a scrolling table > leaves the scrolling tables that a widget draws to their own editor",
+        "src/plugins/collapsible/open_state.spec.ts > collapsible open state > toggling > keeps the arrow's aria-expanded in sync",
+        "src/plugins/format_painter/format_painter_ui.spec.ts > FormatPainterUI > one-shot painting > paints onto a real click's selection, not the one it replaced",
+        "src/plugins/format_painter/format_painter_ui.spec.ts > FormatPainterUI > one-shot painting > paints onto a real drag-selection",
+        "src/plugins/math/main_form_view.spec.ts > MainFormView > with the preview enabled > shares the height of a resized form evenly between its two fields",
+        "src/plugins/math/main_form_view.spec.ts > MainFormView > with the preview enabled > grows the math field to fit a tall formula",
+        "src/plugins/math/math_command.spec.ts > getBalloonPositionData > opens the form above the equation only when it does not fit below",
+        "src/plugins/math/math_input_view.spec.ts > MathInputView > lets a theme draw the menu headings",
+        "src/plugins/math/math_input_view_unavailable.spec.ts > MathInputView when MathLive fails to load > shows a notice in place of the math field and keeps the LaTeX field working",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > layout > leaves room after the end of a scrolling table while touch is in use",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > shows a resize on the table and saves it to the model on release",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps pixels for a table sized in pixels",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > grows a column by the distance dragged in a table aligned to a side",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > snaps to the start width and the widths beside it",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps a narrow column at its width or wider",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > restores the saved widths of a resized table on a cancel",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > scrolls the table near the ends of its visible part",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > keeps a scrolled table still while the last divider moves into the room",
+        "src/plugins/table_column_bar/table_column_bar.spec.ts > TableColumnBar > dividers > resizes towards the left in right-to-left content"
+      ],
+      "acceptedFailures": [
+        "src/plugins/scrollable_bar.spec.ts > scrollable bar > stops a hold at the edge or a canceled pointer, and holds the main button"
+      ],
+      "unhandledErrors": false,
+      "timeouts": 1,
+      "outputFile": "/home/runner/t946/monitor/tmp/browser-mode/trilium-ckeditor5-native-dom-1.log"
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "rounds": 5,
+      "medianMs": {
+        "base": 25110.820549,
+        "head": 25352.424499999997,
+        "aa": 25491.989184
+      },
+      "ratio": {
+        "median": 0.9985290858394447,
+        "min": 0.9832779130868129,
+        "max": 1.0420776224520785
+      },
+      "aa": {
+        "median": 1.0075742712029632,
+        "min": 0.9848697263648296,
+        "max": 1.0226081186257692
+      },
+      "verdict": "failed",
+      "memory": {
+        "ratio": {
+          "median": 1.0308291991495393,
+          "min": 0.919459511817125,
+          "max": 1.2483578909994673
+        },
+        "aa": {
+          "median": 0.998003992015968,
+          "min": 0.9164770572620403,
+          "max": 1.056570977087174
+        },
+        "verdict": "failed",
+        "medianMB": {
+          "base": 2004.7,
+          "head": 2036.3,
+          "aa": 2005.9
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 28127.844672,
+      "peakPssMB": 2407.6,
+      "anonHugePagesAtPeakPssMB": 180,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 28598.574501,
+      "peakPssMB": 2468.7,
+      "anonHugePagesAtPeakPssMB": 158,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 28513.022337,
+      "peakPssMB": 2273.7,
+      "anonHugePagesAtPeakPssMB": 186,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25745.469824,
+      "peakPssMB": 1933.4,
+      "anonHugePagesAtPeakPssMB": 50,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 24853.892711999997,
+      "peakPssMB": 1689.9,
+      "anonHugePagesAtPeakPssMB": 60,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25899.685426,
+      "peakPssMB": 2109.6,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 26138.810157,
+      "peakPssMB": 1975.4,
+      "anonHugePagesAtPeakPssMB": 68,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 26100.362211,
+      "peakPssMB": 2036.3,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 26377.47404,
+      "peakPssMB": 2099.5,
+      "anonHugePagesAtPeakPssMB": 48,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 24928.40485,
+      "peakPssMB": 1898.5,
+      "anonHugePagesAtPeakPssMB": 56,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25491.989184,
+      "peakPssMB": 2005.9,
+      "anonHugePagesAtPeakPssMB": 48,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25352.349034000003,
+      "peakPssMB": 2064.8,
+      "anonHugePagesAtPeakPssMB": 72,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25234.223747,
+      "peakPssMB": 2061.2,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25110.820549,
+      "peakPssMB": 2004.7,
+      "anonHugePagesAtPeakPssMB": 60,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25044.529687000002,
+      "peakPssMB": 2068.3,
+      "anonHugePagesAtPeakPssMB": 48,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25003.310156,
+      "peakPssMB": 2084.7,
+      "anonHugePagesAtPeakPssMB": 60,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 25352.424499999997,
+      "peakPssMB": 1953.9,
+      "anonHugePagesAtPeakPssMB": 48,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    },
+    {
+      "suite": "element-plus",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 24968.83538,
+      "peakPssMB": 1950,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 2444,
+      "acceptedFailures": [
+        "packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications"
+      ]
+    }
+  ]
+}

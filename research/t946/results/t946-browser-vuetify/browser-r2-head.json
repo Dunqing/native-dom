@@ -1,0 +1,51 @@
+{
+  "nativeBinding": {
+    "path": "/home/runner/t946/inst-head/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19451064,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "57f33da35b23d43ef65ad1e86715bd8d4bd055e8",
+    "dirty": false,
+    "source": "/home/runner/work/_temp/packed/packed-head"
+  },
+  "checkouts": {
+    "vuetify": {
+      "dir": "vuetify",
+      "commit": "9a5ca3b983d23b771581fe2974d2f1b9da0a27de",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "vuetify": {
+      "excludedFiles": 0,
+      "nativeDom": 36
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "vuetify",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 74845.151444,
+      "peakPssMB": 2774.1,
+      "peakProcessPssMB": 1815.1,
+      "anonHugePagesAtPeakPssMB": 2,
+      "pssSamples": 150,
+      "tests": {
+        "passed": 1455,
+        "failed": 0,
+        "skipped": 36,
+        "todo": 0,
+        "total": 1491
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/runner/t946/monitor/tmp/browser-mode/vuetify-native-dom-1.log"
+    }
+  ]
+}

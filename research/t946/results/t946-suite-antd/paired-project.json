@@ -1,0 +1,205 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 3,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "antd",
+      "pool": "project",
+      "rounds": 3,
+      "medianMs": {
+        "base": 77011.027408,
+        "head": 76793.20856000001,
+        "aa": 77250.442644
+      },
+      "ratio": {
+        "median": 0.9956763952790555,
+        "min": 0.9837386544349633,
+        "max": 1.005079094806532
+      },
+      "aa": {
+        "median": 1.0146438897408663,
+        "min": 0.9849633767557725,
+        "max": 1.0196903812103317
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 0.9932847953629745,
+          "min": 0.9926888131743328,
+          "max": 1.035597986974541
+        },
+        "aa": {
+          "median": 0.9733134073441503,
+          "min": 0.9650339649624597,
+          "max": 0.9785607089258915
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 1408.8,
+          "head": 1399.3,
+          "aa": 1367.7
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 78745.61879499999,
+      "peakPssMB": 1441.5,
+      "anonHugePagesAtPeakPssMB": 50,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 78465.728105,
+      "peakPssMB": 1452.9,
+      "anonHugePagesAtPeakPssMB": 32,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 79008.49634,
+      "peakPssMB": 1454.4,
+      "anonHugePagesAtPeakPssMB": 44,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 77250.442644,
+      "peakPssMB": 1367.7,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 77011.027408,
+      "peakPssMB": 1414.7,
+      "anonHugePagesAtPeakPssMB": 32,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 75758.724479,
+      "peakPssMB": 1405.2,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 76853.904656,
+      "peakPssMB": 1351.2,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 77244.252924,
+      "peakPssMB": 1399.3,
+      "anonHugePagesAtPeakPssMB": 42,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 76082.760195,
+      "peakPssMB": 1369.3,
+      "anonHugePagesAtPeakPssMB": 36,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 76793.20856000001,
+      "peakPssMB": 1398.5,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 77917.759839,
+      "peakPssMB": 1349.6,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1980
+    },
+    {
+      "suite": "antd",
+      "pool": "project",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1980,2011,31,0,\"d19f4e989fdd9367bdbbb85739482e7cd7f5397e4d5f2fb09e6e6cb9deacc10a\",[\"threads\"]]",
+      "wallMs": 77126.673811,
+      "peakPssMB": 1408.8,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 1980
+    }
+  ]
+}
