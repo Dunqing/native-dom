@@ -1,0 +1,29 @@
+{
+  "task": "t978",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "27d3037",
+  "wip_branch": "wip/perf-2-t978",
+  "gate": "Investigation, no code change: nothing beyond the probe runs (AGENTS.md Gate, first row). Nothing landed on native-dom main.",
+  "summary": "Dify web (langgenius/dify 2c39cc49, unit project: 2,095 files, 18,819 tests; Node 24.24.0, native-dom 0.0.15 from npm, happy-dom 21.0.4, Vitest 5.1.2 via vite-plus 1.11.1, 4 vCPU container). threads: happy-dom 18,819/18,819; native-dom 18,228 (591 failed, 589 distinct, 153 files, all reproduce file by file, none flaky). Classes: (b) native-dom matches Chromium 491 (location unforgeable 250, dom-accessibility-api inline-child space 170, MessageEvent source stand-ins 34, Blob.text BOM 11, ky used Request 9, drag DataTransfer 6, background shorthand 5, 6 singles); (c) window.happyDOM test helpers 72 (migration guide's resizeTo/location.href fix all 72); (a) 26 = documented FormData-in-Node-Request gap 25 + documented frame cadence 1. None pass only on native-dom. New bug: under realmPool Request/Response.formData() returns undici's FormData, not instanceof the realm's FormData (Chromium true; 2 Dify tests; repro research/t978/repro/vt/formdata-parse.spec.mjs; area packages/runtime platform/form-data.ts, a Symbol.hasInstance like Blob/File). realmPool full run: 171 files fail to load (react-sortablejs CJS getters under Vitest VM-pool interop; same with happy-dom vmThreads), 16,669 passed, 541 failed, plus 6 VM-pool-only failures also seen with happy-dom. Timing (319 files with no react-sortablejs, 3 rotated rounds, A/A 9% apart, container numbers): native threads 0.82x happy wall / 0.77x CPU, vmThreads 0.56x, realmPool 0.95x (1.7x vmThreads; worker restarts suspected, unverified); peak RSS 1.93 GB native threads vs 1.52 GB happy on that set, but 2.8 vs 3.5-4.7 GB on a set with heavy files and 3.3 vs 4.4 GB max on full shards. Report: research/t978/REPORT.md.",
+  "proposed_fixes": [
+    "FormData body in Node's Request/Response under forks/threads (25 Dify tests): link FormData lazily when a test first reads Request/Response, without loading undici at setup (open question in REPORT.md)",
+    "realm formData() identity (2 tests under realmPool): window FormData Symbol.hasInstance accepting undici's FormData, as Blob/File do",
+    "frame cadence ~1.3 ms vs Chromium 16 ms (1 test, documented): no change proposed",
+    "DragEvent init accepts a non-DataTransfer dataTransfer (0 tests; Chromium throws TypeError)"
+  ],
+  "upstream_findings": [
+    "Vitest VM pools: CJS interop evaluates every export getter; react-sortablejs 6.1.4's Parcel bundle has getters for undefined type re-exports -> ReferenceError (171 Dify files). Node's own CJS import doesn't read them.",
+    "dom-accessibility-api 0.5.16/0.6.3: computeMiscTextAlternative trims each child before joining inline children ('View<span> opens</span>' -> 'Viewopens'); Chromium's accname keeps the space.",
+    "react-sortablejs 6.1.4: CJS bundle exports getters for names it never defines."
+  ],
+  "monitor_recommendation": "Worth adding as an extended (not default) suite: large React 19 / vite-plus app, clean on happy-dom, stable native failures. Needs Node >= 24.24 + pnpm 12.29, a 3-line config override, the two window.happyDOM helper swaps, an expected-failure list of ~517 tests on threads, realmPool excluded or the 171 react-sortablejs files skipped, and a 1/6 shard for timing (full suite ~21-24 min per DOM on 4 vCPU).",
+  "gotchas": [
+    "The brief's 2,744 files: `vp test list --project unit` gives 2,095 at 2c39cc49.",
+    "Dify needs Node 24; the container's pnpm shim under Node 22 failed Dify's prepare script (Exec format error) until pnpm was installed under Node 24.",
+    "Timing sets must exclude files VM pools can't load, or realm/vmThreads sides run fewer tests (first timing set, research/t978/timing/, is not comparable for those sides).",
+    "Peak memory comparisons flip with the file set; report several sets.",
+    "Context reached ~260k because the classification needed many reruns; a subagent took the single-test residuals."
+  ],
+  "branches_for_cleanup": ["wip/perf-2-t978"]
+}
