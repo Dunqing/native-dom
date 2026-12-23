@@ -1455,3 +1455,9 @@ Coordinator's own call, not a user decision: 57f33da is the v0.0.15 candidate, a
 ## 2026-12-23 ~05:55 UTC (r23 pass 117): v0.0.15 also waits for t977's real-or-not answer
 
 Coordinator's own call, not a user decision: v0.0.15 also waits for t977 to say whether element-web's higher peak PSS against v0.0.14 (t946, 1.307 over 2 rounds) is real.
+
+## 2026-12-23 ~08:35 UTC (recorded in r23 pass 121): the v0.0.15 version commit and tags
+
+User's words. The user started `pnpm release` on their Mac; it failed on rustc 1.91 (stylo_taffy needs 1.96) before any commit or tag. The coordinator offered to push the version commit; the user: "Push version commit". That covered the version commit on main: the coordinator ran release:unified:check, fixed the outdated THIRD-PARTY-NOTICES.txt it found (cty, linked since 2f40a78d), and pushed bb8af0e6 (notices) and 8d91280b (release: native-dom v0.0.15). The user then pushed native-core-v0.0.15 and packages-v0.0.15 on 8d91280b and said "pushed".
+
+State: the 0.0.15 release is in progress (Release: native core is run 51288291799), not yet confirmed published. The coordinator is watching CI, both release workflows and npm.

@@ -6,12 +6,12 @@
  "brief": "Step 0, before any other work: call add_repo (owner Dunqing, repo dotfiles, access push), clone it where add_repo says, run `bash <checkout>/bare-script/install-agents.sh claude`, call register_repo_root, and read ~/.agents/AGENTS.md. Write no commit before this is done.\n\nRelease-blocking for v0.0.15: is element-web's peak memory really higher than v0.0.14? Research only; lands nothing on main. No product code changes, no release, tag, publish or version bump, no issues or PRs.\n\nEvidence so far (t946, run 51249083941, wip/perf-2-t946 7b2b0d0c, research/t946/summary.md): element-web (project pool, Intel Xeon 6975P-C, only 2 rounds) read peak PSS 1771 MB (1762-1780) on v0.0.14 (b90a068) against 2314 MB (2287-2341) on 57f33da, head/base 1.307 [1.284, 1.329], with equal wall time (0.997). The second install of 57f33da (A/A side) read 1875 and 2967 MB, so 57f33da's own spread is very wide and 2 rounds don't settle it. trilium-client (project pool, 3 rounds) read 1.060 [1.018, 1.095] with A/A 1.006 [0.980, 1.080]: include it only as a secondary check.\n\nFirst find out whether the difference is real: more interleaved rounds of element-web on GitHub's runners, v0.0.14 against 57f33da, with an A/A side for both versions. Start from t946's push-triggered workflow, on your own wip branch wip/perf-2-t977 (a push, not a workflow dispatch; no monitor-native-dom workflows). One element-web side takes about 6.6 minutes, so split the rounds over parallel jobs, each job holding every side, to finish within about 1.5 hours. Where the harness can, record per-process PSS and worker count over time, to tell more memory per worker from workers overlapping differently at the peak. Use release bindings, and state the commit and build for every number.\n\nReport as soon as real or not real is known, before any bisecting: write an interim result file (results/t977-a<attempts>.json on the board branch) and send the coordinator (board.json's dispatcher) a one-line message.\n\nIf it isn't real, land with \"finding\": \"negative\" and the figures. If it is real, find the commit in b90a068..57f33da and propose a fix without landing it. Cheap suspects to check first (heap and free-on-close changes such as 42e2450, 980d1ac, 260a876, 5db65ca): these are suspects, not findings.",
  "model": null,
  "effort": "high",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydYZTVjzjBCaQsF1tbT",
  "attempts": 1,
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r23 pass 117: added from t946's partial element-web PSS figures; v0.0.15 waits for its real-or-not answer"
 }

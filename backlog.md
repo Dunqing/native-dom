@@ -765,3 +765,8 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - Research: research/t972-probe on wip/perf-2-t972-data (proposed-fixes.diff, the one-line fixes for C4, C5 and C7, untested beyond the repros; min/; final_classes.json).
 - t971's data: wip/perf-2-t971-data 29e1623 (research/t971-probe). Its known gaps: `known_gaps` in results/t971-a1.json.
 - Every fix needs an independent review.
+
+## After the v0.0.15 release (proposals for the user, not started)
+
+- State the minimum Rust version: `rust-version = "1.96"` and a CONTRIBUTING setup line (the user's rustc 1.91 failed `pnpm release`; stylo_taffy needs 1.96).
+- Have CI run native-core `notices:check`. Only the release gate (`release:unified:check`) runs it today; ci.yml and native-core.yml don't (checked at 8d91280b).
