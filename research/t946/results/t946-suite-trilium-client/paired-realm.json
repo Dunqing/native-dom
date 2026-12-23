@@ -1,0 +1,193 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 3,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "rounds": 3,
+      "medianMs": {
+        "base": 84836.214046,
+        "head": 85533.074228,
+        "aa": 84719.96140700001
+      },
+      "ratio": {
+        "median": 0.9996761262421703,
+        "min": 0.9873259625492365,
+        "max": 1.0111200601431931
+      },
+      "aa": {
+        "median": 0.9904935859217158,
+        "min": 0.9890506591004922,
+        "max": 1.0097247532284652
+      },
+      "verdict": "failed",
+      "memory": {
+        "ratio": {
+          "median": 1.017880721830986,
+          "min": 0.978734466801851,
+          "max": 1.0566425792106726
+        },
+        "aa": {
+          "median": 0.948310667233319,
+          "min": 0.9169866905150191,
+          "max": 0.9615155937516892
+        },
+        "verdict": "failed",
+        "medianMB": {
+          "base": 1817.6,
+          "head": 1882.4,
+          "aa": 1778.9
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 89731.202986,
+      "peakPssMB": 2381.4,
+      "anonHugePagesAtPeakPssMB": 112,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 89478.036335,
+      "peakPssMB": 2474,
+      "anonHugePagesAtPeakPssMB": 132,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 89239.806073,
+      "peakPssMB": 2467.4,
+      "anonHugePagesAtPeakPssMB": 70,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 84719.96140700001,
+      "peakPssMB": 1778.9,
+      "anonHugePagesAtPeakPssMB": 38,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 85560.785121,
+      "peakPssMB": 1817.6,
+      "anonHugePagesAtPeakPssMB": 38,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 85533.074228,
+      "peakPssMB": 1850.1,
+      "anonHugePagesAtPeakPssMB": 38,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 84823.90966,
+      "peakPssMB": 1923.3,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 85767.156637,
+      "peakPssMB": 1882.4,
+      "anonHugePagesAtPeakPssMB": 44,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 84828.062801,
+      "peakPssMB": 1785.1,
+      "anonHugePagesAtPeakPssMB": 38,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 83760.996692,
+      "peakPssMB": 1900.9,
+      "anonHugePagesAtPeakPssMB": 44,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 84575.551715,
+      "peakPssMB": 1743.1,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 10492
+    },
+    {
+      "suite": "trilium-client",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 84836.214046,
+      "peakPssMB": 1799,
+      "anonHugePagesAtPeakPssMB": 38,
+      "passed": 10492
+    }
+  ]
+}

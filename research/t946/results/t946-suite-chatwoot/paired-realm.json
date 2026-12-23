@@ -1,0 +1,241 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 3,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "rounds": 3,
+      "medianMs": {
+        "base": 63787.500734,
+        "head": 63416.285016999995,
+        "aa": 62364.795779
+      },
+      "ratio": {
+        "median": 0.9941804317032578,
+        "min": 0.9929664165052743,
+        "max": 1.0141623557485493
+      },
+      "aa": {
+        "median": 1.0039184424931031,
+        "min": 0.9783177333836104,
+        "max": 1.0452899509050408
+      },
+      "verdict": "failed",
+      "memory": {
+        "ratio": {
+          "median": 1.0138575402865992,
+          "min": 1.0080517003919907,
+          "max": 1.041473573062709
+        },
+        "aa": {
+          "median": 0.9486927258607301,
+          "min": 0.9147136100893326,
+          "max": 1.0567196124816942
+        },
+        "verdict": "failed",
+        "medianMB": {
+          "base": 1887.8,
+          "head": 1903,
+          "aa": 1832.4
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 74584.89830999999,
+      "peakPssMB": 2596.9,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 73596.91568399999,
+      "peakPssMB": 2818.1,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 70552.37829600001,
+      "peakPssMB": 2809.7,
+      "anonHugePagesAtPeakPssMB": 14,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 60775.143025,
+      "peakPssMB": 1832.4,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 59692.541623,
+      "peakPssMB": 1905.1,
+      "anonHugePagesAtPeakPssMB": 16,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 60537.928633,
+      "peakPssMB": 1931.5,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 64198.520333,
+      "peakPssMB": 1704.7,
+      "anonHugePagesAtPeakPssMB": 16,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 63746.97468,
+      "peakPssMB": 1775.4,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 62364.795779,
+      "peakPssMB": 1876.1,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 63416.285016999995,
+      "peakPssMB": 1903,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 66288.405452,
+      "peakPssMB": 1740.7,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    },
+    {
+      "suite": "chatwoot",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 63787.500734,
+      "peakPssMB": 1887.8,
+      "anonHugePagesAtPeakPssMB": 14,
+      "passed": 5568,
+      "acceptedFailures": [
+        "app/javascript/portal/specs/portal.spec.js > InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js > loadScript > should not load a script if document is not available"
+      ]
+    }
+  ]
+}

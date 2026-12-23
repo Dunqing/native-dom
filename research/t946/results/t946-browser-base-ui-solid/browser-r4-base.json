@@ -1,0 +1,51 @@
+{
+  "nativeBinding": {
+    "path": "/home/runner/t946/inst-base/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19357680,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/runner/work/_temp/packed/packed-base"
+  },
+  "checkouts": {
+    "base-ui-solid": {
+      "dir": "base-ui-solid",
+      "commit": "7110af2ca04074ad4c8339e49ce46c89a78260b8",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "base-ui-solid": {
+      "excludedFiles": 0,
+      "nativeDom": 4
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "base-ui-solid",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 135268.435271,
+      "peakPssMB": 2306.2,
+      "peakProcessPssMB": 648.9,
+      "anonHugePagesAtPeakPssMB": 334,
+      "pssSamples": 270,
+      "tests": {
+        "passed": 10166,
+        "failed": 0,
+        "skipped": 478,
+        "todo": 0,
+        "total": 10644
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/runner/t946/monitor/tmp/browser-mode/base-ui-solid-native-dom-1.log"
+    }
+  ]
+}

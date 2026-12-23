@@ -1,0 +1,244 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 4,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "rounds": 4,
+      "medianMs": {
+        "base": 144855.909011,
+        "head": 143198.439139,
+        "aa": 144346.603602
+      },
+      "ratio": {
+        "median": 0.9826046855323863,
+        "min": 0.9729703130336307,
+        "max": 1.0117124651013336
+      },
+      "aa": {
+        "median": 1.0118160433646013,
+        "min": 0.9855225663348013,
+        "max": 1.0306271956032935
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 0.9477269456501892,
+          "min": 0.929186775517568,
+          "max": 0.9866628286317405
+        },
+        "aa": {
+          "median": 0.9906138161658224,
+          "min": 0.982068832546033,
+          "max": 1.0186715938928328
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 2183.25,
+          "head": 2061.6499999999996,
+          "aa": 2042.3000000000002
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 147909.22738499998,
+      "peakPssMB": 2118.7,
+      "anonHugePagesAtPeakPssMB": 32,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 147275.05879299997,
+      "peakPssMB": 2083.7,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 151013.125715,
+      "peakPssMB": 2247.9,
+      "anonHugePagesAtPeakPssMB": 28,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 144277.466594,
+      "peakPssMB": 2095,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 144702.099971,
+      "peakPssMB": 2084.4,
+      "anonHugePagesAtPeakPssMB": 30,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 146396.918267,
+      "peakPssMB": 2056.6,
+      "anonHugePagesAtPeakPssMB": 36,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 147577.56070700003,
+      "peakPssMB": 2163.3,
+      "anonHugePagesAtPeakPssMB": 30,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 144251.029197,
+      "peakPssMB": 2074.6,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 144259.888152,
+      "peakPssMB": 2037.4,
+      "anonHugePagesAtPeakPssMB": 36,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 141090.150765,
+      "peakPssMB": 2063.2,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 144415.74061,
+      "peakPssMB": 2045.2,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 145009.718051,
+      "peakPssMB": 2203.2,
+      "anonHugePagesAtPeakPssMB": 36,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 146499.37780500003,
+      "peakPssMB": 2039.4,
+      "anonHugePagesAtPeakPssMB": 32,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 143908.69107799997,
+      "peakPssMB": 2217.1,
+      "anonHugePagesAtPeakPssMB": 28,
+      "passed": 14839
+    },
+    {
+      "suite": "mantine",
+      "pool": "project",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[14839,17275,2436,0,null,null]",
+      "wallMs": 142145.849081,
+      "peakPssMB": 2060.1,
+      "anonHugePagesAtPeakPssMB": 34,
+      "passed": 14839
+    }
+  ]
+}
