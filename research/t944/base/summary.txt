@@ -1,1 +1,2 @@
 tanstack-react-query vmThreads exit=0 6s
+tanstack-react-query vmForks exit=0 6s
