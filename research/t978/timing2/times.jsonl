@@ -8,3 +8,8 @@
 {"label": "r2-s4-native-dom-realm", "exit": 1, "wall_s": 185.19, "cpu_s": 532.69, "peak_tree_rss_mb": 2032, "max_single_rss_mb": 839, "time": "2026-12-23T19:44:46Z"}
 {"label": "r2-s5-native-dom-vmThreads", "exit": 1, "wall_s": 113.6, "cpu_s": 321.09, "peak_tree_rss_mb": 2367, "max_single_rss_mb": 2285, "time": "2026-12-23T19:46:40Z"}
 {"label": "r2-s1-happy-dom-threads", "exit": 0, "wall_s": 192.56, "cpu_s": 583.19, "peak_tree_rss_mb": 1516, "max_single_rss_mb": 1450, "time": "2026-12-23T19:49:52Z"}
+{"label": "r3-s3-native-dom-threads", "exit": 1, "wall_s": 158.5, "cpu_s": 448.85, "peak_tree_rss_mb": 1937, "max_single_rss_mb": 1857, "time": "2026-12-23T19:52:35Z"}
+{"label": "r3-s4-native-dom-realm", "exit": 1, "wall_s": 171.04, "cpu_s": 486.35, "peak_tree_rss_mb": 2038, "max_single_rss_mb": 861, "time": "2026-12-23T19:55:26Z"}
+{"label": "r3-s5-native-dom-vmThreads", "exit": 1, "wall_s": 105.57, "cpu_s": 290.89, "peak_tree_rss_mb": 2248, "max_single_rss_mb": 2166, "time": "2026-12-23T19:57:12Z"}
+{"label": "r3-s1-happy-dom-threads", "exit": 0, "wall_s": 175.49, "cpu_s": 529.86, "peak_tree_rss_mb": 1594, "max_single_rss_mb": 1515, "time": "2026-12-23T20:00:07Z"}
+{"label": "r3-s2-happy-dom-threads", "exit": 0, "wall_s": 177.31, "cpu_s": 536.12, "peak_tree_rss_mb": 1508, "max_single_rss_mb": 1428, "time": "2026-12-23T20:03:05Z"}
