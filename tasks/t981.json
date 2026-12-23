@@ -13,7 +13,7 @@
  "brief": "Small fresh review, only of the diff ddbdaa97..3f88222c on main: the window's FormData methods run Node's method (callHost, packages/runtime/src/platform/form-data.ts) on an object without the window's entries. Context: results/t979-a1.json, results/t980-a1.json, docs/design/environments.md 'One FormData'. t979 itself is settled; its known gaps and t980's are out of scope. Run /code-review medium on that diff and check: no infinite recursion or wrong error for an object that is neither (including a FormData subclass instance, one made before the link, and Object.create(FormData.prototype)); no change in behavior or allocations for ordinary window FormData objects; argument counts and return values as Chromium's; realmPool, a Vitest VM pool and Jest on Node 24 at least. Realm tests load packages/runtime/dist/index.script.js, so build @native-dom/runtime first. Confirm CI and WPT on 3f88222c. Fix only a must-fix finding; list minor ones as known gaps. This is the second review round: if a must-fix remains, stop and report it blocked for the user.",
  "model": null,
  "effort": "medium",
- "status": "running",
+ "status": "landed",
  "session": "session_018ogydYD9MrkU5kq3ZvfvF6",
  "attempts": 1,
  "wip_branch": "wip/perf-2-t981",
