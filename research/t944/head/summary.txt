@@ -25,3 +25,4 @@ tiptap vmThreads exit=0 25s
 tiptap vmForks exit=0 21s
 svelte vmThreads exit=0 55s
 svelte vmForks exit=0 38s
+tldraw-editor vmThreads exit=0 9s
