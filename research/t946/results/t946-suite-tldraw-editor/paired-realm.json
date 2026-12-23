@@ -1,0 +1,283 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "rounds": 5,
+      "medianMs": {
+        "base": 6134.467806,
+        "head": 6208.51479,
+        "aa": 6203.611131
+      },
+      "ratio": {
+        "median": 1.0089456734855347,
+        "min": 0.9854020941419137,
+        "max": 1.0149504380363603
+      },
+      "aa": {
+        "median": 1.0023049902003585,
+        "min": 0.9940116518697425,
+        "max": 1.0274679790833172
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 0.9562372626836856,
+          "min": 0.9042357274401472,
+          "max": 1.0452200636593127
+        },
+        "aa": {
+          "median": 1.022196385160131,
+          "min": 0.989280737485261,
+          "max": 1.115582383188017
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 946,
+          "head": 932.9,
+          "aa": 967.1
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 7133.865076,
+      "peakPssMB": 1088,
+      "anonHugePagesAtPeakPssMB": 148,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 7260.455197,
+      "peakPssMB": 1133.4,
+      "anonHugePagesAtPeakPssMB": 120,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 7375.082565,
+      "peakPssMB": 1184.8,
+      "anonHugePagesAtPeakPssMB": 160,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6203.611131,
+      "peakPssMB": 922.9,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6134.467806,
+      "peakPssMB": 1031.7,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6189.344752,
+      "peakPssMB": 932.9,
+      "anonHugePagesAtPeakPssMB": 42,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6124.800467,
+      "peakPssMB": 911.1,
+      "anonHugePagesAtPeakPssMB": 46,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6208.51479,
+      "peakPssMB": 952.3,
+      "anonHugePagesAtPeakPssMB": 50,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6310.583654999999,
+      "peakPssMB": 972.4,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6188.76812,
+      "peakPssMB": 894.6,
+      "anonHugePagesAtPeakPssMB": 46,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6151.707622000001,
+      "peakPssMB": 998,
+      "anonHugePagesAtPeakPssMB": 48,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6280.449531,
+      "peakPssMB": 946,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6189.377819,
+      "peakPssMB": 967.1,
+      "anonHugePagesAtPeakPssMB": 42,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6120.78755,
+      "peakPssMB": 962.5,
+      "anonHugePagesAtPeakPssMB": 52,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6212.296005,
+      "peakPssMB": 946.1,
+      "anonHugePagesAtPeakPssMB": 44,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6207.522540000001,
+      "peakPssMB": 932.3,
+      "anonHugePagesAtPeakPssMB": 50,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6208.741913000001,
+      "peakPssMB": 891.5,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1185
+    },
+    {
+      "suite": "tldraw-editor",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[1185,1289,104,0,\"8a345e4dc1fc2fd0b712278ada58ca0b55cd00bcf7d86bd189837cfc8a877cde\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6379.283506,
+      "peakPssMB": 965,
+      "anonHugePagesAtPeakPssMB": 40,
+      "passed": 1185
+    }
+  ]
+}

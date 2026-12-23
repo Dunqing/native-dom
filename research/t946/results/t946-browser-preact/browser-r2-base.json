@@ -1,0 +1,51 @@
+{
+  "nativeBinding": {
+    "path": "/home/runner/t946/inst-base/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19357680,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/runner/work/_temp/packed/packed-base"
+  },
+  "checkouts": {
+    "preact": {
+      "dir": "preact",
+      "commit": "05d9e9bfbf89fd0e9d2121f7b8eb92982fcc1295",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "preact": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "preact",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 9943.689864999998,
+      "peakPssMB": 682.9,
+      "peakProcessPssMB": 682.9,
+      "anonHugePagesAtPeakPssMB": 140,
+      "pssSamples": 20,
+      "tests": {
+        "passed": 1486,
+        "failed": 0,
+        "skipped": 11,
+        "todo": 0,
+        "total": 1497
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/runner/t946/monitor/tmp/browser-mode/preact-native-dom-1.log"
+    }
+  ]
+}

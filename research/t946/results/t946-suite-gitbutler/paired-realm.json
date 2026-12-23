@@ -1,0 +1,283 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "rounds": 5,
+      "medianMs": {
+        "base": 5790.139491,
+        "head": 5843.127023999999,
+        "aa": 5875.795998
+      },
+      "ratio": {
+        "median": 0.9960045955870075,
+        "min": 0.9841329629203575,
+        "max": 1.023314164148295
+      },
+      "aa": {
+        "median": 1.0058050803723209,
+        "min": 0.9838300825805888,
+        "max": 1.0334727697712163
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 0.9692821728820866,
+          "min": 0.9330406147091108,
+          "max": 1.0264270613107822
+        },
+        "aa": {
+          "median": 1.043254376930999,
+          "min": 1.012966476913346,
+          "max": 1.1205381963749583
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 946,
+          "head": 948.6,
+          "aa": 1007.7
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6497.230375,
+      "peakPssMB": 1007.3,
+      "anonHugePagesAtPeakPssMB": 4,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6495.681461,
+      "peakPssMB": 1063.8,
+      "anonHugePagesAtPeakPssMB": 6,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 6655.853892,
+      "peakPssMB": 1043.5,
+      "anonHugePagesAtPeakPssMB": 4,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5796.696580999999,
+      "peakPssMB": 1013,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5757.732516,
+      "peakPssMB": 946,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5891.969237,
+      "peakPssMB": 971,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5866.566328999999,
+      "peakPssMB": 935.3,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5843.127023999999,
+      "peakPssMB": 948.6,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5877.046845999999,
+      "peakPssMB": 960.9,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5868.211635,
+      "peakPssMB": 935,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5875.795998,
+      "peakPssMB": 1011.4,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5958.962168,
+      "peakPssMB": 1002.1,
+      "anonHugePagesAtPeakPssMB": 4,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5892.382422000001,
+      "peakPssMB": 1007.7,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5659.595453,
+      "peakPssMB": 927.8,
+      "anonHugePagesAtPeakPssMB": 4,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5701.536212999999,
+      "peakPssMB": 899.3,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5790.139491,
+      "peakPssMB": 1037,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5698.267133,
+      "peakPssMB": 968.4,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"native-dom-vm-forks\"]]",
+      "wallMs": 5833.0933860000005,
+      "peakPssMB": 981.3,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "rounds": 5,
+      "medianMs": {
+        "base": 10315.559605,
+        "head": 10454.589631,
+        "aa": 10408.873644000001
+      },
+      "ratio": {
+        "median": 1.0117138067760698,
+        "min": 0.9907528849299415,
+        "max": 1.0304016608234718
+      },
+      "aa": {
+        "median": 0.9928963685682026,
+        "min": 0.977477736657178,
+        "max": 1.0057399536855198
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 0.9914640038653568,
+          "min": 0.9789949911132655,
+          "max": 0.9971167707832773
+        },
+        "aa": {
+          "median": 1.0144182963208486,
+          "min": 0.9988755020080321,
+          "max": 1.0523066926575697
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 620.9,
+          "head": 615.6,
+          "aa": 625.9
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 12771.755041,
+      "peakPssMB": 698.5,
+      "anonHugePagesAtPeakPssMB": 6,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 11622.042734,
+      "peakPssMB": 686.1,
+      "anonHugePagesAtPeakPssMB": 8,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 11657.639833,
+      "peakPssMB": 697.1,
+      "anonHugePagesAtPeakPssMB": 14,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10340.458783,
+      "peakPssMB": 621.8,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10366.870021,
+      "peakPssMB": 624.3,
+      "anonHugePagesAtPeakPssMB": 8,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10578.715397,
+      "peakPssMB": 622.5,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10552.166731000001,
+      "peakPssMB": 620.9,
+      "anonHugePagesAtPeakPssMB": 6,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10454.589631,
+      "peakPssMB": 615.6,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10474.982397,
+      "peakPssMB": 647.8,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10560.222958,
+      "peakPssMB": 603.4,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10411.874691,
+      "peakPssMB": 612.1,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10248.647066,
+      "peakPssMB": 614.7,
+      "anonHugePagesAtPeakPssMB": 8,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10362.25778,
+      "peakPssMB": 625.9,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10315.559605,
+      "peakPssMB": 618.9,
+      "anonHugePagesAtPeakPssMB": 8,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10436.394077,
+      "peakPssMB": 605.9,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10274.335769000001,
+      "peakPssMB": 625.4,
+      "anonHugePagesAtPeakPssMB": 8,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10349.468176,
+      "peakPssMB": 622.6,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    },
+    {
+      "suite": "gitbutler",
+      "pool": "project",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[454,454,0,0,\"69bd3d3bbee5da25d6bf5a9355fff5deae1e675b66afc841d4ca381b1332dd6e\",[\"forks\"]]",
+      "wallMs": 10408.873644000001,
+      "peakPssMB": 625.9,
+      "anonHugePagesAtPeakPssMB": 2,
+      "passed": 454
+    }
+  ]
+}

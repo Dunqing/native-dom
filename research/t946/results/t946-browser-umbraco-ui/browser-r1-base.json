@@ -1,0 +1,51 @@
+{
+  "nativeBinding": {
+    "path": "/home/runner/t946/inst-base/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19357680,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/runner/work/_temp/packed/packed-base"
+  },
+  "checkouts": {
+    "umbraco-ui": {
+      "dir": "umbraco-ui",
+      "commit": "7aa90326ce6a8ca46b9035c9bc21f4fed3bf392d",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "umbraco-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "runs": [
+    {
+      "project": "umbraco-ui",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 8008.420639,
+      "peakPssMB": 904.4,
+      "peakProcessPssMB": 261.5,
+      "anonHugePagesAtPeakPssMB": 94,
+      "pssSamples": 16,
+      "tests": {
+        "passed": 1122,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1122
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/runner/t946/monitor/tmp/browser-mode/umbraco-ui-native-dom-1.log"
+    }
+  ]
+}

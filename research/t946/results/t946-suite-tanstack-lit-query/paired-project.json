@@ -1,0 +1,283 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "rounds": 5,
+      "medianMs": {
+        "base": 4060.349668,
+        "head": 4118.633874,
+        "aa": 4047.42043
+      },
+      "ratio": {
+        "median": 1.0119792774341,
+        "min": 1.0011145934967511,
+        "max": 1.0220542589486161
+      },
+      "aa": {
+        "median": 0.9814823651330746,
+        "min": 0.975119335407088,
+        "max": 0.9997109050923295
+      },
+      "verdict": "within noise",
+      "memory": {
+        "ratio": {
+          "median": 1.0034565674782088,
+          "min": 0.9761690647482013,
+          "max": 1.0099728014505893
+        },
+        "aa": {
+          "median": 0.9993999399939995,
+          "min": 0.9862357869539199,
+          "max": 1.013179571663921
+        },
+        "verdict": "within noise",
+        "medianMB": {
+          "base": 665.4,
+          "head": 667.7,
+          "aa": 662.9
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 8436.643478999998,
+      "peakPssMB": 1117.4,
+      "anonHugePagesAtPeakPssMB": 156,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4930.7245490000005,
+      "peakPssMB": 871.1,
+      "anonHugePagesAtPeakPssMB": 152,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4918.346475,
+      "peakPssMB": 892.5,
+      "anonHugePagesAtPeakPssMB": 172,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4046.6937930000004,
+      "peakPssMB": 676.5,
+      "anonHugePagesAtPeakPssMB": 96,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4074.2363860000005,
+      "peakPssMB": 665.4,
+      "anonHugePagesAtPeakPssMB": 90,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4123.042794,
+      "peakPssMB": 667.7,
+      "anonHugePagesAtPeakPssMB": 88,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4060.349668,
+      "peakPssMB": 667.2,
+      "anonHugePagesAtPeakPssMB": 90,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4149.897671,
+      "peakPssMB": 651.3,
+      "anonHugePagesAtPeakPssMB": 94,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4071.303033,
+      "peakPssMB": 658.2,
+      "anonHugePagesAtPeakPssMB": 86,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4113.664899,
+      "peakPssMB": 668.5,
+      "anonHugePagesAtPeakPssMB": 92,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4066.275362,
+      "peakPssMB": 662.9,
+      "anonHugePagesAtPeakPssMB": 92,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4067.9929970000003,
+      "peakPssMB": 665.2,
+      "anonHugePagesAtPeakPssMB": 88,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4016.159526,
+      "peakPssMB": 659.2,
+      "anonHugePagesAtPeakPssMB": 74,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4052.642099,
+      "peakPssMB": 661.8,
+      "anonHugePagesAtPeakPssMB": 84,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4118.633874,
+      "peakPssMB": 668.4,
+      "anonHugePagesAtPeakPssMB": 86,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4044.083348,
+      "peakPssMB": 671.4,
+      "anonHugePagesAtPeakPssMB": 90,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4048.590857,
+      "peakPssMB": 666.6,
+      "anonHugePagesAtPeakPssMB": 94,
+      "passed": 307
+    },
+    {
+      "suite": "tanstack-lit-query",
+      "pool": "project",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 0,
+      "workload": "[307,308,1,0,\"a7350e7fd6191da633b901a27ae6ece6b1af2f496e16a306e289ebbcd7e9dee0\",[\"forks\"]]",
+      "wallMs": 4047.42043,
+      "peakPssMB": 666.2,
+      "anonHugePagesAtPeakPssMB": 90,
+      "passed": 307
+    }
+  ]
+}
