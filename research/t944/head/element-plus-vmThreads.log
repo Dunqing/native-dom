@@ -1,0 +1,87 @@
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.6017350000038277,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":8.006561000001966,"captureHostCompatMs":0.1558279999953811,"installHostCompatMs":0.01756800000293879,"populateGlobalMs":2.4234119999964605,"installEventTargetMs":0.3211040000023786,"totalMs":11.757137000000512,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":6.584590999998909,"captureHostCompatMs":0.1542150000022957,"installHostCompatMs":0.017810999997891486,"populateGlobalMs":1.7623749999984284,"installEventTargetMs":0.3181509999994887,"totalMs":9.455761999997776,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.5773760000010952,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.5178220000016154,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":2.7344760000050883,"captureHostCompatMs":0.15394199999718694,"installHostCompatMs":0.01764499999990221,"populateGlobalMs":1.8312179999993532,"installEventTargetMs":0.2737810000035097,"totalMs":5.64108600000327,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":3.375924000007217,"captureHostCompatMs":0.12982500000362052,"installHostCompatMs":0.01869799999985844,"populateGlobalMs":1.8678530000033788,"installEventTargetMs":0.25784399999974994,"totalMs":9.758808999999019,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.6550849999985076,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":3.2147990000012214,"captureHostCompatMs":0.5718100000012782,"installHostCompatMs":0.03131099999882281,"populateGlobalMs":4.763655000002473,"installEventTargetMs":0.24468899999919813,"totalMs":9.611680000001797,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":1.5713560000003781,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":4.206908000000112,"captureHostCompatMs":0.11241900000459282,"installHostCompatMs":0.017723000004480127,"populateGlobalMs":2.42050599999493,"installEventTargetMs":0.3290950000009616,"totalMs":8.062811999996484,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7971509999988484,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":6.806436999999278,"captureHostCompatMs":0.12010700000246288,"installHostCompatMs":0.015558999999484513,"populateGlobalMs":6.198169999996026,"installEventTargetMs":0.4809460000033141,"totalMs":14.490201000000525,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.6068269999959739,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":3.236337000002095,"captureHostCompatMs":0.16555399999924703,"installHostCompatMs":0.01995300000271527,"populateGlobalMs":2.048255000001518,"installEventTargetMs":0.31848799999715993,"totalMs":6.510351000004448,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7082640000007814,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.9153470000019297,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":3.061922000000777,"captureHostCompatMs":0.10998000000108732,"installHostCompatMs":0.014951999997720122,"populateGlobalMs":1.7348630000051344,"installEventTargetMs":0.25310600000375416,"totalMs":6.1531229999964125,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7299149999962538,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":4.189290999995137,"captureHostCompatMs":0.14350699999340577,"installHostCompatMs":0.01686399999744026,"populateGlobalMs":5.156526000006124,"installEventTargetMs":0.35184299999673385,"totalMs":10.58370499999728,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":10.525551999999152,"captureHostCompatMs":0.11737400000129128,"installHostCompatMs":0.019112000001769047,"populateGlobalMs":5.588522000005469,"installEventTargetMs":20.88716199999908,"totalMs":38.15884399999777,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.570994999994582,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7420190000048024,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":3.6429639999987558,"captureHostCompatMs":0.09124200000223937,"installHostCompatMs":0.016572000000451226,"populateGlobalMs":1.758295999999973,"installEventTargetMs":0.26282500000525033,"totalMs":6.511083999997936,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":4.342852000001585,"captureHostCompatMs":0.15841999999975087,"installHostCompatMs":0.019691999994392972,"populateGlobalMs":2.9135779999996885,"installEventTargetMs":0.417805999997654,"totalMs":9.565152999995917,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7837559999970836,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":2.8817479999997886,"captureHostCompatMs":0.12459800000215182,"installHostCompatMs":0.016509000000951346,"populateGlobalMs":2.1856950000001234,"installEventTargetMs":0.25850999999966007,"totalMs":6.130213999997068,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.5220499999995809,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7381200000017998,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":2.8369820000007167,"captureHostCompatMs":0.1254149999949732,"installHostCompatMs":0.01633600000059232,"populateGlobalMs":1.8523470000000088,"installEventTargetMs":0.23775900000327965,"totalMs":5.722298999993654,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.5988770000039949,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":4.001355000000331,"captureHostCompatMs":0.1420810000054189,"installHostCompatMs":0.02120199999626493,"populateGlobalMs":1.8226439999998547,"installEventTargetMs":0.30325299999822164,"totalMs":16.90653200000088,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":2.9062970000013593,"captureHostCompatMs":0.14489699999830918,"installHostCompatMs":0.014160999999148771,"populateGlobalMs":1.602113000000827,"installEventTargetMs":0.2661900000020978,"totalMs":5.588047999997798,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.6684460000033141,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.5518430000010994,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"setup","pid":14364,"createWindowMs":7.408149999995658,"captureHostCompatMs":0.14603500000521308,"installHostCompatMs":0.019964999999501742,"populateGlobalMs":2.5739229999962845,"installEventTargetMs":0.34941499999695225,"totalMs":11.55692899999849,"hostCompatKeys":25,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.6800999999977648,"globalKeys":613}
+[native-dom:vitest-profile] {"phase":"teardown","pid":14364,"totalMs":0.7081879999968805,"globalKeys":613}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| docs/.vitepress/build/__tests__/crowdin-generate.test.ts > Crowdin locale generation > reports malformed translations instead of falling back
+AssertionError: expected SyntaxError: Expected property name or '}… to be an instance of SyntaxError
+ ❯ docs/.vitepress/build/__tests__/crowdin-generate.test.ts:81:54
+     79|     await vi.waitFor(() => expect(errorAndExit).toHaveBeenCalledOnce())
+     80|
+     81|     expect(vi.mocked(errorAndExit).mock.calls[0][0]).toBeInstanceOf(Sy…
+       |                                                      ^
+     82|     expect(consola.success).not.toHaveBeenCalled()
+     83|     expect(consola.warn).not.toHaveBeenCalled()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |unit| packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications
+AssertionError: expected [ '16px', '32px', '148px', '264px' ] to deeply equal [ '16px', '132px', '248px', '364px' ]
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  [[22m
+[2m    "16px",[22m
+[32m-   "132px",[39m
+[32m-   "248px",[39m
+[32m-   "364px",[39m
+[31m+   "32px",[39m
+[31m+   "148px",[39m
+[31m+   "264px",[39m
+[2m  ][22m
+
+ ❯ packages/components/notification/__tests__/notify.test.tsx:125:26
+    123|     const getOffsets = () => notificationEls.map((el) => el?.style.top…
+    124|
+    125|     expect(getOffsets()).toEqual(
+       |                          ^
+    126|       Array.from({ length: 4 }).map(
+    127|         (_, i) => `${(i + 1) * GAP_SIZE + i * height}px`
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+
+1 unexpected failing tests:
+  docs/.vitepress/build/__tests__/crowdin-generate.test.ts > Crowdin locale generation > reports malformed translations instead of falling back
+
+1 accepted known failures, not counted:
+  packages/components/notification/__tests__/notify.test.tsx > Notification on command > it should update offsets notifications
+full output: /home/user/monitor-native-dom/tmp/realworld/element-plus-native-dom-1.log
