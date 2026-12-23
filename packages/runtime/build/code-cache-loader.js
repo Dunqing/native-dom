@@ -26,10 +26,10 @@ const { dirname, join, sep } = process.getBuiltinModule("node:path");
 const { fileURLToPath, pathToFileURL } = process.getBuiltinModule("node:url");
 const { Script } = process.getBuiltinModule("node:vm");
 
-const magic = "native-dom code cache 3\n";
-const digestLength = 64;
-// The cache is about 1 MB. A larger file than this is bad data, rewritten without being read: one
-// over 4 GiB doesn't fit a WebAssembly memory, and the digest catches every 2-bit error below it.
+const magic = "native-dom code cache 4\n";
+const digestLength = 8;
+// The cache is about 1 MB. A larger file than this is bad data, rewritten without being read: the
+// CRC-32 digest catches every 2-bit error in files under 512 MiB.
 const maxCacheSize = 2 ** 28;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
@@ -96,14 +96,7 @@ function codeCacheEnabled(hazard) {
     const [major, minor] = process.versions.v8.split(".").map(Number);
     if (major < 13 || (major === 13 && minor < 7)) return false;
   }
-  // The digest needs WebAssembly: --jitless and --no-expose-wasm remove it, and an embedder can
-  // refuse to compile it (a vm context's codeGeneration.wasm). Then neither read nor write a cache.
-  try {
-    digestModule ??= new WebAssembly.Module(Buffer.from(digestWasm, "base64"));
-    return true;
-  } catch {
-    return false;
-  }
+  return true;
 }
 
 /** Cache directories, most preferred first. */
@@ -146,23 +139,21 @@ function findCache(directory, hash) {
     } catch {
       continue;
     }
-    let memory;
+    let file;
     let size;
     try {
-      // Read straight into the digest's memory, which V8 then reads the data from.
       size = fstatSync(fd).size;
       if (size > maxCacheSize) {
         bad = true;
         continue;
       }
-      memory = digestMemory(size);
-      const file = new Uint8Array(memory.buffer, 0, size);
+      file = Buffer.allocUnsafe(size);
       for (let read = 0, n; read < size; read += n) {
         n = readSync(fd, file, read, size - read, read);
         if (n === 0) size = read;
       }
     } catch (error) {
-      // No address space for the memory: compile without a cache this time.
+      // No memory for the buffer: compile without a cache this time.
       if (error instanceof RangeError) return;
       bad = true;
       continue;
@@ -170,17 +161,10 @@ function findCache(directory, hash) {
       closeSync(fd);
     }
     const dataStart = header.length + digestLength + 1;
-    const file = Buffer.from(memory.buffer, 0, size);
     if (size > dataStart && file.subarray(0, header.length).equals(header)) {
-      let expected;
-      try {
-        expected = digestOf(memory, dataStart, size - dataStart);
-      } catch {
-        // The embedder can refuse to compile WebAssembly (a vm context's codeGeneration.wasm).
-        return;
-      }
-      if (file.toString("latin1", header.length, dataStart - 1) === expected) {
-        return { directories, key, header, data: file.subarray(dataStart) };
+      const data = file.subarray(dataStart, size);
+      if (file.toString("latin1", header.length, dataStart - 1) === digestOf(data)) {
+        return { directories, key, header, data };
       }
     }
     bad = true;
@@ -188,53 +172,17 @@ function findCache(directory, hash) {
   return { directories, key, header, data: undefined, bad };
 }
 
-// The data's digest runs in WebAssembly, which V8 has built in, so no module loads for it. With
-// node:zlib's CRC-32, loading node:zlib and checking the 1.1 MB cache took 3.2 ms per test file in
-// Vitest's workers; with this module, 2.3 ms (t873: medians of 96 loads each, Node 22.24, 8 files
-// on 4 vCPUs). node:crypto cost 1.6 ms more than node:zlib.
-// The module is this text format, assembled:
-//
-//   (module (import "m" "m" (memory 0))
-//     (func (export "h") (param $p i32) (param $end i32) (param $length i32)
-//       (local $a i64) (local $b i64) (local $c i64) (local $d i64)
-//       (local.set $a (i64.xor (i64.extend_i32_u (local.get $length)) (i64.const 0x243f6a8885a308d3)))
-//       (local.set $b (i64.const 0x13198a2e03707344))
-//       (local.set $c (i64.const 0xa4093822299f31d0))
-//       (local.set $d (i64.const 0x082efa98ec4e6c89))
-//       (loop $step
-//         (local.set $a (i64.xor (local.get $a) (i64.load offset=0 align=1 (local.get $p))))
-//         (local.set $a (i64.xor (local.get $a) (i64.shl (local.get $a) (i64.const 13))))
-//         (local.set $a (i64.xor (local.get $a) (i64.shr_u (local.get $a) (i64.const 7))))
-//         (local.set $a (i64.xor (local.get $a) (i64.shl (local.get $a) (i64.const 17))))
-//         ;; $b, $c and $d likewise at offsets 8, 16 and 24
-//         (br_if $step (i32.lt_u (local.tee $p (i32.add (local.get $p) (i32.const 32)))
-//           (local.get $end))))
-//       (i64.store offset=0 align=1 (local.get $end) (local.get $a))
-//       ;; $b, $c and $d at offsets 8, 16 and 24
-//     ))
-//
-// Each step xors a word into its lane and applies xorshift64 (13, 7, 17), an invertible linear map
-// whose powers M^1 to M^(2^24) take no one-bit value to a one-bit value (t874 checked them all). So
-// a change confined to one 8-byte word always changes the digest, and so does any 2-bit error in a
-// file under 512 MiB, as with the CRC-32 it replaced. Multiply lanes, `(a ^ word) * odd`, missed
-// 2-bit errors: a flipped top bit stays the top bit through the multiply, and the lane's next word
-// cancels it (t874: 6 of 16,384 same-lane bit pairs). Reading and checking 1.1 MB in a fresh process
-// took 1.71 ms with xorshift and 1.56 ms with multiply lanes, of which the digest took 0.55 and
-// 0.40 ms (t889: medians of 60 interleaved runs, an A/A pair within 0.02 ms, Node 22.24, 4 vCPUs).
-const digestWasm =
-  "AGFzbQEAAAABBwFgA39/fwACCAEBbQFtAgAAAwIBAAcFAQFoAAAK7wEB7AEBBH4gAq1C05GMrYjR2p8khSEDQsTmwZvgxeKMEyEEQtDj/MyihM6EpH8hBUKJ2bnijtO+lwghBgNAIAMgACkAAIUiAyADQg2GhSIDIANCB4iFIgMgA0IRhoUhAyAEIAApAAiFIgQgBEINhoUiBCAEQgeIhSIEIARCEYaFIQQgBSAAKQAQhSIFIAVCDYaFIgUgBUIHiIUiBSAFQhGGhSEFIAYgACkAGIUiBiAGQg2GhSIGIAZCB4iFIgYgBkIRhoUhBiAAQSBqIgAgAUkNAAsgASADNwAAIAEgBDcACCABIAU3ABAgASAGNwAYCw==";
-let digestModule;
+// The data's digest is node:zlib's CRC-32, which catches any change within 32 bits and any 2-bit
+// error in files under 512 MiB. It costs about 0.9 ms more per process than the 280-byte
+// WebAssembly digest it replaced (t873), mostly to load node:zlib, but any WebAssembly memory a
+// process keeps slowed the rest of it on GitHub's ubuntu-latest runners (Linux 7.0, Azure): about
+// 14 ms per bare process, compiling 1 MB of script 17% slower, and TipTap's forks pool 19% slower
+// in wall time; not on a Firecracker VM (Linux 6.18). docs/design/performance.md, "Code caching".
+let crc32;
 
-/** Zeroed memory for `size` bytes, the zero padding to a 32-byte step and the 32-byte digest. */
-function digestMemory(size) {
-  return new WebAssembly.Memory({ initial: Math.ceil((size + 64) / 65536) });
-}
-
-function digestOf(memory, start, length) {
-  const { h } = new WebAssembly.Instance(digestModule, { m: { m: memory } }).exports;
-  const end = start + Math.max(32, (length + 31) & ~31);
-  h(start, end, length);
-  return Buffer.from(memory.buffer, end, 32).toString("hex");
+function digestOf(data) {
+  crc32 ??= process.getBuiltinModule("node:zlib").crc32;
+  return (crc32(data) >>> 0).toString(16).padStart(digestLength, "0");
 }
 
 /** FNV-1a over the UTF-16 code units, for the file name only. */
@@ -354,9 +302,7 @@ function writeCache(script, cache) {
     // A temporary file renamed into place: concurrent workers read a whole file or none.
     const temporary = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`;
     try {
-      const memory = digestMemory(data.length);
-      new Uint8Array(memory.buffer).set(data);
-      const digest = Buffer.from(`${digestOf(memory, 0, data.length)}\n`, "latin1");
+      const digest = Buffer.from(`${digestOf(data)}\n`, "latin1");
       writeFileSync(temporary, Buffer.concat([cache.header, digest, data]), { mode: 0o600 });
       renameSync(temporary, file);
       return;
