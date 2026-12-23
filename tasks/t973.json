@@ -14,7 +14,7 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r22 pass 103: from t954 CodSpeed result; measurement only; r22 pass 104: not slower (research e632954), the CodSpeed drop is the runner",
  "finding": "negative"
 }
