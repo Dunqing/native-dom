@@ -12,7 +12,7 @@
  "model": null,
  "effort": "high",
  "status": "running",
- "session": null,
+ "session": "session_018ogydaP4UUjk9rGBcgi7SG",
  "attempts": 1,
  "wip_branch": "wip/perf-2-t979",
  "approval": null,
