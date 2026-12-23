@@ -1,0 +1,21 @@
+{
+ "id": "t979",
+ "title": "Realm formData() results pass instanceof FormData",
+ "depends_on": [],
+ "files": [
+  "packages/runtime/src/platform/form-data.ts",
+  "packages/runtime/src/platform/form-data.test.ts",
+  "docs/design/environments.md",
+  "tests for realmPool in packages/vitest if one is needed"
+ ],
+ "brief": "Goal: under realmPool(), `await new Request(url, { method: 'POST', body: fd }).formData()` and `await new Response(fd).formData()` return undici's FormData, which fails `instanceof FormData` in the realm; Chromium 159 gives true for both. oRPC's deserializer drops the form because of it (2 Dify tests, found in t978). Fix it, land it on main (8d91280b when this was written; released as v0.0.15), for v0.0.16. No release or version bump.\nRepro: research/t978/repro/vt/formdata-parse.spec.mjs on wip/perf-2-t978 (27d3037), run with vitest.realm.config.mjs and TEST_POOL=realm; Chromium side research/t978/repro/formdata-parse-chromium.js.\nRead docs/design/environments.md 'One Blob' and 'One FormData' first. Likely fix, to check rather than assume: a Symbol.hasInstance on the window's FormData that also accepts the host's FormData, as Blob and File do in platform/file.ts (a subclass keeps the ordinary check). It must not load undici at setup under forks/threads (Node's lazy globals, docs/design/performance.md), must not change how undici's own check treats the window's FormData, and must not add setup work per file beyond what is needed. The alternative is formData() returning the window's FormData; the docs give reasons against wrapping Response for Blob, so prefer the smaller change and record the decision and reason in environments.md.\nCheck: realmPool, Vitest's VM pools, forks/threads and Jest (t978 didn't check VM pools and Jest); Node 24 at least, and Node 22 and 26 if the container has them or gets them cheaply (undici 6, 7 and 8 differ); an unrelated object and a FormData subclass still answer as in Chromium; a returned FormData can be passed back as a body and into the window's fetch.\nDone: a regression test that fails before the fix and passes after, the gate from AGENTS.md for the changed packages, landed on main, the workspace CI run named in the result. No WPT full manifest and no real-world suites unless the change reaches further than instanceof. Out of scope: the FormData-in-Node-Request gap under forks/threads, and DragEvent.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": "wip/perf-2-t979",
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}

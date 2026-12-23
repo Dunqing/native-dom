@@ -1473,3 +1473,7 @@ User's words since pass 122.
 - "Publish drafted notes": approved for the packages-v0.0.15 release body. Editing a release returned 403 for this session type; the user has the command to run themselves.
 - "Test in untested large project that" (cut off), then "Is there a vitest one?": the coordinator picked Dify's web app (langgenius/dify) and starts the test (t978). The pick is the coordinator's, not the user's.
 - Later (recorded in r24 pass 125): the user asked "How we choose diff?" (read as Dify), was told the pick was r23's and why it fits, and answered "Good". Dify stays.
+
+## 2026-12-23 ~22:38 UTC (r24 pass 130): fix the realmPool FormData bug for v0.0.16
+
+The coordinator asked "realmPool FormData bug: should I start the fix for v0.0.16?" (and listed the other open items separately). User's words: "Yes". It covers only that fix (t979, reviewed by t980).

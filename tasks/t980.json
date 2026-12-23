@@ -1,0 +1,23 @@
+{
+ "id": "t980",
+ "title": "Review t979 (realm formData() instanceof)",
+ "depends_on": [
+  "t979"
+ ],
+ "files": [
+  "packages/runtime/src/platform/form-data.ts",
+  "packages/runtime/src/platform/form-data.test.ts",
+  "docs/design/environments.md",
+  "tests for realmPool in packages/vitest if one is needed"
+ ],
+ "brief": "Fresh review of t979's landed diff (SHAs in results/t979-a1.json): reproduce the bug on 8d91280b and confirm the fix under realmPool, a Vitest VM pool, forks and Jest; run /code-review on the diff; look for new problems, such as undici loaded at setup under forks/threads, changed instanceof answers for subclasses or unrelated objects, or objects that pass instanceof but break when used with the window's FormData methods, fetch or Request. Each finding comes back in the result as a fix to make; follow the worker brief on fixing small ones here.",
+ "model": null,
+ "effort": "high",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}
