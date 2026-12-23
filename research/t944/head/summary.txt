@@ -22,3 +22,4 @@ radix-ui vmForks exit=0 13s
 lexical vmThreads exit=0 132s
 lexical vmForks exit=0 127s
 tiptap vmThreads exit=0 25s
+tiptap vmForks exit=0 21s
