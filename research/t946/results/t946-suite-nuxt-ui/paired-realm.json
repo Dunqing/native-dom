@@ -1,0 +1,355 @@
+{
+  "base": "/home/runner/t946/inst-base",
+  "head": "/home/runner/t946/inst-head",
+  "rounds": 5,
+  "threshold": 10,
+  "summaries": [
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "rounds": 5,
+      "medianMs": {
+        "base": 47752.851698,
+        "head": 47841.418247999994,
+        "aa": 47955.253065
+      },
+      "ratio": {
+        "median": 0.9965128822346143,
+        "min": 0.9885973290884573,
+        "max": 1.0072976847963326
+      },
+      "aa": {
+        "median": 1.0027282205837573,
+        "min": 0.9838366562343923,
+        "max": 1.0217893737095385
+      },
+      "verdict": "failed",
+      "memory": {
+        "ratio": {
+          "median": 1.0087018388791593,
+          "min": 0.9165928627246679,
+          "max": 1.0635284093934714
+        },
+        "aa": {
+          "median": 0.9745729266505045,
+          "min": 0.9357061472519126,
+          "max": 1.1476639763555758
+        },
+        "verdict": "failed",
+        "medianMB": {
+          "base": 1877.9,
+          "head": 1828.9,
+          "aa": 1838.7
+        }
+      }
+    }
+  ],
+  "runs": [
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 51771.033762,
+      "peakPssMB": 2193.8,
+      "anonHugePagesAtPeakPssMB": 212,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 53062.401396,
+      "peakPssMB": 2222.6,
+      "anonHugePagesAtPeakPssMB": 228,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 0,
+      "warmup": true,
+      "exitCode": 1,
+      "wallMs": 52536.120823,
+      "peakPssMB": 2282,
+      "anonHugePagesAtPeakPssMB": 228,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 48883.852789,
+      "peakPssMB": 1728.6,
+      "anonHugePagesAtPeakPssMB": 154,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47494.816051,
+      "peakPssMB": 1895.5,
+      "anonHugePagesAtPeakPssMB": 170,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 1,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47841.418247999994,
+      "peakPssMB": 1773.7,
+      "anonHugePagesAtPeakPssMB": 154,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47370.257051,
+      "peakPssMB": 1877.9,
+      "anonHugePagesAtPeakPssMB": 160,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47418.259275,
+      "peakPssMB": 1997.2,
+      "anonHugePagesAtPeakPssMB": 158,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 2,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47547.626745999994,
+      "peakPssMB": 1942,
+      "anonHugePagesAtPeakPssMB": 164,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47208.341645,
+      "peakPssMB": 1843.1,
+      "anonHugePagesAtPeakPssMB": 166,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47976.548925,
+      "peakPssMB": 1724.6,
+      "anonHugePagesAtPeakPssMB": 158,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 3,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47752.851698,
+      "peakPssMB": 1827.2,
+      "anonHugePagesAtPeakPssMB": 166,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47458.720042,
+      "peakPssMB": 1838.7,
+      "anonHugePagesAtPeakPssMB": 158,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 48660.333935,
+      "peakPssMB": 1793.6,
+      "anonHugePagesAtPeakPssMB": 180,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 4,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 48238.414112,
+      "peakPssMB": 1828.9,
+      "anonHugePagesAtPeakPssMB": 152,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "base",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 48228.995209,
+      "peakPssMB": 1919.5,
+      "anonHugePagesAtPeakPssMB": 170,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "head",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 48060.815022999996,
+      "peakPssMB": 1759.4,
+      "anonHugePagesAtPeakPssMB": 160,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    },
+    {
+      "suite": "nuxt-ui",
+      "pool": "realm",
+      "variant": "aa",
+      "round": 5,
+      "warmup": false,
+      "exitCode": 1,
+      "wallMs": 47955.253065,
+      "peakPssMB": 2019.2,
+      "anonHugePagesAtPeakPssMB": 162,
+      "passed": 3273,
+      "acceptedFailures": [
+        "test/components/Drawer.spec.ts > Drawer > renders with description correctly",
+        "test/components/Modal.spec.ts > Modal > renders with description correctly",
+        "test/components/Slideover.spec.ts > Slideover > renders with description correctly"
+      ]
+    }
+  ]
+}
