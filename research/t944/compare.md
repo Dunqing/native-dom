@@ -33,6 +33,7 @@
 | tldraw-ui | vmForks | 395/0/1/396 (0) | 395/0/1/396 (0) | 0 |
 | antd | vmThreads | 1980/0/31/2011 (0) | 1980/0/31/2011 (0) | 0 |
 | antd | vmForks | 1980/0/31/2011 (0) | 1980/0/31/2011 (0) | 0 |
+| element-plus | default | 2444/1/166/2611 (0) | 2444/1/166/2611 (0) | 0 |
 
 Fixed in head (fail on base only), reka-ui-core:vmThreads:
   - src/ConfigProvider/translations.test.ts > translations on ConfigProvider > Toast > announces the messages it is given
