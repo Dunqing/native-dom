@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<canvas id=e8></canvas><table id=e12><canvas id=e22 height=14></canvas></table><b id=e49 class=i></b><table id=e51><tr id=e55><td id=e56></td><th id=e59 style='vertical-align:text-bottom'><canvas id=e60 height=14></canvas></th></tr></table>	ib|e55|e22|e56

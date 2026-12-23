@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} .w{width:6px;height:9px;display:inline-block} td,th{padding:1px}
+<span id=e9 style='display:table-caption'>x y</span><div id=e12><div id=e13 style='position:absolute'>a</div>x</div>

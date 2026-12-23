@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<table id=e3><col id=e5 style='width:15px'><tr id=e8 style='display:block'><td id=e10 style='border:4px double'></td><td id=e12></td></tr><table id=e54><td id=e60 rowspan=0></td><tr id=e73><td id=e76></td></tr></table></table>tail	ap|e12|e54

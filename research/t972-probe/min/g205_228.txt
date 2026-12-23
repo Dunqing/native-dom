@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} .w{width:6px;height:9px;display:inline-block} td,th{padding:1px}
+<span id=e4 style='border:1px double'><span id=e8 style='display:block;position:absolute'></span></span>

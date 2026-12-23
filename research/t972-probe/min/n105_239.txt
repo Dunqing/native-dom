@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<table id=e56><td id=e61 rowspan=2 style='vertical-align:text-top'><span id=e62 style='display:flex'>x</span>p</td><tr id=e64><td id=e67>p</td></tr></table>

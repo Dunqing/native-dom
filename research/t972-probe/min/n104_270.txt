@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} td,th{padding:1px} b.i{display:inline-block;width:12px;height:30px} .tall{height:8px;font-size:24px} .ovf{height:6px;overflow:hidden;font-size:20px}
+<table id=e3><th id=e18 style='vertical-align:super'><table id=e19><td id=e28><table id=e29 style='border-collapse:collapse;border:4px double'><tbody id=e30 style='display:block'></tbody></table></td></table></th><td id=e39 style='vertical-align:text-bottom'>p</td></table>

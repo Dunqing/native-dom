@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} .w{width:6px;height:9px;display:inline-block} td,th{padding:1px}
+<div id=e4 style='border:1px solid;display:inline'><div id=e5></div></div>	s|e5|position:absolute

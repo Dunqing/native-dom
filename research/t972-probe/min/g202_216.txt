@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} .w{width:6px;height:9px;display:inline-block} td,th{padding:1px}
+<div id=e5 style='position:absolute'>w<span id=e7></span></div><span id=e9 style='display:table-row'>h<span id=e12 style='display:table-caption'>1 2</span></span><div id=e19><b id=e20>x</b></div>	ib|e19|e5|e20	s|e7|float:left

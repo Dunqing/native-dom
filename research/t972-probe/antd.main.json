@@ -1,0 +1,257 @@
+{
+  "nativeBinding": {
+    "path": "/home/user/rw/.install-main/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19425392,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "18024db23ceb5f930fe0d61d0bd4b2fad6e20369",
+    "dirty": true,
+    "source": "/home/user/w-main"
+  },
+  "checkouts": {
+    "antd": {
+      "dir": "antd",
+      "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "antd": {
+      "excludedFiles": 0,
+      "nativeDom": 31,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "antd",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 266260.437994,
+      "peakPssMB": 1390,
+      "peakProcessPssMB": 1327.8,
+      "anonHugePagesAtPeakPssMB": 52,
+      "pssSamples": 529,
+      "tests": {
+        "passed": 1893,
+        "failed": 87,
+        "skipped": 31,
+        "todo": 0,
+        "total": 2011
+      },
+      "domVersion": "0.0.14",
+      "durationMs": 264810,
+      "transformMs": 71011.73189599147,
+      "setupMs": 371310.5858930086,
+      "importMs": 20973.773200000283,
+      "testsMs": 235872.79487899988,
+      "environmentMs": 27103.302185999964,
+      "nativeDomSetupCount": 202,
+      "nativeDomSetupMs": 5324.609786999935,
+      "nativeDomPopulateGlobalMs": 2110.343474000063,
+      "nativeDomCreateWindowMs": 2164.1020600000047,
+      "nativeDomHostCompatMs": 122.27086899996561,
+      "outputTail": "\n- height: 80%;\n- width: 100%;\n+ height: 1008px;\n+ width: 1008px;\n ❯ components/qr-code/__tests__/index.test.tsx:106:65\n    104|       <QRCode value=\"test\" size={60} style={{ width: '100%', height: '…\n    105|     );\n    106|     expect(container.querySelector<HTMLElement>('.ant-qrcode')).toHave…\n       |                                                                 ^\n    107|       'width: 100%; height: 80%;',\n    108|     );\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[84/87]⎯\n\n FAIL  components/space/__tests__/index.test.tsx > Space > should stretch child elements in horizontal orientation\nError: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[39m\u001b[2m).toHaveStyle()\u001b[22m\n\n- Expected\n\n- height: 100%;\n+ height: 18px;\n ❯ components/space/__tests__/index.test.tsx:284:18\n    282|     const span = container.querySelector<HTMLSpanElement>('span')!;\n    283|\n    284|     expect(span).toHaveStyle({ [sizeProp]: '100%' });\n       |                  ^\n    285|   });\n    286|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[85/87]⎯\n\n FAIL  components/space/__tests__/index.test.tsx > Space > should stretch child elements in vertical orientation\nError: \u001b[2mexpect(\u001b[22m\u001b[31melement\u001b[39m\u001b[2m).toHaveStyle()\u001b[22m\n\n- Expected\n\n- width: 100%;\n+ width: 8px;\n ❯ components/space/__tests__/index.test.tsx:284:18\n    282|     const span = container.querySelector<HTMLSpanElement>('span')!;\n    283|\n    284|     expect(span).toHaveStyle({ [sizeProp]: '100%' });\n       |                  ^\n    285|   });\n    286|\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[86/87]⎯\n\n FAIL  components/table/__tests__/empty.test.tsx > Table > renders empty table with fixed columns > should work\nError: Snapshot `Table > renders empty table with fixed columns > should work 1` mismatched\n\n- Expected\n+ Received\n\n@@ -53,11 +53,11 @@\n                      Full Name\n                    </th>\n                    <th\n                      class=\"ant-table-cell ant-table-cell-fix ant-table-cell-fix-start ant-table-cell-fix-start-shadow\"\n                      scope=\"col\"\n-                     style=\"inset-inline-start: 0px; --z-offset: 21; --z-offset-reverse: 12;\"\n+                     style=\"inset-inline-start: 100px; --z-offset: 21; --z-offset-reverse: 12;\"\n                    >\n                      Age\n                    </th>\n                    <th\n                      class=\"ant-table-cell\"\n\n ❯ components/table/__tests__/empty.test.tsx:89:39\n     87|       expect(container.querySelector('.ant-empty')).toBeTruthy();\n     88|\n     89|       expect(asFragment().firstChild).toMatchSnapshot();\n       |                                       ^\n     90|     });\n     91|   });\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[87/87]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "components/_util/__tests__/getScroll.test.ts > getScroll > getScroll document",
+        "components/_util/__tests__/getScroll.test.ts > getScroll > getScroll div",
+        "components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test getContainer - option",
+        "components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test getContainer document - option",
+        "components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test duration - option",
+        "components/_util/__tests__/scrollTo.test.ts > Test ScrollTo function > test immediate scroll with callback",
+        "components/app/__tests__/index.test.tsx > App > should respect notification placement config from props in priority",
+        "components/back-top/__tests__/index.test.tsx > BackTop > should scroll to top after click it",
+        "components/back-top/__tests__/index.test.tsx > BackTop > respects reduced motion preference (false) when returning to top",
+        "components/float-button/__tests__/back-top.test.tsx > BackTop > should scroll to top after click it",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as az",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ar",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as bg",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as bn-bd",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as by",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ca",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as cs",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as da",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as de",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as el",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as en-gb",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as en",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as es",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as es-us",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as et",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as eu",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fa",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fi",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as fr",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ga",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as gl",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as he",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hi",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hr",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hu",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as hy-am",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as is",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as it",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ja",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ka",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as kk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as kn",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ko",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as km",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ku",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ku-iq",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as lt",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ml",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mr",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ms-my",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as mn-mn",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nb",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ne-np",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nl-be",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as nl",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pl",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pt-br",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as pt",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ro",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ru",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as si",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sl",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sq",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sr",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as sv",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ta",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as th",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as tr",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as tk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as uk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as vi",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as id",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as lv",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-cn",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-hk",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as zh-tw",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as ur",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as my",
+        "components/locale/__tests__/index.test.tsx > Locale Provider > should display the text as uz-latn",
+        "components/qr-code/__tests__/index.test.tsx > QRCode test > correct style for wrapper & canvas",
+        "components/space/__tests__/index.test.tsx > Space > should stretch child elements in horizontal orientation",
+        "components/space/__tests__/index.test.tsx > Space > should stretch child elements in vertical orientation",
+        "components/table/__tests__/empty.test.tsx > Table > renders empty table with fixed columns > should work"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/antd-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "antd\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 266260.437994,
+        "p95": 266260.437994,
+        "min": 266260.437994,
+        "max": 266260.437994
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1390,
+        "p95": 1390,
+        "min": 1390,
+        "max": 1390
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1327.8,
+        "p95": 1327.8,
+        "min": 1327.8,
+        "max": 1327.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 264810,
+        "p95": 264810,
+        "min": 264810,
+        "max": 264810
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 27103.302185999964,
+        "p95": 27103.302185999964,
+        "min": 27103.302185999964,
+        "max": 27103.302185999964
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 71011.73189599147,
+        "p95": 71011.73189599147,
+        "min": 71011.73189599147,
+        "max": 71011.73189599147
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 371310.5858930086,
+        "p95": 371310.5858930086,
+        "min": 371310.5858930086,
+        "max": 371310.5858930086
+      },
+      "importMs": {
+        "count": 1,
+        "median": 20973.773200000283,
+        "p95": 20973.773200000283,
+        "min": 20973.773200000283,
+        "max": 20973.773200000283
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 235872.79487899988,
+        "p95": 235872.79487899988,
+        "min": 235872.79487899988,
+        "max": 235872.79487899988
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 202,
+        "p95": 202,
+        "min": 202,
+        "max": 202
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 5324.609786999935,
+        "p95": 5324.609786999935,
+        "min": 5324.609786999935,
+        "max": 5324.609786999935
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 2110.343474000063,
+        "p95": 2110.343474000063,
+        "min": 2110.343474000063,
+        "max": 2110.343474000063
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 2164.1020600000047,
+        "p95": 2164.1020600000047,
+        "min": 2164.1020600000047,
+        "max": 2164.1020600000047
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 122.27086899996561,
+        "p95": 122.27086899996561,
+        "min": 122.27086899996561,
+        "max": 122.27086899996561
+      }
+    }
+  }
+}

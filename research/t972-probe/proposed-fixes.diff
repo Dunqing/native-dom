@@ -1,0 +1,38 @@
+diff --git a/packages/native-core/src/layout/inline.rs b/packages/native-core/src/layout/inline.rs
+index 91651d8..81df685 100644
+--- a/packages/native-core/src/layout/inline.rs
++++ b/packages/native-core/src/layout/inline.rs
+@@ -583,7 +583,7 @@ fn content_before(atoms: &[Atom], measured: &[Measured]) -> bool {
+     atoms.iter().zip(measured).any(|(a, m)| match a.kind {
+         AtomKind::Space { collapsible } => !collapsible,
+         AtomKind::Atomic => !m.out_of_flow,
+-        AtomKind::SpanStart => false,
++        AtomKind::SpanStart => m.advance != 0.0,
+         _ => true,
+     })
+ }
+diff --git a/packages/native-core/src/layout/table.rs b/packages/native-core/src/layout/table.rs
+index 146d1f9..3073a51 100644
+--- a/packages/native-core/src/layout/table.rs
++++ b/packages/native-core/src/layout/table.rs
+@@ -1518,6 +1518,8 @@ impl RowBaselines {
+ /// Has cell `cell` move its content down by `shift` in its next full layout
+ /// (`tree::shift_cell_content`), laying it out again when the shift changed.
+ fn align_cell(pass: &mut LayoutPass<'_>, cell: NodeId, shift: f32) {
++    let parent = pass.lbox(cell).parent as usize;
++    let shift = if std::env::var_os("P_C5").is_some() && pass.engine.boxes[parent].style.clone_display() != Display::TableRow { 0.0 } else { shift };
+     if shift != 0.0 {
+         // The next build checks the moved cells' shifts (`collapse::apply`).
+         pass.engine.table_state = true;
+diff --git a/packages/native-core/src/layout/table/collapse.rs b/packages/native-core/src/layout/table/collapse.rs
+index a130257..fc2c274 100644
+--- a/packages/native-core/src/layout/table/collapse.rs
++++ b/packages/native-core/src/layout/table/collapse.rs
+@@ -225,6 +225,7 @@ impl Edges {
+     /// (`row`, `col`) to (`row + rows`, `col + cols`), as physical `[top, right, bottom,
+     /// left]` widths.
+     fn half_borders(&self, row: usize, col: usize, rows: usize, cols: usize) -> [f32; 4] {
++        let cols = cols.min(self.columns.saturating_sub(col));
+         let per_row = self.per_row;
+         if per_row == 0 || col * 2 >= per_row || row >= self.edges.len() / per_row {
+             return [0.0; 4];

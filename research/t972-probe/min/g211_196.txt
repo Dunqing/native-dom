@@ -1,0 +1,2 @@
+body{margin:0;font:16px/1 monospace} .w{width:6px;height:9px;display:inline-block} td,th{padding:1px}
+<div id=e2 style='display:table'><span id=e3 style='display:table-row'><span id=e4 style='display:table-row'><div id=e6><b id=e7 style='float:right'>l</b></div></span>a</span></div>
