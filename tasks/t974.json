@@ -17,6 +17,6 @@
  "wip_branch": "wip/perf-2-t974",
  "approval": null,
  "blocked_by": null,
- "archived": false,
- "note": "r22 pass 108: user asked about the slowdown in the last monitor run; release-blocking; lands nothing; r23 pass 113: landed (research c967051): the code-cache loader's WebAssembly digest slows every forked worker on GitHub runners; proposed fix 6d6a46d on wip/perf-2-t974, not on main (t975 reviews, t976 lands)"
+ "archived": true,
+ "note": "r22 pass 108: user asked about the slowdown in the last monitor run; release-blocking; lands nothing; r23 pass 113: landed (research c967051): the code-cache loader's WebAssembly digest slows every forked worker on GitHub runners; proposed fix 6d6a46d on wip/perf-2-t974, not on main (t975 reviews, t976 lands); r23 pass 115: session archived"
 }

@@ -18,6 +18,6 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
- "note": "r23 pass 113: added after t974; release-blocking; lands nothing"
+ "archived": true,
+ "note": "r23 pass 113: added after t974; release-blocking; lands nothing; r23 pass 115: session archived"
 }
