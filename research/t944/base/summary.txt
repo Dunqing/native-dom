@@ -11,3 +11,4 @@ mantine default exit=0 122s
 react-hook-form default exit=0 13s
 tanstack-lit-query vmThreads exit=0 8s
 tanstack-lit-query vmForks exit=0 4s
+tanstack-query-core vmThreads exit=1 12s

@@ -1,0 +1,137 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, layout off, b90a068aeb)
+
+tanstack-query-core [native-dom]
+[native-dom] run 1: exit=1 passed=1655/1658 failed=3 wall=10.64s peakPss=1394MB peakProcPss=738MB anonHugeAtPeak=122MB duration=9.87s env=- transform=43ms setup=0ms import=371ms tests=1.04s ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19352584,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/user/packed/base"
+  },
+  "checkouts": {
+    "tanstack-query-core": {
+      "dir": "tanstack-query",
+      "commit": "635aad6a95b08dffc91ba1973c043b219f085cd6",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "tanstack-query-core": {
+      "excludedFiles": 0,
+      "nativeDom": 0,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "tanstack-query-core",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 1,
+      "wallMs": 10635.172271,
+      "peakPssMB": 1393.8,
+      "peakProcessPssMB": 737.8,
+      "anonHugePagesAtPeakPssMB": 122,
+      "pssSamples": 22,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 1655,
+        "failed": 3,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1658
+      },
+      "domVersion": "0.0.14",
+      "durationMs": 9870,
+      "transformMs": 43.00500999999872,
+      "setupMs": 0,
+      "importMs": 370.5433280000018,
+      "testsMs": 1041.1521110000006,
+      "outputTail": "      mockReturnValueOnce: [Function: mockReturnValueOnce],\n      mockThrow: [Function: mockThrow],\n      mockThrowOnce: [Function: mockThrowOnce],\n      mockResolvedValue: [Function: mockResolvedValue],\n      mockResolvedValueOnce: [Function: mockResolvedValueOnce],\n      mockRejectedValue: [Function: mockRejectedValue],\n      mockRejectedValueOnce: [Function: mockRejectedValueOnce],\n      mockClear: [Function: mockClear],\n      mockReset: [Function: mockReset],\n      mockRestore: [Function: mockRestore],\n      mockName: [Function: mockName],\n      getMockName: [Function: getMockName],\n      Symbol(Symbol.dispose): [Function (anonymous)]\n    },\n    clearInterval: [Function: Mock] {\n      _isMockFunction: true,\n      getMockImplementation: [Function (anonymous)],\n      mock: [Object],\n      mockImplementation: [Function: mockImplementation],\n      mockImplementationOnce: [Function: mockImplementationOnce],\n      withImplementation: [Function: withImplementation],\n      mockReturnThis: [Function: mockReturnThis],\n      mockReturnValue: [Function: mockReturnValue],\n      mockReturnValueOnce: [Function: mockReturnValueOnce],\n      mockThrow: [Function: mockThrow],\n      mockThrowOnce: [Function: mockThrowOnce],\n      mockResolvedValue: [Function: mockResolvedValue],\n      mockResolvedValueOnce: [Function: mockResolvedValueOnce],\n      mockRejectedValue: [Function: mockRejectedValue],\n      mockRejectedValueOnce: [Function: mockRejectedValueOnce],\n      mockClear: [Function: mockClear],\n      mockReset: [Function: mockReset],\n      mockRestore: [Function: mockRestore],\n      mockName: [Function: mockName],\n      getMockName: [Function: getMockName],\n      Symbol(Symbol.dispose): [Function (anonymous)]\n    }\n  }\n}\n\n\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯\n\n FAIL  |@tanstack/query-core| src/__tests__/focusManager.test.tsx > focusManager > should return true for isFocused if document is undefined\nTypeError: Cannot delete property 'document' of [object Window]\n ❯ src/__tests__/focusManager.test.tsx:50:5\n     48|\n     49|     // @ts-expect-error\n     50|     delete globalThis.document\n       |     ^\n     51|\n     52|     focusManager.setFocused()\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯\n\n FAIL  |@tanstack/query-core| src/__tests__/focusManager.test.tsx > focusManager > should not call cleanup (removeEventListener) if window is not defined\nTypeError: Cannot redefine property: window\n ❯ src/__tests__/focusManager.test.tsx:58:26\n     56|\n     57|   it('should not call cleanup (removeEventListener) if window is not d…\n     58|     const windowSpy = vi.spyOn(globalThis, 'window', 'get')\n       |                          ^\n     59|     windowSpy.mockReturnValue(\n     60|       undefined as unknown as Window & typeof globalThis,\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯\n\n FAIL  |@tanstack/query-core| src/__tests__/onlineManager.test.tsx > onlineManager > should not call cleanup (removeEventListener) if window is not defined\nTypeError: Cannot redefine property: window\n ❯ src/__tests__/onlineManager.test.tsx:63:26\n     61|\n     62|   it('should not call cleanup (removeEventListener) if window is not d…\n     63|     const windowSpy = vi.spyOn(globalThis, 'window', 'get')\n       |                          ^\n     64|     windowSpy.mockReturnValue(\n     65|       undefined as unknown as Window & typeof globalThis,\n\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯\n\n",
+      "unhandledErrors": false,
+      "failedTests": [
+        "src/__tests__/focusManager.test.tsx > focusManager > should return true for isFocused if document is undefined",
+        "src/__tests__/focusManager.test.tsx > focusManager > should not call cleanup (removeEventListener) if window is not defined",
+        "src/__tests__/onlineManager.test.tsx > onlineManager > should not call cleanup (removeEventListener) if window is not defined"
+      ],
+      "acceptedFailures": [],
+      "outputFile": "/home/user/monitor-native-dom/tmp/realworld/tanstack-query-core-native-dom-1.log"
+    }
+  ],
+  "summaries": {
+    "tanstack-query-core\u0000native-dom": {
+      "failing": true,
+      "wallMs": {
+        "count": 1,
+        "median": 10635.172271,
+        "p95": 10635.172271,
+        "min": 10635.172271,
+        "max": 10635.172271
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 1393.8,
+        "p95": 1393.8,
+        "min": 1393.8,
+        "max": 1393.8
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 737.8,
+        "p95": 737.8,
+        "min": 737.8,
+        "max": 737.8
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 9870,
+        "p95": 9870,
+        "min": 9870,
+        "max": 9870
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 43.00500999999872,
+        "p95": 43.00500999999872,
+        "min": 43.00500999999872,
+        "max": 43.00500999999872
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 0,
+        "p95": 0,
+        "min": 0,
+        "max": 0
+      },
+      "importMs": {
+        "count": 1,
+        "median": 370.5433280000018,
+        "p95": 370.5433280000018,
+        "min": 370.5433280000018,
+        "max": 370.5433280000018
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 1041.1521110000006,
+        "p95": 1041.1521110000006,
+        "min": 1041.1521110000006,
+        "max": 1041.1521110000006
+      }
+    }
+  }
+}
