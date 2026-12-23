@@ -10,4 +10,4 @@ OUT=${OUT:-$HOME/t974-out}; mkdir -p "$OUT" "$HOME/rt"
 } | tee "$OUT/machine.txt"
 (cd "$HOME/rt" && npm pack -s @native-dom/runtime@0.0.14 > /dev/null && tar -xzf native-dom-runtime-0.0.14.tgz)
 script=$HOME/rt/package/dist/index.script.js
-python3 "$here/micro.py" "${ROUNDS:-40}" "$script" | tee "$OUT/micro.txt"
+python3 "$here/micro.py" "${ROUNDS:-40}" "$script" ${MODES:-none memory digest memory64 zlib jsdigest} | tee "$OUT/micro.txt"

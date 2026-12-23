@@ -1,6 +1,6 @@
 // One fresh process: optional WebAssembly setup as the 18024db code-cache loader does, then a
 // fixed JS workload (compile a 1 MB script without a cache, parse JSON, allocate, run hot code).
-// usage: node micro.mjs MODE SCRIPT   MODE: none | module | memory | digest
+// usage: node micro.mjs MODE SCRIPT   MODE: none | module | memory | digest | memory64 | zlib | jsdigest
 import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 const [mode, scriptPath] = process.argv.slice(2);
@@ -17,6 +17,26 @@ if (mode === "memory" || mode === "digest") {
     const { h } = new WebAssembly.Instance(globalThis.mod, { m: { m: memory } }).exports;
     h(0, size & ~31, size);
   }
+}
+if (mode === "memory64") {
+  globalThis.mem = new WebAssembly.Memory({ initial: 17n, address: "i64" });
+}
+if (mode === "zlib") {
+  const { crc32 } = process.getBuiltinModule("node:zlib");
+  globalThis.d = crc32(Buffer.alloc(1_100_000, 7));
+}
+if (mode === "jsdigest") {
+  // Four 32-bit xorshift lanes over the bytes as Int32 words, as a JS stand-in for the digest.
+  const words = new Int32Array(new ArrayBuffer(1_100_032));
+  new Uint8Array(words.buffer).fill(7, 0, 1_100_000);
+  let a = 0x243f6a88 | 0, b = 0x85a308d3 | 0, c = 0x13198a2e | 0, e = 0x03707344 | 0;
+  for (let i = 0; i < words.length; i += 4) {
+    a ^= words[i]; a ^= a << 13; a ^= a >>> 17; a ^= a << 5;
+    b ^= words[i + 1]; b ^= b << 13; b ^= b >>> 17; b ^= b << 5;
+    c ^= words[i + 2]; c ^= c << 13; c ^= c >>> 17; c ^= c << 5;
+    e ^= words[i + 3]; e ^= e << 13; e ^= e >>> 17; e ^= e << 5;
+  }
+  globalThis.d = [a, b, c, e];
 }
 const t1 = performance.now();
 new Script(source + "\n//" + process.pid, { filename: "w.js" });
