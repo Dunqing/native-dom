@@ -1,0 +1,5 @@
+mode         proc    setup  compile     json    alloc      hot   (median ms)
+none       198.80     0.00    32.07    93.35    20.00    16.25
+module     200.91     0.13    32.03    93.10    19.58    16.21
+memory     216.13     0.05    38.43   101.51    19.94    16.71
+digest     210.98     0.95    36.87    99.70    19.73    16.28

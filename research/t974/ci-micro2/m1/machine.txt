@@ -1,0 +1,5 @@
+cpu: model name	: INTEL(R) XEON(R) PLATINUM 8573C
+nproc: 4
+7.0.0-1024-azure
+flags: la57 
+v26.15.0

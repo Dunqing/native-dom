@@ -1,0 +1,8 @@
+cpu: model name	: AMD EPYC 9V45 96-Core Processor
+nproc: 4
+7.0.0-1024-azure
+thp: always [madvise] never defrag: always defer defer+madvise [madvise] never
+overcommit: 0 ulimit -v: unlimited
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1696       12601          46        2036       14286
+v26.15.0

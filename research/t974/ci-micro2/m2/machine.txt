@@ -1,0 +1,5 @@
+cpu: model name	: AMD EPYC 9V74 80-Core Processor
+nproc: 4
+7.0.0-1024-azure
+flags: 
+v26.15.0
