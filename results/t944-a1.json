@@ -1,0 +1,20 @@
+{
+ "task": "t944",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "64e035ab196701ebd2f26bddf6cbb9a642044211",
+ "wip_branch": "wip/perf-2-t944",
+ "gate": "No code change (test run only); gate not applicable. Measured native-dom 57f33da vs b90a068 (packages-v0.0.14), release bindings (19.4 MB each, own CARGO_TARGET_DIR per side, commit checked in each report's nativeBinding), monitor-native-dom 76cb650, Node 24.24.0, layout off (harness default).",
+ "summary": "No failure on 57f33da that v0.0.14 lacks: 34 entries per side (15 Vitest suites x vmThreads/vmForks: tanstack react/solid/lit/query-core, nuxt-ui, element-plus, reka-ui-core, radix-ui, lexical, tiptap, svelte, tldraw-editor, tldraw-ui, antd, vueuse; Jest mantine and react-hook-form; trilium-client and element-plus on the default pool) give identical pass/fail/skip counts, e.g. trilium-client 10500/10657 (157 skipped), element-plus 2444/2611 default pool and 2443/2611 vm pools, mantine 14839/17275, lexical 11589/11875, svelte 8661/8805. Only difference: reka-ui-core vmThreads on b90a068 also failed ConfigProvider Toast 'announces the messages it is given' (passes elsewhere; likely timing, not rerun). Shared failures are the known vm-pool ones from t848 (tanstack-query-core 3, vueuse vmThreads 4 useDateFormat timezone, reka-ui-core 3 PopperContent.build, element-plus vm pools crowdin-generate docs test). Table: research/t944/compare.md on wip/perf-2-t944.",
+ "finding": "no new failures",
+ "known_gaps": [
+  "Apps tier not run apart from trilium-client (gitbutler, directus, mattermost, n8n, element-web, chatwoot), as scoped.",
+  "trilium-client, mantine and react-hook-form ran on the default pool only; the Vitest suites ran on vm pools only (plus element-plus default).",
+  "Runs used the harness default layout off."
+ ],
+ "gotchas": [
+  "--json reports start with a 'native-dom binding:' text line; parse from the first line starting with '{'.",
+  "The harness's full test output goes to monitor-native-dom/tmp/realworld/<suite>-native-dom-1.log and is overwritten by the next pool's run; the stderr log keeps the failing test names.",
+  "The suites' setup for 14 checkouts took under 10 minutes; both sides x 34 entries about 25 minutes each on 4 cores."
+ ]
+}
