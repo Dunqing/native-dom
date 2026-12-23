@@ -31,3 +31,4 @@ tldraw-ui vmThreads exit=0 37s
 tldraw-ui vmForks exit=0 37s
 antd vmThreads exit=0 71s
 antd vmForks exit=0 71s
+element-plus default exit=0 63s
