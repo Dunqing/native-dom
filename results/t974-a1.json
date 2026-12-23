@@ -1,0 +1,26 @@
+{
+ "task": "t974",
+ "status": "landed",
+ "sha": "c967051",
+ "fix_sha": "6d6a46d",
+ "wip_branch": "wip/perf-2-t974",
+ "finding": "positive",
+ "gate": "Nothing landed on main. Fix 6d6a46d (wip only): runtime compile-cache tests 9/9 (Node 26.15.0), pnpm -w fmt clean; full gate not run.",
+ "summary": [
+  "Cause: the code-cache loader's WebAssembly digest (f6c91c1, with 6f2c277/d8aba9d/6c4fb25). On GitHub ubuntu-latest runners (Linux 7.0.0-1024-azure; Xeon 8573C, EPYC 9V45/9V74) a process that keeps any WebAssembly.Memory (plain or memory64) runs slower afterwards; every forked Vitest worker keeps the digest's memory. Not reproducible in Claude Code cloud containers (Firecracker, Linux 6.18): local paired tiptap -1.2% (A/A -1.7%), gitbutler +0.5%, per-process probe 2.658 vs 2.657 s.",
+  "Runner reproduction (wip probe workflow, harness 76cb650, Node 26.15.0, tiptap forks, native-dom only, rotated, medians of 4-5 rounds; wall s): run 51229132076 Xeon 8573C: be9a13d 42.4/44.8, 18024db 50.4/53.1 (A/A 50.1/53.2), 18024db + be9a13d's loader 42.3/44.6, huge-page change reverted or MIMALLOC_ALLOW_THP=1 50.3-53.5 (not the cause). Phases match the monitor's run 51205746467: import +33%, env +20%.",
+  "Cost per process: bare Node process keeping a 1.1 MB wasm memory +13-15 ms, a 1 MB compile afterwards +16-20% (runs 51235056960, 51235359220, 40 processes per mode); tiptap forks: +3.7 to +8.6 s summed user CPU over 265 files, i.e. 14-32 ms CPU per test file, +17-19% wall.",
+  "What it gained when it landed: f6c91c1 cut reading and checking the cache from 3.2 to 2.3 ms per test file (t873), about 0.7 s per Chatwoot run.",
+  "Proposed fix 6d6a46d on wip/perf-2-t974: digest with node:zlib's CRC-32 (catches every 2-bit error under 512 MiB, as the loader's comments require), no WebAssembly; format v4; cache also works without WebAssembly; perf doc updated. Run 51235979936 (EPYC 9V45 x2): fix 29.4/30.9 vs 18024db 34.8/37.1 (A/A 36.3/36.9) vs be9a13d 29.7/31.2. Bare-process setup cost 2.0-2.7 ms vs 0.85-1.06 ms for the wasm digest, with no after-effect.",
+  "Not the cause: huge pages (42e2450, 2f40a78), a rejected cache (forcing it off raises env, not import), free-on-close (Vitest's _closeBeforeExit skips it)."
+ ],
+ "gotchas": [
+  "Claude Code cloud containers (Firecracker, Linux 6.18) don't show this effect at all; GitHub's ubuntu-latest runners do. To time anything process-wide, a push-triggered workflow on the wip branch (.github/workflows/t974-probe.yml, research/t974/ci/run.sh) reproduces the monitor's build and run on a runner in about 40 minutes with no monitor dispatch.",
+  "Any WebAssembly memory kept by a process slows it on those runners; avoid WebAssembly in per-process paths of the runtime and the Vitest/Jest environments.",
+  "The monitor's tiptap happy-dom side changed at the same run (da65207: happy-dom 20.9.0 -> the suite's 21.0.4), so tiptap's ratio moved for two reasons; gitbutler's 18024db job ran on a faster CPU where happy-dom gained more.",
+  "monitor-native-dom's bench:real recreates suites/<suite> under the install for each run, so every run starts with a cold code cache.",
+  "Don't overlap two harness runs on one machine: the vueuse half of the local paired run did and is void.",
+  "Compatibility artifacts hold one cold native-dom run per suite on a random runner: too noisy (tiptap 35-62 s) to bisect a 20% change."
+ ],
+ "next": "A fix task: land 6d6a46d (or rework it) with the full gate and release:packages:pack, then a monitor or paired runner check of tiptap/gitbutler/vueuse forks. Delete wip/perf-2-t974 after (it holds the probe workflow, which runs only on pushes to that branch)."
+}
