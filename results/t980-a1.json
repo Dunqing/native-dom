@@ -1,0 +1,20 @@
+{
+  "task": "t980",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3f88222",
+  "wip_branch": "wip/perf-2-t980",
+  "gate": "Local (Node 22.24.0): cargo fmt --check, pnpm -w check, typecheck, docs:links pass; @native-dom/runtime tests 1426/1426, @native-dom/vitest 221 passed + 2 skipped, @native-dom/jest-environment 32/32. form-data.test.ts passes on Node 24.24.0 and 26.15.1, and the new assertions fail without the fix on 22; vitest realm.test.ts 19/19 on Node 26.15.1. /code-review medium on t979's diff (8d91280b..ddbdaa97): 1 important finding, fixed in 3f88222; /code-review medium on the fix diff (ddbdaa97..3f88222): no important findings. Main had not moved, so no rebase was needed; CI on main 3f88222 not awaited.",
+  "summary": "Review of t979 (ddbdaa9). Reproduced on 8d91280b: under realmPool, vmThreads and vmForks (Node 22), Request/Response/clone() formData() results fail instanceof FormData, expect.any(FormData) and new FormDataEvent({formData}). With ddbdaa9, all three pools (Node 22/24/26) and Jest (Node 22/24/26) give Chromium's answers: formData() results pass instanceof, entries are File, a subclass keeps the ordinary check, {} / Object.create(null) / primitives fail, a parsed FormData goes back out as multipart through Request, Response, fetch and XHR, and FormDataEvent takes it. Under forks/threads undici stays unloaded after setup and after instanceof FormData checks (process.moduleLoadList, Node 22/24/26). One new problem found and fixed (3f88222): an object that passed instanceof broke with the window's methods (FormData.prototype.get/forEach/entries... .call(parsed) threw 'Cannot read private member #entries'). The window's methods now run Node's own method on an object without the window's entries (callHost in form-data.ts); before the link, or for an object Node's methods also refuse, they still throw a TypeError. Tests: form-data.test.ts (every method via .call on a parsed FormData, plus {} and Object.create(prototype) throw) and realm-fixture a.test.js; environments.md 'One FormData' updated.",
+  "known_gaps": [
+    "forks/threads: formData() results still fail instanceof FormData (out of scope, documented); on Node 24/26 there, Request.formData() on a window FormData body throws because the body went out as text/plain (same documented gap).",
+    "Minor, unchanged by t979: a formData() result's constructor is Node's FormData, so parsed.constructor === FormData and FormData.prototype.isPrototypeOf(parsed) are false, and toEqual/toStrictEqual between a parsed and a window FormData compare constructors; the same tradeoff One Blob records for blob().",
+    "Minor: FormData now has an own Symbol.hasInstance (Object.getOwnPropertySymbols(FormData)), which Chromium's lacks; Blob and File already do the same."
+  ],
+  "gotchas": [
+    "Jest has no runner in the workspace; probing the Jest path means constructing @native-dom/jest-environment's dist class directly and running code in env.getVmContext(), as its index.test.ts does.",
+    "Under forks on Node 24/26, a probe that calls formData() on a window FormData body throws (text/plain body), so it aborts before any later assertions; put forks probes behind try/catch.",
+    "Probe scripts (all pools x Node 22/24/26, undici load check, Jest) were kept in the session scratchpad only, not committed."
+  ],
+  "branches_for_cleanup": ["wip/perf-2-t980"]
+}
