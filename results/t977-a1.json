@@ -1,0 +1,14 @@
+{
+  "task": "t977",
+  "status": "landed",
+  "finding": "negative",
+  "sha": "2f7cdb37",
+  "wip_branch": "wip/perf-2-t977",
+  "gate": "research only, nothing lands on main; no gate run (no product code changed)",
+  "summary": "Not real. Run 51261166827 (wip/perf-2-t977 a401782; t946's release builds, md5 base 642c249c / head 2ca669cb; GitHub ubuntu-latest, 4 vCPU, 5 CPU models; Node 26.15.0; monitor 76cb650): element-web, 16 interleaved runs per install, two installs per version. Tree peak PSS head/base 1.012 [0.990, 1.254], head2/base2 0.969 [0.831, 1.037], A/A v0.0.14 1.035 [0.955, 1.205], A/A 57f33da 0.962 [0.761, 1.045]; wall 0.997. The tree peak is bimodal: in the first ~12 s Vitest's main process reaches 1.9-3.0 GB of V8 heap (heap log: 2.0-2.6 GB used across 3-4 worker isolates, external 30-43 MB) unless a major GC lands first; that spike set the peak in 14/32 v0.0.14 runs and 17/32 57f33da runs (head 11/16 vs head2 6/16 on the same build). The peak after the first 10% of samples: head/base 1.001 [0.989, 1.041], pooled 0.997 [0.975, 1.035], A/A 1.017 and 0.981. t946's 2287/2341 vs 1771 MB fits spiked vs unspiked runs. trilium-client (6 runs per install): head/base 0.904 [0.826, 1.040], head2/base2 1.014, A/A 0.917 and 1.009, no spike. No bisect; suspects 42e2450, 980d1ac, 260a876, 5db65ca cleared for element-web. Details: research/t977/summary.md on wip/perf-2-t977.",
+  "gotchas": [
+    "element-web's tree peak PSS from 2-3 rounds is not a usable memory signal: a start-up V8-heap spike, set by GC timing in the first ~12 s, moves it by up to 1.4 GB on the same build. Compare the peak after the first 10% of samples (research/t977/phases.py, needs the timeline sampler research/t977/ci/pss-sampler.mjs) or use many rounds.",
+    "Artifacts of an earlier run can be reused across workflow runs with actions/download-artifact run-id + github-token (needs permissions actions: read); that skipped the two release builds here.",
+    "In sandboxed cloud sessions a foreground sleep can return before the wall clock moves; wait with a background until-loop on the run's status."
+  ]
+}
