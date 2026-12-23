@@ -18,6 +18,6 @@
  "wip_branch": null,
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "r23 pass 113: added after t974; release-blocking; r23 pass 115: landed 57f33da (CI green except the intended Measurement screen drop)"
 }
