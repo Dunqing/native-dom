@@ -5,7 +5,10 @@ on:
     branches: [wip/perf-2-t974]
     paths: [.github/workflows/t974-probe.yml, research/t974/ci/**]
 env:
-  PROBE: micro.sh
+  PROBE: run.sh
+  BUILDS: a b f
+  SIDES: a b f b2 d
+  ROUNDS: 5
 permissions:
   contents: read
 jobs:
