@@ -1,0 +1,19 @@
+{
+  "task": "t981",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "3f88222",
+  "wip_branch": null,
+  "gate": "Review only, no code change. /code-review medium on ddbdaa97..3f88222c: no important findings. Probes on main 3f88222 with runtime dist rebuilt: runtime form-data.test.ts 5/5 on Node 22.24.0, 24.24.0, 26.15.1; vitest src/node/realm.test.ts + src/browser/realm-pool.test.ts (vmThreads, vmForks, realmPool managed worker; realm-fixture includes FormData.prototype.get.call(parsed)) 29 passed + 2 skipped on 22, 31/31 on 24. CI on 3f88222: https://github.com/Dunqing/native-dom/actions/runs/51462219215 success (Workspace Node 22/24/26, Measurement screen); WPT: https://github.com/Dunqing/native-dom/actions/runs/51462219324 success; CodSpeed success.",
+  "summary": "No must-fix in 3f88222. Throwaway probes (not committed) on Node 22/24/26: no recursion anywhere; Object.create(FormData.prototype) and Object.create(Sub.prototype) before and after the link, {} and a primitive all throw TypeError; a window FormData made before the link, a subclass instance, and an object made by Node's constructor with the window's prototype (no window entries) all work; on a parsed FormData the window's methods forward the caller's arguments, so argument-count errors (get(), append(x), forEach()) and append(name, string, undefined) throw as Chromium's, get(undefined) returns null, and append/set/delete/forEach return undefined. Jest (jest-environment's vm context, Node 22/24/26): formData() result instanceof FormData, FormData.prototype.get/getAll/keys.call(parsed) work, Object.create(prototype) and {} throw TypeError. Ordinary window FormData objects keep their path (#entries brand check), except the allocation noted under known gaps.",
+  "known_gaps": [
+    "Minor (allocation): every window FormData method now references `arguments`, so V8 creates an arguments object at entry on every call in Ignition/Sparkplug, also for ordinary window FormData objects (probe: 2e7 has() calls, 1086 scavenges vs 0 with --no-opt --no-maglev/--jitless; optimized code eliminates it, 1 vs 0). Same pattern as canvas.ts/table.ts/media.ts arguments.length use; FormData methods aren't a hot path. Avoiding it while keeping Node's argument-count checks exact would need a different dispatch; not worth it unless a screen shows it.",
+    "Minor (messages): wrong-object errors are TypeError everywhere but the message differs from Chromium's 'Illegal invocation' after the link on Node 22/24 for Object.create(FormData.prototype) (undici reads its missing state: 'Cannot read properties of undefined' / 'Cannot read private member #state'), and for a primitive this ('Cannot use 'in' operator to search for '#entries''). Node 26 and {} give 'Illegal invocation'.",
+    "Minor, pre-existing: entries/keys/values are generators, so a wrong this throws on the first next(), not at the call as in Chromium; for a parsed FormData they return a window generator around Node's iterator."
+  ],
+  "gotchas": [
+    "vp isn't on PATH in a fresh container: run `setup-repo /home/user/native-dom` first (vp install alone fails with 'command not found').",
+    "JSON.stringify drops undefined results in probes; log return values with String() when checking void methods."
+  ],
+  "branches_for_cleanup": []
+}
