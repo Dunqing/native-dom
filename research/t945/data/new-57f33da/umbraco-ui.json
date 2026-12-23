@@ -1,0 +1,46 @@
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19426384,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "57f33da35b23d43ef65ad1e86715bd8d4bd055e8",
+    "dirty": false,
+    "source": "/home/user/pack-new"
+  },
+  "checkouts": {
+    "umbraco-ui": {
+      "dir": "umbraco-ui",
+      "commit": "7aa90326ce6a8ca46b9035c9bc21f4fed3bf392d",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "umbraco-ui": {
+      "excludedFiles": 0,
+      "nativeDom": 0
+    }
+  },
+  "runs": [
+    {
+      "project": "umbraco-ui",
+      "mode": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 12075.742817,
+      "tests": {
+        "passed": 1122,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1122
+      },
+      "failedTests": [],
+      "unhandledErrors": false,
+      "outputFile": "/home/user/monitor-native-dom/tmp/browser-mode/umbraco-ui-native-dom-1.log"
+    }
+  ]
+}
