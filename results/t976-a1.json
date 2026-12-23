@@ -1,0 +1,8 @@
+{
+ "task": "t976",
+ "status": "running",
+ "sha": "57f33da",
+ "wip_branch": "wip/perf-2-t976",
+ "gate": "Full gate on 57f33da (main 18024db + e1abaa6 + 57f33da, no rebase needed): cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer and release:packages:pack all pass.",
+ "summary": ["Landed 57f33da on main (e1abaa6 fix + 57f33da tests/doc), unsquashed: the screen job doesn't read commit messages. Waiting on CI 51244360908, WPT 51244360917, CodSpeed 51244360840 and probe 51244386082 (wip/perf-2-t976 01cd1ab)."]
+}
