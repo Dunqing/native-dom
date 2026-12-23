@@ -1,0 +1,10 @@
+side  n  start-spike>rest  start median  rest median [min,max]
+base  6  0      875     1389 [1265, 1432]
+base2 6  0      879     1241 [1217, 1379]
+head  6  0      872     1252 [1119, 1398]
+head2 6  0      869     1284 [1197, 1329]
+rest peak head/base              median 0.904 [0.826, 1.040] n=6 above-1=1
+rest peak head2/base2            median 1.014 [0.943, 1.063] n=6 above-1=4
+rest peak A/A base2/base         median 0.917 [0.872, 1.008] n=6 above-1=1
+rest peak A/A head2/head         median 1.009 [0.945, 1.109] n=6 above-1=4
+rest peak head+head2/base+base2  median 0.945 [0.892, 1.051] n=6 above-1=2

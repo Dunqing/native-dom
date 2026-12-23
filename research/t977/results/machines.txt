@@ -1,0 +1,11 @@
+t977-element-web-0 cpu: model name	: INTEL(R) XEON(R) PLATINUM 8573C
+t977-element-web-1 cpu: model name	: INTEL(R) XEON(R) PLATINUM 8573C
+t977-element-web-2 cpu: model name	: INTEL(R) XEON(R) PLATINUM 8573C
+t977-element-web-3 cpu: model name	: Intel(R) Xeon(R) 6975P-C
+t977-element-web-4 cpu: model name	: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+t977-element-web-5 cpu: model name	: AMD EPYC 7763 64-Core Processor
+t977-element-web-6 cpu: model name	: Intel(R) Xeon(R) 6975P-C
+t977-element-web-7 cpu: model name	: Intel(R) Xeon(R) 6975P-C
+t977-element-web-8 cpu: model name	: AMD EPYC 9V45 96-Core Processor
+t977-trilium-client-0 cpu: model name	: AMD EPYC 9V74 80-Core Processor
+t977-trilium-client-2 cpu: model name	: Intel(R) Xeon(R) 6975P-C

@@ -1,0 +1,10 @@
+side  n  start-spike>rest  start median  rest median [min,max]
+base  16  8     1697     1765 [1591, 1882]
+base2 16  6     1712     1774 [1690, 1889]
+head  16 11     2273     1767 [1661, 1899]
+head2 16  6     1701     1742 [1648, 1857]
+rest peak head/base              median 1.001 [0.989, 1.041] n=16 above-1=8
+rest peak head2/base2            median 0.979 [0.952, 1.027] n=16 above-1=6
+rest peak A/A base2/base         median 1.017 [0.963, 1.040] n=16 above-1=9
+rest peak A/A head2/head         median 0.981 [0.961, 1.017] n=16 above-1=7
+rest peak head+head2/base+base2  median 0.997 [0.975, 1.035] n=16 above-1=8
