@@ -5,7 +5,7 @@ set -u
 rounds=$1; shift
 export PATH=/home/user/node24/node-v24.24.0-linux-x64/bin:$PATH
 cd /home/user/langgenius/dify/web
-out=/home/user/t978/timing; mkdir -p $out
+out=${OUT:-/home/user/t978/timing}; mkdir -p $out
 for r in $(seq 1 $rounds); do
   sides=("$@"); n=${#sides[@]}
   for j in $(seq 0 $((n-1))); do
