@@ -1,0 +1,31 @@
+{
+ "task": "t971",
+ "attempt": 1,
+ "status": "blocked",
+ "plan": "land 48374fe on main (wip/perf-2-t971: 64e52c4 M1, 8a2b673 M2, 56ce2fe no-table cost, 48374fe sweep fix, on 0b0b4b8 on main 1950207). Main has since moved to 18024db (the float fix); a trial rebase stops at aeeb9d2 on a tests.rs conflict only (both sides append tests at the end of layout/tests.rs). The landing session rebases and reruns the gate.",
+ "question": "(d)'s Chromium criterion holds only in aggregate: on the 2,000 new sequences head ends further from Chromium than main in 157 (main 1950207; boxes off by >1px), but 155 of those were already further on 0b0b4b8 (base: 160), head is closer overall (114,015 boxes off vs main 125,797, base 114,112) and closer than main in 1,030. Against 0b0b4b8 this round is better in 88 and worse in 11 (4 are 0b0b4b8's own M1 incremental bug; 7 are one out-of-flow box each, where head now follows Chromium's rule in isolation and a separate ~15px offset that 0b0b4b8's error hid shows). Land with those as known gaps, or classify the 157 first (v0.0.16)?",
+ "sha": "48374fe",
+ "base": "0b0b4b8 (main 1950207)",
+ "wip_branch": "wip/perf-2-t971",
+ "data": "wip/perf-2-t971-data 1b75d77, research/t971-probe/ (README, gen971.py, run scripts, cases n101-n105, outputs/sweep-out.tgz, Chromium outputs, repros, callgrind self costs)",
+ "gate": "Passed on 48374fe (main 1950207): cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test (488 passed), build, typecheck:dts, pack --dry-run, release:packages:pack. /code-review medium on 0b0b4b8..56ce2fe: no important findings; on the sweep fix 56ce2fe..3399b6b: 1 important (in_flow set only for moved children, so a table taking a cell's place lost its out-of-flow shift), fixed by amending to 48374fe; review of that fix diff: no important findings.",
+ "summary": [
+  "(a) M1 confirmed: collapse::apply's grid loop set collapsed_border None on every non-cell grid box, including a collapsing table taken as a cell; a full layout reran the inner table's pass after it, an incremental one with the inner table kept didn't. 64e52c4 leaves a table's border to its own pass. Test a_collapsing_table_taken_as_a_cell_keeps_its_collapsed_border (5 variants: into row/row group, th, width change, separate outer table) fails before (html 3 vs 4).",
+  "(b) M2 against Chromium 159 (repros/m2): a baseline cell's shift moves its out-of-flow static positions only when the cell has in-flow content (an empty block or an empty line counts); middle/bottom always move them. Also a block-level out-of-flow box in an inline context goes below its line only after text, an atomic inline or a span's end (rf3 case 4: 33.5 -> 17.5 = Chromium). 8a2b673; tests a_baseline_cell_without_in_flow_content_keeps_its_out_of_flow_static_position (13 cases, fails before: 23 vs 3) and a_block_level_out_of_flow_box_sits_below_its_line_only_after_content (fails before). t968's rf/rf3/rf4/bc sets: rf3 9/9 exact (old head 7, main 5), rf 8/14 (5, 7), bc unchanged 36/39.",
+  "(c) LBox::table set at build replaces the style reads in set_unrounded_layout, dispatch, inline_content_inputs, inline::compute and the table build; table widening and cell shifting out of line; layout written before the flag check (the struct copy cost ~24 instructions/box). rendered_legend moved to Rare so LBox stays 368 B (Rare 136 -> 144 B). callgrind, release bindings: no-table page LayoutEngine::update main 370,444,334, 0b0b4b8 373,291,787, head 370,506,632 (+0.02%); 1,000-row table table::compute 0b0b4b8 99,731,674 -> head 99,310,180.",
+  "(d) Sweeps (verify and fresh-engine geometry), head 48374fe vs main 1950207: new gen971 seeds 101-105 x 400 x 8 = 2,000 (nested tables moved into rows/groups/cells/tables, out-of-flow content in aligned cells): head 39 / main 42 failing, head-only 0; t968 seeds 1-6 x 400 x 8: 79 / 83, head-only 0; t967 seeds 11-18 x 300 x 8 + t964 seed 1 x 300: 175 / 176, head-only 0. The sweep's first pass found 2 head-only cases (pre-existing on 0b0b4b8): a table taking a cell's place moved children its pass never places (display:block caption, display:flex row group) by the shift again on every layout. 48374fe shifts only rows, row groups, captions and columns (every child in the anonymous-cell case); test a_table_taking_a_cells_place_moves_only_the_parts_it_places fails before. Chromium 159 on the new seeds: see question."
+ ],
+ "known_gaps": [
+  "157 of 2,000 new sequences further from Chromium than main (155 from before this round, 0b0b4b8 160); not classified. Seven where this round is one out-of-flow box further than 0b0b4b8 show a ~15px offset in larger nested cases that the isolated rule doesn't (repros/w339.min, fx: head = Chromium).",
+  "A collapsing table in an anonymous cell of another collapsing table now keeps its own half borders consistently, but the anonymous cell's half edge is still missing (the t937 anonymous-cell half-edge gap): 0.5px off Chromium where 0b0b4b8's incremental bug happened to give the right offset.",
+  "Rare grows from 136 to 144 B (only boxes that have one); real-world suites, WPT and the measurement screen not run (instruction counts and sweeps only).",
+  "The Chromium comparison covers the new seeds only, not t967's and t968's."
+ ],
+ "gotchas": [
+  "Adding a bool to LBox grew it from 368 to 376 B (box_sizes test); there is no spare padding.",
+  "set_unrounded_layout: taking lbox_mut before layout_units changes register allocation (+24 instructions per box); convert first, then write.",
+  "A shell waiter `while pgrep -f \"run.sh main\"` matches its own command line and never ends.",
+  "Killing a gate mid napi build leaves .napi-rs-* temp files in the worktree."
+ ],
+ "wip_branch_note": "wip branches to delete after landing: wip/perf-2-t971, wip/perf-2-t971-data"
+}
