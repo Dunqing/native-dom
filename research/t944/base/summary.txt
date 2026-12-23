@@ -30,3 +30,4 @@ tldraw-editor vmForks exit=0 7s
 tldraw-ui vmThreads exit=0 36s
 tldraw-ui vmForks exit=0 38s
 antd vmThreads exit=0 71s
+antd vmForks exit=0 73s
