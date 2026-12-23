@@ -187,9 +187,9 @@ describe("runtime code cache", () => {
 
     // The header is two lines (magic, the key's material), then the digest line and the data.
     const headerEnd = (buffer: Buffer) => buffer.indexOf(10, buffer.indexOf(10) + 1) + 1;
-    // The top bits of two words 32 bytes apart, in one lane of the digest. A multiply-xor digest
-    // (t873) missed this pair and loaded the damaged data.
-    const dataStart = headerEnd(good) + 65;
+    // The top bits of two words 32 bytes apart. A multiply-xor digest (t873) missed this pair and
+    // loaded the damaged data; CRC-32 catches every 2-bit error at this size.
+    const dataStart = headerEnd(good) + 9;
     const twoBits = Buffer.from(good);
     twoBits[dataStart + 32_007] ^= 0x80;
     twoBits[dataStart + 32_039] ^= 0x80;
@@ -197,8 +197,7 @@ describe("runtime code cache", () => {
     expectRuns(run(), "two bits");
     expect(readFileSync(path).equals(twoBits)).toBe(false);
 
-    // Far larger than a cache, and too large for a WebAssembly memory (4 GiB at most): bad data,
-    // rewritten without being read. Sparse, so cheap.
+    // Far larger than a cache: bad data, rewritten without being read. Sparse, so cheap.
     truncateSync(path, 5 * 2 ** 30);
     expectRuns(run(), "too large");
     expect(statSync(path).size).toBeLessThan(2 ** 30);
@@ -217,12 +216,13 @@ describe("runtime code cache", () => {
     expectRuns(run(), "rewritten");
   }, 60_000);
 
-  it("runs without a cache when WebAssembly, which checks the digest, is off", () => {
+  it("keeps the cache without WebAssembly", () => {
     rmSync(cacheDir, { recursive: true, force: true });
-    // As --jitless does; Node 24 dropped --no-expose-wasm, and Node 22 warns under --jitless.
+    // As --jitless does; Node 24 dropped --no-expose-wasm, and Node 22 warns under --jitless. The
+    // digest is node:zlib's CRC-32, so the cache doesn't depend on WebAssembly.
     const noWasm = "--import=data:text/javascript,delete globalThis.WebAssembly";
     expectRuns(run({}, [noWasm]), "no WebAssembly");
-    expect(cacheFiles()).toEqual([]);
+    expect(cacheFiles()).toHaveLength(1);
   });
 
   it("lets concurrent workers share one cache file", async () => {
