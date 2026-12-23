@@ -1,0 +1,180 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, layout off, 57f33da35b)
+
+antd [native-dom]
+  31 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=1980/2011 wall=70.81s peakPss=2021MB peakProcPss=1972MB anonHugeAtPeak=64MB duration=69.89s env=6.61s transform=17.22s setup=54.53s import=8.96s tests=109.76s ndSetups=202 ndSetup=1.89s ndPopulate=609ms rtProfiles=- rtWrappers=-
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19424304,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "57f33da35b23d43ef65ad1e86715bd8d4bd055e8",
+    "dirty": false,
+    "source": "/home/user/packed/head"
+  },
+  "checkouts": {
+    "antd": {
+      "dir": "antd",
+      "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "antd": {
+      "excludedFiles": 0,
+      "nativeDom": 31,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "runnerArgs": [
+    "--pool=vmThreads"
+  ],
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "antd",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 70810.863866,
+      "peakPssMB": 2021.3,
+      "peakProcessPssMB": 1971.7,
+      "anonHugePagesAtPeakPssMB": 64,
+      "pssSamples": 141,
+      "runnerArgs": [
+        "--pool=vmThreads"
+      ],
+      "tests": {
+        "passed": 1980,
+        "failed": 0,
+        "skipped": 31,
+        "todo": 0,
+        "total": 2011
+      },
+      "domVersion": "0.0.14",
+      "durationMs": 69890,
+      "transformMs": 17222.102891001967,
+      "setupMs": 54532.949494998145,
+      "importMs": 8957.465319999934,
+      "testsMs": 109761.20421599998,
+      "environmentMs": 6613.46586799999,
+      "nativeDomSetupCount": 202,
+      "nativeDomSetupMs": 1893.4385270000162,
+      "nativeDomPopulateGlobalMs": 609.161291000039,
+      "nativeDomCreateWindowMs": 921.472213000028,
+      "nativeDomHostCompatMs": 58.06551099999115,
+      "outputTail": "Warning: [antd: LocaleProvider] `LocaleProvider` is deprecated. Please use `locale` with `ConfigProvider` instead: http://u.ant.design/locale\nWarning: [antd: LocaleProvider] `LocaleProvider` is deprecated. Please use `locale` with `ConfigProvider` instead: http://u.ant.design/locale\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.7762990000046557,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":4.263302999999723,\"captureHostCompatMs\":0.13595100000384264,\"installHostCompatMs\":0.018435999998473562,\"populateGlobalMs\":2.194510999994236,\"installEventTargetMs\":0.3359270000073593,\"totalMs\":7.9196739999897545,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6638769999990473,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":4.514976999998908,\"captureHostCompatMs\":0.12498900000355206,\"installHostCompatMs\":0.016915000000153668,\"populateGlobalMs\":2.16477100001066,\"installEventTargetMs\":0.29657799999404233,\"totalMs\":8.148990000001504,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/anchor/__tests__/cached-context.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/typography/__tests__/prefixCls.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/anchor/__tests__/cached-context.test.tsx > keeps the anchor context stable until the direction changes\nWarning: [antd: Anchor] `Anchor children` is deprecated. Please use `items` instead.\nWarning: [antd: Anchor] `Anchor children` is deprecated. Please use `items` instead.\nWarning: [antd: Anchor] `Anchor children` is deprecated. Please use `items` instead.\nWarning: [antd: Anchor] `Anchor children` is deprecated. Please use `items` instead.\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":3.447108999986085,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.0352579999889713,\"captureHostCompatMs\":0.13020400000095833,\"installHostCompatMs\":0.018537999989348464,\"populateGlobalMs\":1.7199149999942165,\"installEventTargetMs\":0.24422700000286568,\"totalMs\":5.907702000011341,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/form/__tests__/complex-form-control.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6240039999975124,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":2.9401400000060676,\"captureHostCompatMs\":0.08429699999396689,\"installHostCompatMs\":0.015125999998417683,\"populateGlobalMs\":1.7918019999924581,\"installEventTargetMs\":0.24272300000302494,\"totalMs\":5.816486999989138,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/date-picker/__tests__/mount.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6986870000109775,\"globalKeys\":613}\nstderr | components/_util/__tests__/ContextIsolator.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.9520829999964917,\"captureHostCompatMs\":0.12254399999801535,\"installHostCompatMs\":0.018693999998504296,\"populateGlobalMs\":1.820170999999391,\"installEventTargetMs\":0.2697020000050543,\"totalMs\":10.286591000010958,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6717419999913545,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":7.194988999995985,\"captureHostCompatMs\":0.10891700000502169,\"installHostCompatMs\":0.01593700000375975,\"populateGlobalMs\":6.16208199999528,\"installEventTargetMs\":0.3907129999861354,\"totalMs\":14.717694999999367,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/grid/__tests__/cached-row-context.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":1.1305100000026869,\"globalKeys\":613}\nstderr | components/__tests__/setup.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.8409479999972973,\"captureHostCompatMs\":0.4300269999948796,\"installHostCompatMs\":0.04034300000057556,\"populateGlobalMs\":2.2508450000023004,\"installEventTargetMs\":0.29204300000856165,\"totalMs\":7.603923999995459,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.9244820000021718,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.1833730000071228,\"captureHostCompatMs\":0.4692730000097072,\"installHostCompatMs\":0.03011200000764802,\"populateGlobalMs\":3.00274100000388,\"installEventTargetMs\":0.3945910000038566,\"totalMs\":7.909249000003911,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6838270000007469,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":2.963674999991781,\"captureHostCompatMs\":0.09542000001238193,\"installHostCompatMs\":0.0149329999985639,\"populateGlobalMs\":1.6395360000024084,\"installEventTargetMs\":0.27864500001305714,\"totalMs\":5.673257000002195,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/config-provider/__tests__/static.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/_util/__tests__/easings.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.6156870000122581,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":2.924362999998266,\"captureHostCompatMs\":0.1778009999979986,\"installHostCompatMs\":0.1581000000005588,\"populateGlobalMs\":1.730254000009154,\"installEventTargetMs\":0.2389219999895431,\"totalMs\":6.091675999996369,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/list/__tests__/empty.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.8893169999937527,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.578529000005801,\"captureHostCompatMs\":0.12355800000659656,\"installHostCompatMs\":0.017639000012422912,\"populateGlobalMs\":1.9457949999923585,\"installEventTargetMs\":0.39708100000279956,\"totalMs\":6.939703999989433,\"hostCompatKeys\":25,\"globalKeys\":613}\nstderr | components/theme/__tests__/util.test.tsx\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\nstderr | components/list/__tests__/empty.test.tsx > List > renders empty list\nWarning: [antd: List] The `List` component is deprecated and will be removed in the next major version. If you're using version 6.6.0 or later, please use `Listy` instead.\nWarning: [antd: List] The `List` component is deprecated and will be removed in the next major version. If you're using version 6.6.0 or later, please use `Listy` instead.\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":1.196152999997139,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"setup\",\"pid\":25703,\"createWindowMs\":3.405285000000731,\"captureHostCompatMs\":0.1106570000119973,\"installHostCompatMs\":0.016994999998132698,\"populateGlobalMs\":1.7776100000046426,\"installEventTargetMs\":0.26206700000329874,\"totalMs\":6.399814000003971,\"hostCompatKeys\":25,\"globalKeys\":613}\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.7777119999955175,\"globalKeys\":613}\nstderr | components/_util/__tests__/convertToTooltipProps.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.7882529999915278,\"globalKeys\":613}\nstderr | components/_util/__tests__/statusUtils.test.ts\nYour app (or one of its dependencies) is using an outdated JSX transform. Update to the modern JSX transform for faster performance: https://react.dev/link/new-jsx-transform\n\n[native-dom:vitest-profile] {\"phase\":\"teardown\",\"pid\":25703,\"totalMs\":0.7693270000017947,\"globalKeys\":613}\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "antd\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 70810.863866,
+        "p95": 70810.863866,
+        "min": 70810.863866,
+        "max": 70810.863866
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2021.3,
+        "p95": 2021.3,
+        "min": 2021.3,
+        "max": 2021.3
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 1971.7,
+        "p95": 1971.7,
+        "min": 1971.7,
+        "max": 1971.7
+      },
+      "durationMs": {
+        "count": 1,
+        "median": 69890,
+        "p95": 69890,
+        "min": 69890,
+        "max": 69890
+      },
+      "environmentMs": {
+        "count": 1,
+        "median": 6613.46586799999,
+        "p95": 6613.46586799999,
+        "min": 6613.46586799999,
+        "max": 6613.46586799999
+      },
+      "transformMs": {
+        "count": 1,
+        "median": 17222.102891001967,
+        "p95": 17222.102891001967,
+        "min": 17222.102891001967,
+        "max": 17222.102891001967
+      },
+      "setupMs": {
+        "count": 1,
+        "median": 54532.949494998145,
+        "p95": 54532.949494998145,
+        "min": 54532.949494998145,
+        "max": 54532.949494998145
+      },
+      "importMs": {
+        "count": 1,
+        "median": 8957.465319999934,
+        "p95": 8957.465319999934,
+        "min": 8957.465319999934,
+        "max": 8957.465319999934
+      },
+      "testsMs": {
+        "count": 1,
+        "median": 109761.20421599998,
+        "p95": 109761.20421599998,
+        "min": 109761.20421599998,
+        "max": 109761.20421599998
+      },
+      "nativeDomSetupCount": {
+        "count": 1,
+        "median": 202,
+        "p95": 202,
+        "min": 202,
+        "max": 202
+      },
+      "nativeDomSetupMs": {
+        "count": 1,
+        "median": 1893.4385270000162,
+        "p95": 1893.4385270000162,
+        "min": 1893.4385270000162,
+        "max": 1893.4385270000162
+      },
+      "nativeDomPopulateGlobalMs": {
+        "count": 1,
+        "median": 609.161291000039,
+        "p95": 609.161291000039,
+        "min": 609.161291000039,
+        "max": 609.161291000039
+      },
+      "nativeDomCreateWindowMs": {
+        "count": 1,
+        "median": 921.472213000028,
+        "p95": 921.472213000028,
+        "min": 921.472213000028,
+        "max": 921.472213000028
+      },
+      "nativeDomHostCompatMs": {
+        "count": 1,
+        "median": 58.06551099999115,
+        "p95": 58.06551099999115,
+        "min": 58.06551099999115,
+        "max": 58.06551099999115
+      }
+    }
+  }
+}
