@@ -1,0 +1,88 @@
+native-dom binding: /tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node (18.5 MB, release, stylo+layout, layout off, b90a068aeb)
+
+mantine [native-dom]
+  excluded in every environment: schedule/src/.*(\.dst\.test|get-slot-label-date\.test)\.tsx?$ (pins a jsdom-based timezone environment in a docblock)
+  excluded in every environment: /packages/(?:@mantine/code-highlight/src/JsonViewer/JsonViewer\.test\.tsx|@mantine/core/src/components/Autocomplete/Autocomplete\.test\.tsx|@mantine/core/src/components/Cascader/Cascader\.test\.tsx|@mantine/core/src/components/ColorInput/ColorInput\.disabled\.test\.tsx|@mantine/core/src/components/ColorInput/ColorInput\.test\.tsx|@mantine/core/src/components/ComboboxPopover/ComboboxPopover\.test\.tsx|@mantine/core/src/components/HoverCard/HoverCard\.test\.tsx|@mantine/core/src/components/Mentions/Mentions\.test\.tsx|@mantine/core/src/components/Menu/Menu\.test\.tsx|@mantine/core/src/components/Menubar/Menubar\.test\.tsx|@mantine/core/src/components/MultiSelect/MultiSelect\.test\.tsx|@mantine/core/src/components/PhoneInput/PhoneInput\.extension\.test\.tsx|@mantine/core/src/components/PhoneInput/PhoneInput\.test\.tsx|@mantine/core/src/components/Popover/Popover\.test\.tsx|@mantine/core/src/components/Select/Select\.test\.tsx|@mantine/core/src/components/TagsInput/TagsInput\.test\.tsx|@mantine/core/src/components/Tooltip/Tooltip\.test\.tsx|@mantine/core/src/components/TreeSelect/TreeSelect\.test\.tsx|@mantine/dates/src/components/DateInput/DateInput\.test\.tsx|@mantine/dates/src/components/DatePickerInput/DatePickerInput\.disabled\.test\.tsx|@mantine/dates/src/components/DatePickerInput/DatePickerInput\.test\.tsx|@mantine/dates/src/components/DateTimePicker/DateTimePicker\.test\.tsx|@mantine/dates/src/components/MonthPickerInput/MonthPickerInput\.test\.tsx|@mantine/dates/src/components/PickerInputBase/PickerInputBase\.test\.tsx|@mantine/dates/src/components/QuarterPickerInput/QuarterPickerInput\.test\.tsx|@mantine/dates/src/components/WeekPickerInput/WeekPickerInput\.test\.tsx|@mantine/dates/src/components/YearPickerInput/YearPickerInput\.test\.tsx|@mantine/emoji/src/components/EmojiPickerInput/EmojiPickerInput\.test\.tsx|@mantine/emoji/src/components/EmojiPickerPopover/EmojiPickerPopover\.test\.tsx|@mantine/hooks/src/use-mask/use-mask\.test\.ts|@mantine/schedule/src/components/MonthView/MonthView\.test\.tsx|@mantine/schedule/src/components/MoreEvents/MoreEvents\.test\.tsx|@mantine/schedule/src/components/ScheduleHeader/MonthYearSelect/MonthYearSelect\.test\.tsx|@mantine/schedule/src/components/YearView/YearView\.test\.tsx)$ (logs act() warnings under native-dom, which Mantine's setup turns into failures of whichever test runs next: Floating UI and ScrollArea reposition against native-dom's 1024x768 viewport, as in Chromium, where jsdom's 0x0 viewport changes nothing)
+  20 known failure entries skipped in every environment
+[native-dom] run 1: exit=0 passed=14839/17275 wall=120.96s peakPss=2494MB peakProcPss=833MB anonHugeAtPeak=54MB duration=- env=- transform=- setup=- import=- tests=- ndSetups=- ndSetup=- ndPopulate=- rtProfiles=- rtWrappers=-
+{
+  "nativeBinding": {
+    "path": "/tmp/native-dom-realworld/.native-dom-install/node_modules/@native-dom/native-core/native_dom_native_core.linux-x64-gnu.node",
+    "bytes": 19352584,
+    "profile": "release",
+    "features": [
+      "stylo",
+      "layout"
+    ],
+    "commit": "b90a068aeb02b8f490d86f980b146ece806537f4",
+    "dirty": false,
+    "source": "/home/user/packed/base"
+  },
+  "checkouts": {
+    "mantine": {
+      "dir": "mantine",
+      "commit": "49e2bcbfe10f2b231370cd7761d7e777dcca5f16",
+      "pinned": true
+    }
+  },
+  "exclusions": {
+    "mantine": {
+      "excludedFiles": 2,
+      "nativeDom": 20,
+      "byDom": {},
+      "skipList": 0,
+      "runInPlace": 0
+    }
+  },
+  "pssIntervalMs": 500,
+  "results": [
+    {
+      "suite": "mantine",
+      "dom": "native-dom",
+      "index": 1,
+      "exitCode": 0,
+      "wallMs": 120955.912899,
+      "peakPssMB": 2493.7,
+      "peakProcessPssMB": 833.3,
+      "anonHugePagesAtPeakPssMB": 54,
+      "pssSamples": 242,
+      "tests": {
+        "passed": 14839,
+        "failed": 0,
+        "skipped": 2436,
+        "todo": 0,
+        "total": 17275
+      },
+      "domVersion": "0.0.14",
+      "outputTail": "\n\nTest Suites: 1 skipped, 792 passed, 792 of 793 total\nTests:       2436 skipped, 14839 passed, 17275 total\nSnapshots:   1 passed, 1 total\nTime:        120.272 s, estimated 132 s\nRan all test suites with tests matching \"^(?!(?:.* supports system properties (?:supports style: array of objects|supports m, mx, my, mt, mb, mr and ml props|supports ff, fz, lts, ta, lh, fs, tt and td props|supports w, miw, maw, h, mih and mah props|supports bd, bgsz, bgp, bgr and bga props|supports pos, top, left, bottom, right, inset and display props|supports styles api: styles \\(inline function\\)|supports styles api: styles \\(MantineProvider function\\))|.* supports system properties (?:supports c, bg and opacity props|supports style: array of theme functions)|@mantine/code-highlight/Diff supports line styles api: styles \\(MantineProvider function\\)|@mantine/code-highlight/Diff supports line styles api: styles \\(inline function\\)|@mantine/core/BackgroundImage supports system properties supports style: array of theme functions|@mantine/core/Collapse applies style when transitionDuration is 0|@mantine/core/Flex supports columnGap style prop|@mantine/core/Flex supports gap style prop|@mantine/core/Flex supports rowGap style prop|@mantine/core/Marquee supports gap prop|@mantine/core/Splitter renders fixed rem pane with rem flex-basis|@mantine/schedule/ResourcesMonthView scrollAreaProps forwarded|@mantine/core/SemiCircleProgress clamps value between 0 and 100|@mantine/schedule/DayView eventOverlapMode splits the available width between overlapping events by default|@mantine/schedule/ResourcesMonthView keeps a multi-day event visible across all its days regardless of declaration order|@mantine/schedule/WeekView eventOverlapMode splits the available width between overlapping events by default|@mantine/core/SegmentedControl moves the indicator with the selected item when data order changes|@mantine/dates/DatePicker handles month arrow keyboard events correctly \\(numberOfColumns=2\\)|@mantine/core/FloatingWindow keeps dragging when onPositionChange triggers a state update|useSplitter does not change sizes when the container has zero measured size)$)\".\n",
+      "unhandledErrors": false,
+      "failedTests": [],
+      "acceptedFailures": []
+    }
+  ],
+  "summaries": {
+    "mantine\u0000native-dom": {
+      "wallMs": {
+        "count": 1,
+        "median": 120955.912899,
+        "p95": 120955.912899,
+        "min": 120955.912899,
+        "max": 120955.912899
+      },
+      "peakPssMB": {
+        "count": 1,
+        "median": 2493.7,
+        "p95": 2493.7,
+        "min": 2493.7,
+        "max": 2493.7
+      },
+      "peakProcessPssMB": {
+        "count": 1,
+        "median": 833.3,
+        "p95": 833.3,
+        "min": 833.3,
+        "max": 833.3
+      }
+    }
+  }
+}
