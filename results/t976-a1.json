@@ -1,8 +1,19 @@
 {
  "task": "t976",
- "status": "running",
+ "status": "landed",
  "sha": "57f33da",
  "wip_branch": "wip/perf-2-t976",
- "gate": "Full gate on 57f33da (main 18024db + e1abaa6 + 57f33da, no rebase needed): cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer and release:packages:pack all pass.",
- "summary": ["Landed 57f33da on main (e1abaa6 fix + 57f33da tests/doc), unsquashed: the screen job doesn't read commit messages. Waiting on CI 51244360908, WPT 51244360917, CodSpeed 51244360840 and probe 51244386082 (wip/perf-2-t976 01cd1ab)."]
+ "gate": "Full gate on 57f33da before pushing (main 18024db + e1abaa6 + 57f33da, no rebase): cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack all pass. On main: CI 51244360908 green except the Measurement screen (expected: dist/runtime:index-closure -4.4%, 16.4k -> 15.7k, the only blocking counter); WPT 51244360917 success; CodSpeed success, 'type 22 characters into an input' 10.3 -> 9.8 ms (CodSpeed warns one benchmark's sides ran on different hardware).",
+ "summary": [
+  "Landed e1abaa6 (CRC-32 fix) and 57f33da (truncated/old-format tests + doc sentence) on main unsquashed: the screen job (ci.yml) compares the push's before SHA with its head and never reads commit messages, so it fails on the intended counter whatever the message says. Precedent 24547c2 left only the screen red and landings continued; the next push's screen compares against 57f33da, so it doesn't stay red. Threshold and job untouched.",
+  "GitHub-runner probe, run 51244386082 (wip/perf-2-t976 01cd1ab, monitor harness 76cb650, Node 26.15.0, forks, native-dom only, rotated, medians of 4 rounds after a warmup; wall s). Sides: a=be9a13d, b=18024db, f=57f33da, f2=second install of 57f33da (A/A). Each machine is its own run; compare within a row only.",
+  "tiptap: Xeon 8573C b 51.7 / f 43.8 / f2 43.6 / a 43.7 (import 53.7 -> 40.4 s summed); EPYC 9V45 b 33.7 / f 28.2 / f2 28.4 / a 28.4.",
+  "gitbutler: Xeon 6973P-C b 11.7 / f 9.9 / f2 10.0 / a 10.0; EPYC 7763 b 16.6 / f 14.4 / f2 14.2 / a 14.4.",
+  "vueuse: Xeon 6973P-C b 28.3 / f 24.0 / f2 23.8 / a 24.0; EPYC 9V45 b 21.9 / f 18.7 / f2 18.8 / a 18.7.",
+  "So the fix recovers 13-17% wall on every suite and machine, equal to be9a13d within the A/A spread (<=1%). Raw logs and summaries: wip/perf-2-t976 research/t976/results/."
+ ],
+ "gotchas": [
+  "CI's measurement screen ignores commit messages: an intended counter change over 2% leaves the screen job red on that push no matter what; only the next push clears it.",
+  "wip/perf-2-t976 (probe workflow + results) and wip/perf-2-t974 can be deleted by the user; the probe workflow runs only on pushes to its own branch."
+ ]
 }
