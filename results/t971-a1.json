@@ -2,13 +2,13 @@
  "task": "t971",
  "attempt": 1,
  "status": "blocked",
- "plan": "land 48374fe on main (wip/perf-2-t971: 64e52c4 M1, 8a2b673 M2, 56ce2fe no-table cost, 48374fe sweep fix, on 0b0b4b8 on main 1950207). Main has since moved to 18024db (the float fix); a trial rebase stops at aeeb9d2 on a tests.rs conflict only (both sides append tests at the end of layout/tests.rs). The landing session rebases and reruns the gate.",
+ "plan": "Nothing lands now: t972 found must-fixes at b86884e and the table task moved to v0.0.16 (r23 pass 111). The rebased head is wip/perf-2-t971 b86884e, 16 commits on main 18024db (my 4: 97cc943 M1, 52a2d62 M2, 7c9c316 no-table cost, b86884e sweep fix); left as it is.",
  "question": "(d)'s Chromium criterion holds only in aggregate: on the 2,000 new sequences head ends further from Chromium than main in 157 (main 1950207; boxes off by >1px), but 155 of those were already further on 0b0b4b8 (base: 160), head is closer overall (114,015 boxes off vs main 125,797, base 114,112) and closer than main in 1,030. Against 0b0b4b8 this round is better in 88 and worse in 11 (4 are 0b0b4b8's own M1 incremental bug; 7 are one out-of-flow box each, where head now follows Chromium's rule in isolation and a separate ~15px offset that 0b0b4b8's error hid shows). Land with those as known gaps, or classify the 157 first (v0.0.16)?",
- "sha": "48374fe",
- "base": "0b0b4b8 (main 1950207)",
+ "sha": "b86884e",
+ "base": "18024db (main); before the rebase 48374fe on 0b0b4b8 on main 1950207",
  "wip_branch": "wip/perf-2-t971",
- "data": "wip/perf-2-t971-data 1b75d77, research/t971-probe/ (README, gen971.py, run scripts, cases n101-n105, outputs/sweep-out.tgz, Chromium outputs, repros, callgrind self costs)",
- "gate": "Passed on 48374fe (main 1950207): cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test (488 passed), build, typecheck:dts, pack --dry-run, release:packages:pack. /code-review medium on 0b0b4b8..56ce2fe: no important findings; on the sweep fix 56ce2fe..3399b6b: 1 important (in_flow set only for moved children, so a table taking a cell's place lost its out-of-flow shift), fixed by amending to 48374fe; review of that fix diff: no important findings.",
+ "data": "wip/perf-2-t971-data 29e1623: research/t971-probe/ (README 'After the rebase' section, rebase/ scripts and partial-cmp.txt, outputs/sweep-out.tgz with out/ and out967/ for every side, outputs/chrome-n10x.tgz, callgrind self costs, gate logs). The tarballs are force-added: the repository ignores *.tgz, which is why t972 found them missing at 1b75d77.",
+ "gate": "Passed on 1e1a302 (rebased, main 18024db; b86884e is the same tree with the perf commit's message reworded): cargo fmt check, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, clippy -D warnings, napi release build, runtime build+test, native-core test (494 passed), build, typecheck:dts, pack --dry-run, release:packages:pack. Earlier, on 48374fe (main 1950207): the same gate passed (488); /code-review medium on 0b0b4b8..56ce2fe none important, 56ce2fe..3399b6b 1 important fixed in 48374fe, re-review none. No /code-review of the rebase changes (I compared them by range-diff; t972 reviewed b86884e).",
  "summary": [
   "(a) M1 confirmed: collapse::apply's grid loop set collapsed_border None on every non-cell grid box, including a collapsing table taken as a cell; a full layout reran the inner table's pass after it, an incremental one with the inner table kept didn't. 64e52c4 leaves a table's border to its own pass. Test a_collapsing_table_taken_as_a_cell_keeps_its_collapsed_border (5 variants: into row/row group, th, width change, separate outer table) fails before (html 3 vs 4).",
   "(b) M2 against Chromium 159 (repros/m2): a baseline cell's shift moves its out-of-flow static positions only when the cell has in-flow content (an empty block or an empty line counts); middle/bottom always move them. Also a block-level out-of-flow box in an inline context goes below its line only after text, an atomic inline or a span's end (rf3 case 4: 33.5 -> 17.5 = Chromium). 8a2b673; tests a_baseline_cell_without_in_flow_content_keeps_its_out_of_flow_static_position (13 cases, fails before: 23 vs 3) and a_block_level_out_of_flow_box_sits_below_its_line_only_after_content (fails before). t968's rf/rf3/rf4/bc sets: rf3 9/9 exact (old head 7, main 5), rf 8/14 (5, 7), bc unchanged 36/39.",
@@ -25,7 +25,16 @@
   "Adding a bool to LBox grew it from 368 to 376 B (box_sizes test); there is no spare padding.",
   "set_unrounded_layout: taking lbox_mut before layout_units changes register allocation (+24 instructions per box); convert first, then write.",
   "A shell waiter `while pgrep -f \"run.sh main\"` matches its own command line and never ends.",
-  "Killing a gate mid napi build leaves .napi-rs-* temp files in the worktree."
+  "Killing a gate mid napi build leaves .napi-rs-* temp files in the worktree.",
+  "After main's block_item_candidate, LBox has no spare byte: a new per-box flag has to go in Rare or share a byte.",
+  "The repository's .gitignore has *.tgz: data branches need git add -f for tarballs.",
+  "A background Bash job stops at 2 hours; the sweep harness writes each output at the end, so a restart that skips non-empty outputs resumes safely."
  ],
- "wip_branch_note": "wip branches to delete after landing: wip/perf-2-t971, wip/perf-2-t971-data"
+ "rebase": "Rebased on 18024db as r22 pass 103 asked. Conflicts: tests.rs (both sides append; main and the table work each added an identical assert_rects, the table copy dropped in its own commit), mod.rs fields, has_anonymous_cell (main's closure signature kept; collapse.rs and places_every_child adapted), and the fieldset legend (main's FieldsetRole kept, so the legend no longer moves into Rare). Main's block_item_candidate used the padding the table flag needed (LBox 376 B), so the flag moved to Rare::table with LBox::is_table(); tables now always have Rare. LBox 368 B, Rare 152 B. Every one of the 16 commits compiles (cargo check --tests).",
+ "measured_on": {
+  "(c) on main 18024db": "callgrind, release bindings: no-table page LayoutEngine::update main 18024db 371,273,719, head 1e1a302 372,169,055 (+0.24%, mostly inlining churn around main's new block code; within 0.3%); 1,000-row table table::compute rebased base 8e7dd4d 99,732,620, head 99,635,056.",
+  "(c) on main 1950207": "main 370,444,334, 0b0b4b8 373,291,787, 48374fe-equivalent 370,506,632 (+0.02%); table::compute 99,731,674 -> 99,310,180.",
+  "(d) on main 18024db (partial, stopped at r23 pass 111)": "head 1e1a302 finished every t968 and new-seed chunk (176 of 176 outputs): 118 failing cases, the same set as 48374fe. Main 18024db got 108 of 176: t968 seeds 1-6 in full and 300 of n101's 400; n101's rest and n102-n105 not run on main. t967's seeds not run on either side. On the 54 chunks both finished: head 82, main 86, head-only 0. Chromium 159 (new seeds, fresh final geometry): head 114,015 boxes off by >1px over all 2,000 (48374fe: 114,015); on the 300 n101 cases with main 18024db: head 16,187 vs main 17,917, head closer in 228, same 40, further in 32. 7 of 4,400 cases differ in head's final geometry from 48374fe (main's float fix).",
+  "(d) on main 1950207 (complete)": "head 48374fe: new seeds 39/42, t968 79/83, t967+r1 175/176, head-only 0 in all; Chromium head 114,015, main 125,797, further than main in 157 of 2,000."
+ }
 }
