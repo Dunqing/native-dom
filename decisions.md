@@ -1461,3 +1461,7 @@ Coordinator's own call, not a user decision: v0.0.15 also waits for t977 to say 
 User's words. The user started `pnpm release` on their Mac; it failed on rustc 1.91 (stylo_taffy needs 1.96) before any commit or tag. The coordinator offered to push the version commit; the user: "Push version commit". That covered the version commit on main: the coordinator ran release:unified:check, fixed the outdated THIRD-PARTY-NOTICES.txt it found (cty, linked since 2f40a78d), and pushed bb8af0e6 (notices) and 8d91280b (release: native-dom v0.0.15). The user then pushed native-core-v0.0.15 and packages-v0.0.15 on 8d91280b and said "pushed".
 
 State: the 0.0.15 release is in progress (Release: native core is run 51288291799), not yet confirmed published. The coordinator is watching CI, both release workflows and npm.
+
+## 2026-12-23 ~09:30 UTC (r23 pass 122): v0.0.15 is released
+
+Verified by the coordinator, not a user decision: Release: native core run 51288291799 and Release: JS packages run 51291512815 succeeded; all 13 packages are on npm at 0.0.15 with dist-tag latest; CI, WPT and CodSpeed passed on 8d91280b. Two questions wait for the user (board.json pending_user_items: the release body, and what v0.0.16 contains). Nothing starts until the user answers.
