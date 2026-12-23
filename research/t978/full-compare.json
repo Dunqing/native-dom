@@ -1,0 +1,2983 @@
+{
+ "totals": {
+  "happy-dom": {
+   "files": 2095,
+   "tests": 18819,
+   "passed": 18819,
+   "failed": 0,
+   "skipped": 0,
+   "failed_files": 0
+  },
+  "native-dom": {
+   "files": 2095,
+   "tests": 18819,
+   "passed": 18228,
+   "failed": 591,
+   "skipped": 0,
+   "failed_files": 153
+  }
+ },
+ "fail_only_native-dom": [
+  [
+   "__tests__/access-control/resource-pages.spec.tsx",
+   "app resource access page adds a candidate and displays the new last page using the server total",
+   "Error: Unable to find role=\"menuitem\" and name `/Member 1 member1@/`"
+  ],
+  [
+   "__tests__/access-control/resource-pages.spec.tsx",
+   "dataset resource access page adds a candidate and displays the new last page using the server total",
+   "Error: Unable to find role=\"menuitem\" and name `/Member 1 member1@/`"
+  ],
+  [
+   "__tests__/api-key-management.spec.tsx",
+   "API key management cancels deletion with cancel without closing key management, then targets another key",
+   "Error: expect(element).toHaveAccessibleDescription()"
+  ],
+  [
+   "__tests__/api-key-management.spec.tsx",
+   "API key management cancels deletion with escape without closing key management, then targets another key",
+   "Error: expect(element).toHaveAccessibleDescription()"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow displays professional pricing and redirects to its month checkout",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow displays team pricing and redirects to its year checkout",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow explains a failed checkout and keeps the user on the plan",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow hides the purchase action for professional viewing sandbox",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow hides the purchase action for sandbox viewing sandbox",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow hides the purchase action for team viewing professional",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow hides the purchase action for team viewing sandbox",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow opens the billing portal for the current paid subscription after resolving its URL",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow prevents duplicate subscription requests while checkout is pending",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow shows no action to a member without billing permission for professional viewing professional",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow shows no action to a member without billing permission for professional viewing sandbox",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow shows no action to a member without billing permission for sandbox viewing sandbox",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow shows no action to a member without billing permission for team viewing professional",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow shows no action to a member without billing permission for team viewing team",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow stays on the billing page and reports a portal URL request failure",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow tells a member without billing permission to contact the owner on upgradeToProfessional before any click",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/cloud-plan-payment-flow.test.tsx",
+   "Cloud plan payment flow tells a member without billing permission to contact the owner on upgradeToTeam before any click",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Cloud plan button states offers ordinary checkout in Sandbox after a student redeems in another workspace",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Cloud plan button states should allow managers without billing permission keys to change plans",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Cloud plan button states should block non-manager members even when billing permission keys are present",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Cloud plan button states should default education account managers to yearly checkout",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Cloud plan button states shows only the Professional popularity badge for Sandbox workspaces",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Plan range switching should show monthly prices by default",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow Pricing page URL should render pricing link with correct URL",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "__tests__/billing/pricing-modal-flow.test.tsx",
+   "Pricing Modal Flow starts a new pricing session after closing and reopening",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize authorizes the displayed app and redirects with the returned code and state",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize does not auto-authorize with incomplete OAuth parameters",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize falls back to manual confirmation when silent authorization fails",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize keeps marketplace utm_source on the signin return URL",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize preserves an encoded redirect URI when requesting the OAuth app",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize redirects after a bounded wait when analytics flushing hangs",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize renders an unknown OAuth scope without crashing",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize replaces the document when switching accounts and preserves the authorize URL",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize retries app info loading and resumes auto-authorization",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize sends an anonymous user of an auto_authorize app to signin with the full authorize URL",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize silently authorizes an app flagged with auto_authorize without rendering consent",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize stays on the authorization page if switching accounts cannot log out",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize still redirects to the callback URL when analytics flushing throws or rejects",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize still redirects when flushEvents returns a rejected promise",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize still returns to marketplace after a new-user registration with utm_source",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/page.spec.tsx",
+   "OAuthAuthorize supports OAuth app labels that use a hyphenated locale key",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/use-silent-authorize.spec.ts",
+   "buildReturnUrl falls back to a relative URL when location is unavailable",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/account/oauth/authorize/__tests__/use-silent-authorize.spec.ts",
+   "buildReturnUrl prefixes the current origin",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/signin/__tests__/page.spec.tsx",
+   "SignIn logs out after confirmation for /chat/current-app?conversation=existing\u2026",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(auth)/signin/__tests__/page.spec.tsx",
+   "SignIn logs out after confirmation for /my-apps",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(auth)/signin/_utils/__tests__/end-user-login.spec.ts",
+   "personal portal sign-in context accepts a relative My apps target during SSR with base path ",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/signin/_utils/__tests__/end-user-login.spec.ts",
+   "personal portal sign-in context accepts a relative My apps target during SSR with base path /portal",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/signin/check-code/__tests__/page.spec.tsx",
+   "CheckCode Post-login profile bootstrap returns to Account sign-in with PKCE context after End User verification without requiring a workspace profile",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(auth)/signin/check-code/__tests__/page.spec.tsx",
+   "CheckCode Post-login profile bootstrap should keep a Cloud verification-code login on the current deployment",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner exchanges once in StrictMode and saves credentials before returning to the App",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner hydrates the real layout before exchanging without starting App initialization",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner returns to the trusted home when the callback return is https://untrusted.example/chat/another-app",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner returns to the trusted home when the callback return is null",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner shows failure and lets the user return to the App with the failed transaction cleared",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner starts the new callback when its URL changes and ignores the previous pending exchange",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner still returns to the App when transaction storage getItem is unavailable",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/_components/__tests__/account-login-callback.spec.tsx",
+   "App user callback owner still returns to the App when transaction storage removeItem is unavailable",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/(webapp)/webapp-signin/__tests__/login-redirect.spec.ts",
+   "navigateAfterWebAppLogin keeps client navigation for an ordinary Web App login",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(webapp)/webapp-signin/__tests__/login-redirect.spec.ts",
+   "navigateAfterWebAppLogin keeps the deployment base path when reloading /console/environment/chat/environment-app",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(webapp)/webapp-signin/__tests__/login-redirect.spec.ts",
+   "navigateAfterWebAppLogin keeps the deployment base path when reloading /environment/chat/environment-app",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/(webapp)/webapp-signin/__tests__/login-redirect.spec.ts",
+   "navigateAfterWebAppLogin reloads the document after an environment login",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery keeps the page and offers a retry when a gateway error is served",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery keeps the page and offers a retry when the same build is served",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery keeps the page and offers a retry when the server is unreachable",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery leaves each build only once while replicas serve different builds",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery leaves other errors to the error page",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery reloads when a chunk is missing because another build is served",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/__tests__/route-error.spec.tsx",
+   "route error recovery retries with the query the page changed without the router",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/account/account-page/__tests__/AvatarWithEdit.spec.tsx",
+   "AvatarWithEdit uploads the bounded crop for a static avatar",
+   "Error: Unable to find role=\"group\" and name `/iconPicker\\.crop/i`"
+  ],
+  [
+   "app/account/delete-account/_components/__tests__/feed-back.spec.tsx",
+   "FeedBack submits feedback and logs out to the account-deleted sign-in page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "claims all eligible anonymous data, retains the account Passport, and returns to the original App",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "deletes only matching anonymous passports locally and continues without claiming data",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "deletes only the current unsupported App passport without loading or claiming candidates",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "does not load migration candidates for unsupported Apps and keeps the current passport when continuing",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "rejects unsafe migration return target //untrusted.example/chat/current-app before automatically leaving the page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "rejects unsafe migration return target /my-apps before automatically leaving the page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "rejects unsafe migration return target https://untrusted.example/chat/current-app before automatically leaving the page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "rejects unsafe migration return target javascript:alert(1) before automatically leaving the page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "requests Console account switching only after WebApp logout succeeds, preserving anonymous data and the return URL",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "sanitizes the deferred link and explicit continue action for unsafe return targets",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/chat/[token]/migrate-conversations/__tests__/content.spec.tsx",
+   "skips migration when the response contains no connections or conversations",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/app/access-point/__tests__/api-secret-key-button.spec.tsx",
+   "ApiSecretKeyButton does not request API keys without management permission",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"appApi.apiKeyModal.apiSecretKey 0\""
+  ],
+  [
+   "app/components/app/access-point/__tests__/api-secret-key-button.spec.tsx",
+   "ApiSecretKeyButton keeps the current count visible when service access is disabled",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"appApi.apiKeyModal.apiSecretKey 2\""
+  ],
+  [
+   "app/components/app/access-point/__tests__/api-secret-key-button.spec.tsx",
+   "ApiSecretKeyButton shows the current API key count and opens key management",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"appApi.apiKeyModal.apiSecretKey 2\""
+  ],
+  [
+   "app/components/app/access-point/__tests__/api-secret-key-button.spec.tsx",
+   "ApiSecretKeyButton uses the environment API key count and opens environment-scoped key management",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"appApi.apiKeyModal.apiSecretKey 5\""
+  ],
+  [
+   "app/components/app/access-point/__tests__/trigger-card.spec.tsx",
+   "TriggerAccessPointCard uses the overview empty-state copy and documentation interaction",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"appOverview.overview.triggerInfo.learnAboutTriggers common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/app/annotation/batch-add-annotation-modal/__tests__/csv-downloader.spec.tsx",
+   "CSVDownload downloads the en-US annotation template as CSV",
+   "AssertionError: expected 'question,answer\\r\\nquestion1,answer1\\\u2026' to be '\\ufeffquestion,answer\\r\\nquestion1,an\u2026' // Object.is equality"
+  ],
+  [
+   "app/components/app/annotation/batch-add-annotation-modal/__tests__/csv-downloader.spec.tsx",
+   "CSVDownload downloads the zh-Hans annotation template as CSV",
+   "AssertionError: expected '\u95ee\u9898,\u7b54\u6848\\r\\n\u95ee\u9898 1,\u7b54\u6848 1\\r\\n\u95ee\u9898 2,\u7b54\u6848 2' to be '\\ufeff\u95ee\u9898,\u7b54\u6848\\r\\n\u95ee\u9898 1,\u7b54\u6848 1\\r\\n\u95ee\u9898 2,\u7b54\u6848 2' // Object.is equality"
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions creates an annotation through the dialog and refreshes the export data from the cache",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"appAnnotation.table.header.addAnnotation\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions enables export once an invalidated annotations key brings back data",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions keeps polling and calls onAdded after dismissing the bulk import modal while processing",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions reloads export data changed elsewhere when the page is opened again",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should allow bulk import through the batch modal",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should clear all annotations when confirmation succeeds",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should disable export actions when there are no annotations",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should fetch annotations on mount and render enabled export actions when data exist",
+   "TypeError: Cannot read properties of undefined (reading 'setURL')"
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should keep the clear all confirmation open when clearing fails",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should trigger CSV download with locale-specific filename",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/annotation/header-opts/__tests__/index.spec.tsx",
+   "HeaderOptions should trigger JSONL download with locale-specific filename",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name \"common.operation.more\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "adds a prompt variable, edits its label, and publishes the actual form schema",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "allows publishing without edit or run permissions for ReleaseAndVersion",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "allows running without edit or release permissions for TestAndRun",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "closes the mobile debug sheet when resizing to desktop and keeps it closed on return to mobile",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "edits advanced completion history prefixes through the page and publishes them",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "enforces editability without run or release permissions for app.acl.edit",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "enforces editability without run or release permissions for app.acl.view_layout",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "hides the legacy Agent migration entry when Agent v2 is disabled",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "keeps comparison mode when restoring the published prompt",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "keeps generated variables when the render after Apply waits for a translation namespace",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "keeps removed Agent tools when dependency installation fails",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "keeps the redirect loading fallback when configuration dependencies return unauthorized",
+   "Error: expect(element).not.toBeInTheDocument()"
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "loads and publishes persisted advanced messages with their roles intact",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "loads the actual configuration page before editing and publishing a prompt",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "opens an agent with an unset model and lets the user select and publish a model",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "opens and closes the mobile debug sheet while preserving the configuration draft",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "preserves feature drafts across reopening and restores the last published features",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "publishes the selected comparison model and restores its parameters as the published snapshot",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "restores the last successful publication after cancelling an earlier restore",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"appDebug.chatSubTitle\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "selects another model and publishes only parameters supported by that model",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "shows the legacy Agent migration entry when Agent v2 is enabled",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "shows the page error fallback for a missing model configuration",
+   "TestingLibraryElementError: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/__tests__/configuration-flow.spec.tsx",
+   "updates removed Agent tools after dependency installation succeeds",
+   "Error: Found multiple elements with the role \"heading\" and name \"appDebug.orchestrate\""
+  ],
+  [
+   "app/components/app/configuration/dataset-config/__tests__/index.spec.tsx",
+   "DatasetConfig switches the context variable without changing the other prompt configuration",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"{{ query }}\""
+  ],
+  [
+   "app/components/app/configuration/dataset-config/settings-modal/__tests__/retrieval-section.spec.tsx",
+   "RetrievalSection renders internal retrieval config with doc link",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"datasetSettings.form.retrievalSetting.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/app/deploy/__tests__/index.spec.tsx",
+   "AppDeploy continues from version selection to deployment configuration",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Github: From Workflow as Tool\""
+  ],
+  [
+   "app/components/app/deploy/__tests__/index.spec.tsx",
+   "AppDeploy links the deploy header to the enterprise deployment documentation",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"common.operation.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/app/log/__tests__/index.spec.tsx",
+   "Logs should request chat conversations and show a loading state before data arrives",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name `/(?:^|\\.)operation\\.learnMore(?=$|:| )/`"
+  ],
+  [
+   "app/components/app/log/__tests__/list.spec.tsx",
+   "opens and closes the workflow run selected from an answer",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/app/tracing/__tests__/panel.spec.tsx",
+   "Tracing overview panel keeps provider capabilities collapsed behind a summary on the selected provider",
+   "Error: expect(element).toHaveAccessibleName()"
+  ],
+  [
+   "app/components/app/tracing/__tests__/panel.spec.tsx",
+   "Tracing overview panel names the configured entry with its purpose, provider, and enabled=false status",
+   "Error: Unable to find role=\"button\" and name \"app.tracing.config \u00b7 app.tracing.title \u00b7 app.tracing.langfuse.title \u00b7 app.tracing.disabled\""
+  ],
+  [
+   "app/components/app/tracing/__tests__/panel.spec.tsx",
+   "Tracing overview panel names the configured entry with its purpose, provider, and enabled=true status",
+   "Error: Unable to find role=\"button\" and name \"app.tracing.config \u00b7 app.tracing.title \u00b7 app.tracing.langfuse.title \u00b7 app.tracing.enabled\""
+  ],
+  [
+   "app/components/apps/__tests__/creators-filter.spec.tsx",
+   "CreatorsFilter should match creators case-insensitively by name without polluting option text",
+   "Error: Unable to find role=\"option\" and name \"Alice app.studio.filters.you\""
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics disables Web App analytics when only the Console site key is configured",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics disables analytics on cloud.dify.ai without the Console site key",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics disables analytics on udify.app without the Console site key",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics disables analytics when deployment edition is COMMUNITY",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics disables analytics when deployment edition is ENTERPRISE",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics does not render on a different host",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics suspends analytics without deleting pending registration state when System Features are unavailable",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics uses the Console site key on the Console host with the Web App key configured",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics uses the Console site key on the Console host with the Web App key unset",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/analytics-consent/__tests__/cloud-analytics.spec.tsx",
+   "CloudAnalytics uses the Web App site key and consumer analytics on the Web App host",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/base/chat/chat/__tests__/use-chat-layout.spec.tsx",
+   "useChatLayout syncs footer width only when container width or sidebarCollapseState changes",
+   "AssertionError: expected [] to deeply equal [ '720px' ]"
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header Iframe Communication should NOT show expand button if isDraggable is true",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header Iframe Communication should ignore messages from different origins after security lock",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header Iframe Communication should ignore non-config messages for origin locking",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header Iframe Communication should update expand button visibility and handle click",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header Mobile Rendering should handle mobile expand button",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header ignores config messages from another frame before accepting the parent",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header ignores malformed messages without locking the parent origin: null",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header ignores malformed messages without locking the parent origin: {\"type\":\"dify-chatbot-config\",\"payload\":null}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header ignores malformed messages without locking the parent origin: {\"type\":\"dify-chatbot-config\"}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/chat/embedded-chatbot/header/__tests__/index.spec.tsx",
+   "EmbeddedChatbot Header ignores malformed messages without locking the parent origin: {}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/base/markdown-with-directive/__tests__/index.spec.tsx",
+   "markdown-with-directive MarkdownWithDirective component should retain safe external links with opener isolation",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"Langfuse common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/plan/__tests__/index.spec.tsx",
+   "PlanComp education actions starts yearly education checkout for a verified Sandbox owner and stays busy while redirecting",
+   "TypeError: Cannot redefine property: href"
+  ],
+  [
+   "app/components/billing/pricing/__tests__/dialog.spec.tsx",
+   "Pricing URL dialog opens from another owner and clears only its parameter when closed",
+   "Error: Unable to find role=\"dialog\" and name \"Dify Cloud\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for de-DE",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for en-US",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for fr-FR",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for ja-JP",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for ko-KR",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/billing/pricing/__tests__/footer.spec.tsx",
+   "links to the current website comparison pages for zh-Hans",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"billing.plansCommon.comparePlanAndFeatures common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/custom/custom-page/__tests__/index.spec.tsx",
+   "CustomPage Rendering shows the contact link for professional workspaces",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"custom.customize.contactUs common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/custom/custom-page/__tests__/index.spec.tsx",
+   "CustomPage Rendering shows the contact link for team workspaces",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"custom.customize.contactUs common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/datasets/create/step-three/__tests__/index.spec.tsx",
+   "StepThree links to the document-processing documentation",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"datasetPipeline.addDocuments.stepThree.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "cancels document rule edits without submitting them",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "includes the chosen summary model and instructions in preview and creation requests",
+   "TestingLibraryElementError: Found multiple elements with the role \"switch\" and name \"datasetSettings.form.summaryAutoGen\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "initializes default process rules once under Strict Mode",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "initializes document settings from saved rules and saves edits before notifying the owner",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "initializes saved document rules once under Strict Mode without fetching defaults",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "keeps economical indexing when Q&A conversion is canceled and switches only after confirmation",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name \"datasetCreation.stepTwo.economical\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "keeps the chunk mode and preview while editing its delimiter with an arrow key",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "keeps the existing dataset retrieval configuration when saving document chunking rules",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name `/stepTwo.qualified/`"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "lets an empty dataset choose chunking format before its first document",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name \"datasetCreation.stepTwo.general\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "opens the mobile preview with fetched chunks and restores its trigger after closing",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "previews the newly selected document among Notion pages",
+   "TestingLibraryElementError: Found multiple elements with the text: datasetCreation.stepTwo.previewChunkTip"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "previews the newly selected document among crawled pages",
+   "TestingLibraryElementError: Found multiple elements with the text: datasetCreation.stepTwo.previewChunkTip"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "previews the newly selected document among files with the same name",
+   "TestingLibraryElementError: Found multiple elements with the text: datasetCreation.stepTwo.previewChunkTip"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "rejects chunk length beyond the server limit and submits after correction",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "rejects overlap beyond the chunk length and submits after correction",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.overlap\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "requires a rerank model when hybrid search uses model reranking",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name \"dataset.retrieval.hybrid_search.title\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "requires an embedding model for high-quality indexing but permits economical indexing",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name `/stepTwo.qualified/`"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "restores stored parent-child rules and saves edited child chunking",
+   "Error: expect(element).toHaveValue(\\n---\\n)"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "retains failed document edits for retry",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.maxLength\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "serializes edited delimiters and cleaning rules, then restores server defaults on reset",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\" and name \"datasetCreation.stepTwo.separator\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "serializes parent and child chunk edits and restores both configurations on reset",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name \"datasetCreation.stepTwo.parentChild\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "switches economical indexing to high quality when parent-child chunking is selected",
+   "TestingLibraryElementError: Found multiple elements with the role \"radio\" and name \"datasetCreation.stepTwo.economical\""
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "uses the existing dataset chunk format hierarchical_model and locks its model and retrieval settings",
+   "TestingLibraryElementError: Found multiple elements with the text: datasetCreation.stepTwo.parentChild"
+  ],
+  [
+   "app/components/datasets/create/step-two/__tests__/index.spec.tsx",
+   "uses the existing dataset chunk format text_model and locks its model and retrieval settings",
+   "TestingLibraryElementError: Found multiple elements with the text: datasetCreation.stepTwo.general"
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/__tests__/run-datasource-node.spec.ts",
+   "keeps fields the payload type does not declare",
+   "TypeError: unusable"
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/__tests__/run-datasource-node.spec.ts",
+   "runs the node of the isInPipeline=false workflow on the published route",
+   "TypeError: unusable"
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/__tests__/run-datasource-node.spec.ts",
+   "runs the node of the isInPipeline=true workflow on the draft route",
+   "TypeError: unusable"
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/__tests__/run-datasource-node.spec.ts",
+   "still sends the run before the pipeline id is known",
+   "TypeError: unusable"
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/base/__tests__/header.spec.tsx",
+   "links to datasource documentation and opens that plugin configuration",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"Datasource documentation common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/website-crawl/base/__tests__/crawled-result.spec.tsx",
+   "adds and removes individual pages and supports selecting and resetting all",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"checkbox\" and name \"Second https://example.com/1\""
+  ],
+  [
+   "app/components/datasets/documents/create-from-pipeline/data-source/website-crawl/base/__tests__/crawled-result.spec.tsx",
+   "replaces the selected page in single-choice mode and previews independently",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"radio\" and name \"Second https://example.com/1\""
+  ],
+  [
+   "app/components/datasets/documents/detail/__tests__/index.spec.tsx",
+   "DocumentDetail Metadata Panel does not open the mobile drawer when an open inline panel crosses the breakpoint",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/documents/detail/__tests__/index.spec.tsx",
+   "DocumentDetail Metadata Panel opens metadata in a named sheet on mobile instead of beside the chunks",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/documents/detail/batch-modal/__tests__/csv-downloader.spec.tsx",
+   "exports the en-US / qa_model chunk template",
+   "AssertionError: expected 'question,answer\\r\\nquestion1,answer1\\\u2026' to be '\\ufeffquestion,answer\\r\\nquestion1,an\u2026' // Object.is equality"
+  ],
+  [
+   "app/components/datasets/documents/detail/batch-modal/__tests__/csv-downloader.spec.tsx",
+   "exports the en-US / text_model chunk template",
+   "AssertionError: expected 'segment content\\r\\ncontent1\\r\\nconten\u2026' to be '\\ufeffsegment content\\r\\ncontent1\\r\\n\u2026' // Object.is equality"
+  ],
+  [
+   "app/components/datasets/documents/detail/batch-modal/__tests__/csv-downloader.spec.tsx",
+   "exports the zh-Hans / qa_model chunk template",
+   "AssertionError: expected '\u95ee\u9898,\u7b54\u6848\\r\\n\u95ee\u9898 1,\u7b54\u6848 1\\r\\n\u95ee\u9898 2,\u7b54\u6848 2' to be '\\ufeff\u95ee\u9898,\u7b54\u6848\\r\\n\u95ee\u9898 1,\u7b54\u6848 1\\r\\n\u95ee\u9898 2,\u7b54\u6848 2' // Object.is equality"
+  ],
+  [
+   "app/components/datasets/documents/detail/batch-modal/__tests__/csv-downloader.spec.tsx",
+   "exports the zh-Hans / text_model chunk template",
+   "AssertionError: expected '\u5206\u6bb5\u5185\u5bb9\\r\\n\u5185\u5bb9 1\\r\\n\u5185\u5bb9 2' to be '\\ufeff\u5206\u6bb5\u5185\u5bb9\\r\\n\u5185\u5bb9 1\\r\\n\u5185\u5bb9 2' // Object.is equality"
+  ],
+  [
+   "app/components/datasets/extra-info/__tests__/statistics.spec.tsx",
+   "links to knowledge integration documentation when no applications use the dataset",
+   "Error: Unable to find role=\"link\" and name \"common.datasetMenus.viewDoc common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage announces loading and failure in the same status region for external retrieval",
+   "TestingLibraryElementError: Found multiple elements with the role \"status\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage announces loading and failure in the same status region for vendor retrieval",
+   "TestingLibraryElementError: Found multiple elements with the role \"status\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage announces the translated reason for a failed external retrieval once, without a toast",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage announces the translated reason for a failed vendor retrieval once, without a toast",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage announces zero retrieved chunks after an empty response",
+   "TestingLibraryElementError: Found multiple elements with the role \"status\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage disables record loading and query input without retrieval recall permission",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage does not open the results drawer when a wide-screen query is followed by a narrow window",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage loads a history record into the query input when selected",
+   "TestingLibraryElementError: Found multiple elements with the role \"textbox\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage removes stale mobile result counts while pending or failed and restores the latest successful count",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage requests the next records page through pagination",
+   "TypeError: Cannot read properties of undefined (reading 'setViewport')"
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage saves retrieval settings, submits a query, refreshes history, and renders results",
+   "TestingLibraryElementError: Found multiple elements with the text: /semantic_search/"
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage shows both empty history and empty result states",
+   "TestingLibraryElementError: Found multiple elements with the text: /hit.emptyTip/"
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage shows the records loading state",
+   "TestingLibraryElementError: Found multiple elements with the role \"progressbar\""
+  ],
+  [
+   "app/components/datasets/hit-testing/__tests__/index.spec.tsx",
+   "HitTestingPage submits external retrieval settings and renders external results",
+   "TestingLibraryElementError: Found multiple elements with the role \"button\" and name `/settingTitle/`"
+  ],
+  [
+   "app/components/datasets/list/__tests__/index.spec.tsx",
+   "KnowledgeFS view keeps focus on the view switcher when switching with the keyboard",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"radio\" and name \"knowledgeSpace.view.agent knowledgeSpace.view.beta\""
+  ],
+  [
+   "app/components/datasets/list/__tests__/index.spec.tsx",
+   "KnowledgeFS view restores the Agent view from the URL",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"radio\" and name \"knowledgeSpace.view.agent knowledgeSpace.view.beta\""
+  ],
+  [
+   "app/components/datasets/list/__tests__/index.spec.tsx",
+   "KnowledgeFS view switches to the Agent view and back while keeping other URL filters",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"radio\" and name \"knowledgeSpace.view.agent knowledgeSpace.view.beta\""
+  ],
+  [
+   "app/components/datasets/list/dataset-card/components/__tests__/dataset-card-footer.spec.tsx",
+   "DatasetCardFooter opens document availability using the keyboard (15 / 20)",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"15 / 20 common.datasetMenus.documents\""
+  ],
+  [
+   "app/components/datasets/list/dataset-card/components/__tests__/dataset-card-footer.spec.tsx",
+   "DatasetCardFooter opens document availability using the keyboard (20)",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"20 common.datasetMenus.documents\""
+  ],
+  [
+   "app/components/datasets/list/dataset-card/components/__tests__/dataset-card-footer.spec.tsx",
+   "DatasetCardFooter opens linked app details with Space",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"5 dataset.appCount\""
+  ],
+  [
+   "app/components/end-user/layout/__tests__/account-menu.spec.tsx",
+   "end-user account menu clears signed-in credentials and allows retry after logout fails with 401",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/end-user/layout/__tests__/account-menu.spec.tsx",
+   "end-user account menu clears signed-in credentials and allows retry after logout fails with 503",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/end-user/layout/__tests__/account-menu.spec.tsx",
+   "end-user account menu clears the Web App session and sends the browser to Console sign-out before signing in again",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/header/account-menu/__tests__/index.spec.tsx",
+   "AccountMenu logs out through the shared session boundary from account page",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/header/account-menu/__tests__/index.spec.tsx",
+   "AccountMenu logs out through the shared session boundary from education",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/header/account-menu/__tests__/index.spec.tsx",
+   "AccountMenu logs out through the shared session boundary from main navigation",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/header/account-menu/__tests__/index.spec.tsx",
+   "AccountMenu reads the signed-in account from the account profile query",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Current User accountSettings.account.account\""
+  ],
+  [
+   "app/components/header/account-setting/__tests__/update-setting-dialog.spec.tsx",
+   "closes and reports success only after the save succeeds",
+   "Error: Unable to find role=\"button\" and name `/^plugin\\.autoUpdate\\.autoUpdate /`"
+  ],
+  [
+   "app/components/header/account-setting/__tests__/update-setting-dialog.spec.tsx",
+   "keeps a failed save open for retry and blocks dismissal while pending",
+   "Error: Unable to find role=\"button\" and name `/^plugin\\.autoUpdate\\.autoUpdate /`"
+  ],
+  [
+   "app/components/header/account-setting/__tests__/update-setting-dialog.spec.tsx",
+   "keeps an earlier category rollback separate from the current category session",
+   "Error: Unable to find role=\"button\" and name `/^plugin\\.autoUpdate\\.autoUpdate /`"
+  ],
+  [
+   "app/components/header/account-setting/__tests__/update-setting-dialog.spec.tsx",
+   "starts a draft when settings arrive and preserves it across a background refresh",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name `/^plugin\\.autoUpdate\\.autoUpdate /`"
+  ],
+  [
+   "app/components/header/account-setting/api-based-extension-page/__tests__/modal.spec.tsx",
+   "ApiBasedExtensionModal Rendering should render correctly for adding a new extension",
+   "Error: expect(element).toHaveAccessibleDescription()"
+  ],
+  [
+   "app/components/header/account-setting/data-source-page-new/__tests__/index.spec.tsx",
+   "shows empty-state guidance and marketplace recommendations when enabled",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/header/account-setting/members-page/edit-workspace-content/__tests__/index.spec.tsx",
+   "EditWorkspaceContent should submit update when confirming as owner",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/edit-workspace-content/__tests__/index.spec.tsx",
+   "EditWorkspaceContent still redirects when the dialog closes before the update resolves",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should close when cancel button is clicked",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should close when close button is clicked",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should complete ownership transfer flow through all steps",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should handle timer countdown and resend",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should not show a modal-level toast and should stay on start step when sending verification email fails",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should show error when email verification returns invalid code",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should show error when ownership transfer fails",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent should show error when verifying email throws an error",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent starts a new verification session after closing and reopening",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/members-page/transfer-ownership-content/__tests__/index.spec.tsx",
+   "TransferOwnershipContent still reloads when the dialog closes before the transfer resolves",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-modal/__tests__/footer.spec.tsx",
+   "labels the help link with the English url when the locale has none",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"https://example.com common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-modal/__tests__/footer.spec.tsx",
+   "labels the help link with the localized url when there is no title",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"https://example.cn common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-selector/__tests__/index.spec.tsx",
+   "ModelSelector should display a loaded default model as incompatible when missing from the list (openai)",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"missing-model modelProvider.modelProvider.selector.incompatible\""
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-selector/__tests__/index.spec.tsx",
+   "ModelSelector should display a loaded default model as incompatible when missing from the list (uninstalled-provider)",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"missing-model modelProvider.modelProvider.selector.incompatible\""
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-selector/__tests__/model-selector-trigger.spec.tsx",
+   "ModelSelectorTrigger Rendering should render selected model details when model is active",
+   "Error: expect(element).toHaveAccessibleName()"
+  ],
+  [
+   "app/components/header/account-setting/model-provider-page/model-selector/__tests__/model-selector-trigger.spec.tsx",
+   "ModelSelectorTrigger keeps an existing model neutral while its catalog is unresolved",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"legacy-model modelProvider.modelProvider.selector.incompatible\""
+  ],
+  [
+   "app/components/integrations/__tests__/page.spec.tsx",
+   "links the data-source section to its marketplace category",
+   "Error: Unable to find role=\"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/integrations/__tests__/page.spec.tsx",
+   "links the provider section to its marketplace category",
+   "Error: Unable to find role=\"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/integrations/__tests__/page.spec.tsx",
+   "shows a real remote debug connection from the sidebar",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.debugInfo.viewDocs common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/main-nav/__tests__/index.spec.tsx",
+   "MainNav keeps the global navigation account section expanded on home routes",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Evan Z accountSettings.account.account\""
+  ],
+  [
+   "app/components/main-nav/__tests__/index.spec.tsx",
+   "MainNav places paid contact support above the account and removes it from Help",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Evan Z accountSettings.account.account\""
+  ],
+  [
+   "app/components/main-nav/__tests__/index.spec.tsx",
+   "MainNav renders primary navigation with the planned routes",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Evan Z accountSettings.account.account\""
+  ],
+  [
+   "app/components/main-nav/__tests__/index.spec.tsx",
+   "MainNav shows the user education badge in the account popup without adding the workspace plan there",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Evan Z accountSettings.account.account\""
+  ],
+  [
+   "app/components/main-nav/components/__tests__/workspace-card.spec.tsx",
+   "WorkspaceCard links workspace credits to model provider settings in cloud edition",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"7,500 navigation.mainNav.workspace.creditsUnit\""
+  ],
+  [
+   "app/components/plugins/card/base/__tests__/card-icon.spec.tsx",
+   "Plugin card icon preserves a user-selected link emoji on non-MCP tools",
+   "Error: expect(element).toHaveStyle()"
+  ],
+  [
+   "app/components/plugins/card/base/__tests__/card-icon.spec.tsx",
+   "Plugin card icon preserves partially configured emoji without changing the accessible name of its button",
+   "Error: expect(element).toHaveStyle()"
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview accepts preview updates only from this iframe and its expected origin",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview continues forwarding other trusted marketplace messages and replies",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: \"dify-marketplace:image-preview\"",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: null",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: {\"type\":\"dify-marketplace:another-message\",\"open\":true}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: {\"type\":\"dify-marketplace:image-preview\",\"open\":\"true\"}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: {\"type\":\"dify-marketplace:image-preview\",\"open\":1}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview ignores malformed or unrelated preview data: {\"type\":\"dify-marketplace:image-preview\"}",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview keeps an active preview above the close button when the iframe load arrives after fallback reveal",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview lets the preview own closing until it closes, even without another message handler",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview restores the close button after the controlled details dialog closes and reopens",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/frame.spec.tsx",
+   "MarketplaceDetailDialogFrame image preview starts another detail URL with its own close button",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/index.spec.tsx",
+   "MarketplaceDetailDialog does not install when the workspace lacks plugin.install",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/index.spec.tsx",
+   "MarketplaceDetailDialog ignores a late install result after the timeout has already settled",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/detail-dialog/__tests__/index.spec.tsx",
+   "MarketplaceDetailDialog installs from the embedded detail frame without opening a confirmation dialog",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/plugins/marketplace/sort-menu/__tests__/index.spec.tsx",
+   "SortMenu updates the shared sort state and preserves the selection when reopened",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Sort by Most Popular\""
+  ],
+  [
+   "app/components/plugins/marketplace/templates/__tests__/template-detail-route.spec.tsx",
+   "External template detail redirect replaces a legacy COMMUNITY template detail URL with its official detail",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/plugins/marketplace/templates/__tests__/template-detail-route.spec.tsx",
+   "External template detail redirect replaces a legacy ENTERPRISE template detail URL with its official detail",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "app/components/plugins/plugin-auth/workspace-auth/__tests__/connection-selector.spec.tsx",
+   "WorkspaceConnectionSelector retains the unavailable message for a deleted selected credential",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"plugin.auth.authRemoved plugin.auth.unavailable\""
+  ],
+  [
+   "app/components/plugins/plugin-auth/workspace-auth/__tests__/connection-selector.spec.tsx",
+   "WorkspaceConnectionSelector retains the unavailable message for a missing Workspace default",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"plugin.auth.workspaceDefault plugin.auth.unavailable\""
+  ],
+  [
+   "app/components/plugins/plugin-auth/workspace-auth/__tests__/connection-selector.spec.tsx",
+   "WorkspaceConnectionSelector retains the unavailable message for a selected credential without use permiss\u2026",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"Personal OAuth connection plugin.auth.unavailable\""
+  ],
+  [
+   "app/components/plugins/plugin-detail-panel/tool-selector/components/__tests__/reasoning-config-form.spec.tsx",
+   "ReasoningConfigForm should update file fields from the variable selector",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"tools.howToGet common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/plugins/plugin-page/__tests__/category-marketplace-panel.spec.tsx",
+   "searches the agent-strategy category with selected tags and excludes installed plugins",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/plugins/plugin-page/__tests__/category-marketplace-panel.spec.tsx",
+   "searches the extension category with selected tags and excludes installed plugins",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/plugins/plugin-page/__tests__/category-marketplace-panel.spec.tsx",
+   "searches the trigger category with selected tags and excludes installed plugins",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.marketplace.difyMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/plugins/plugin-page/empty/__tests__/index.spec.tsx",
+   "opens pricing from the Cloud upgrade button without activating the GitHub dialog trigger",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"plugin.source.github billing.upgradeBtn.encourageShort\""
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn clears the handoff command without logging in when login is disabled",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn keeps the deployment prefix for Enterprise environment sign-in",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn moves embedded login to the same App in the top-level tab before creating its PKCE transaction",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn preserves Unicode and special query characters when starting sign-in",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn removes the Webapp deployment prefix from the sign-in link while keeping it in the PKCE transaction",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn starts PKCE using the Console prefix  with an unprefixed Web return path",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn starts PKCE using the Console prefix /console-prefix with an unprefixed Web return path",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn starts PKCE using the Console prefix https://accounts.example/account-prefix with an unprefixed Web return path",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/sign-in.spec.tsx",
+   "Web app SignIn starts sign-in for the current App and drops a query that is no longer present after navigation",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/__tests__/webapp-entry.spec.tsx",
+   "SignIn entry integration uses the API Console origin and deployment prefix and updates them when the entry changes",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/connections/__tests__/api-key-connections.spec.tsx",
+   "API Key connection management disables an open invalid-key replacement and other key actions when a response starts",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections adds a key in a nested editor without changing another service selection",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections blocks all connection changes during a response and enables them when the response finishes",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections counts unhealthy and missing selections once per service and removes resolved warnings",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 5\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections dismisses a nested account menu and selector before closing the configuration dialog",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections keeps the controlled connection and API Key label after closing and reopening the dialog",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections keeps the warning count until a replacement is saved and the owner marks the selected key active",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections returns to the same configuration surface after discarding a replacement and starts the next draft empty",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections revokes open account management actions when a response starts",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections shares saved connections across both entry buttons and returns focus to the entry that opened each session",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 2\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections warns about a missing selection (removed) until an available connection is selected",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections warns about a missing selection (undefined) until an available connection is selected",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/configure-connections.spec.tsx",
+   "ConfigureConnections warns about a service with no saved connections while offering its connection methods",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-actions.spec.tsx",
+   "Webapp connection actions aborts the OAuth popup silently after switching accounts and ignores its late result",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-actions.spec.tsx",
+   "Webapp connection actions keeps a created OAuth connection available when selection saving fails and retries selection without creating again",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-actions.spec.tsx",
+   "Webapp connection actions reauthorizes and refreshes the existing OAuth connection while preserving its ID",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-actions.spec.tsx",
+   "Webapp connection actions rejects an OAuth callback connection belonging to another provider without replacing the selection",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-actions.spec.tsx",
+   "Webapp connection actions selects the OAuth callback connection only for the source that initiated authorization",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/connection-provider.spec.tsx",
+   "WebAppConnectionsProvider allows anonymous connections only when the App entry enables them",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "app/components/share/connections/__tests__/oauth-popup.spec.ts",
+   "authorizeConnection accepts an explicitly configured callback origin while rejecting the default origin",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/oauth-popup.spec.ts",
+   "authorizeConnection ignores unrelated windows, origins and callbacks without a successful connection ID",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/oauth-popup.spec.ts",
+   "authorizeConnection opens synchronously before requesting a URL and accepts the created ID only once",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/oauth-popup.spec.ts",
+   "authorizeConnection rejects an explicit failure from the expected popup and removes its listeners",
+   "TypeError: Failed to construct 'MessageEvent': Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'."
+  ],
+  [
+   "app/components/share/connections/__tests__/required-connections.spec.tsx",
+   "RequiredConnections encodes a non-WebApp page and special query characters once in the sign-in return URL",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/connections/__tests__/required-connections.spec.tsx",
+   "RequiredConnections hides the connection prompt when the app requires no connections",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/connections/__tests__/required-connections.spec.tsx",
+   "RequiredConnections shows the connections required by the current app and updates when they change",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/connections/__tests__/required-connections.spec.tsx",
+   "RequiredConnections starts PKCE for the current App after navigating from a non-WebApp page",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/share/connections/__tests__/webapp-connection-ui.spec.tsx",
+   "Webapp connection setup and controls counts an invalid node check even when the connection itself is active",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"share.connections.configure.title 1\""
+  ],
+  [
+   "app/components/share/text-generation/__tests__/text-generation-menu.spec.tsx",
+   "TextGenerationMenu lets an authenticated personal account log out of a public app and reloads after logout",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/share/text-generation/__tests__/text-generation-result-panel.spec.tsx",
+   "TextGenerationResultPanel renders per-task inputs, exports successful results and retries failed executions",
+   "AssertionError: expected 'Name,share.generation.completionResul\u2026' to be '\\ufeffName,share.generation.completio\u2026' // Object.is equality"
+  ],
+  [
+   "app/components/share/text-generation/run-batch/csv-download/__tests__/index.spec.tsx",
+   "previews the variables and downloads a CSV template with matching columns",
+   "AssertionError: expected 'prompt,context\\r\\n,' to be '\\ufeffprompt,context\\r\\n,' // Object.is equality"
+  ],
+  [
+   "app/components/share/text-generation/run-batch/res-download/__tests__/index.spec.tsx",
+   "downloads generated results with commas, quotes, and newlines preserved",
+   "AssertionError: expected 'text\\r\\n\"Hello, \"\"world\"\"\\nNext line\"' to be '\\ufefftext\\r\\n\"Hello, \"\"world\"\"\\nNext\u2026' // Object.is equality"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount focuses the primary action and skips the active walkthrough with Escape",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount keeps the Integration update settings guide in the plan until its section target is rendered",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount moves Tab from the coachmark into the target of a step that waits for the user",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount moves focus to Dismiss when completion removes the focused checklist control",
+   "Error: expect(element).toHaveFocus()"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount opens the coachmark once its target scrolls into view and then follows it",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount skips the active walkthrough without completing the task",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount skips the optional Integration update settings guide when plugin preferences permission is unavailable",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount skips the optional Learn Dify guide when the Studio empty section is not rendered",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount skips the optional app card action guide when no app card action target is rendered",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount starts the home guide against the Learn Dify target",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount uses limited access integration guides when the workspace cannot manage integrations",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount uses no-create Learn Dify copy when the workspace cannot create apps",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount waits for a late target behind a dialog and opens the coachmark after dismissal",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/step-by-step-tour/__tests__/mount.spec.tsx",
+   "StepByStepTourMount walks through Integration guides and syncs the Integrations section route",
+   "Error: Unable to find role=\"dialog\" and name `(name) => /^\\d+ of \\d+ /.test(name) && name.endsWith(` ${title}`)`"
+  ],
+  [
+   "app/components/tools/mcp/__tests__/modal.spec.tsx",
+   "MCP server configuration submits a new server with defaults and the uploaded icon id, then closes",
+   "Error: expect(element).toHaveStyle()"
+  ],
+  [
+   "app/components/tools/mcp/__tests__/provider-card.spec.tsx",
+   "MCP provider card displays the saved MCP mark with the color selected in the editor",
+   "Error: expect(element).toHaveStyle()"
+  ],
+  [
+   "app/components/tools/mcp/detail/__tests__/content.spec.tsx",
+   "MCP detail actions copies the provider identifier",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"existing-server tools.mcp.identifier\""
+  ],
+  [
+   "app/components/tools/mcp/detail/__tests__/content.spec.tsx",
+   "MCP detail tools uses the tool artwork for a broken logo while preserving a chosen emoji",
+   "Error: expect(element).toHaveStyle()"
+  ],
+  [
+   "app/components/workflow-app/components/__tests__/workflow-main.spec.tsx",
+   "shows the join error for a 401 response and blocks saving",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/workflow-app/components/__tests__/workflow-main.spec.tsx",
+   "shows the join error for a 403 response and blocks saving",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/workflow-app/components/__tests__/workflow-main.spec.tsx",
+   "shows the join error for a 503 response and blocks saving",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/workflow-app/components/__tests__/workflow-panel.spec.tsx",
+   "reopens a closed message log on its default detail tab",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/__tests__/update-dsl-modal.spec.tsx",
+   "UpdateDSLModal keeps a successful import successful when refreshing the draft fails",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/workflow/__tests__/update-dsl-modal.spec.tsx",
+   "UpdateDSLModal reloads instead of showing a graph that collaboration cannot accept",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "app/components/workflow/block-selector/__tests__/featured-triggers.spec.tsx",
+   "FeaturedTriggers Rendering and Selection should render the empty state link when there are no featured plugins",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"workflow.tabs.noFeaturedTriggers common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/block-selector/marketplace-plugin/__tests__/item-list.spec.tsx",
+   "Marketplace plugin selector components should expose separate keyboard actions for scrolling to and searching marketplace results",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"plugin.searchInMarketplace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/header/checklist/__tests__/index.spec.tsx",
+   "WorkflowChecklist does not open when disabled",
+   "Error: Unable to find role=\"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "app/components/workflow/header/checklist/__tests__/index.spec.tsx",
+   "WorkflowChecklist groups real missing-plugin and invalid-node warnings, then selects the invalid node",
+   "Error: Unable to find role=\"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "app/components/workflow/header/checklist/__tests__/index.spec.tsx",
+   "WorkflowChecklist selects an inline agent warning and opens its editor panel",
+   "Error: Unable to find role=\"button\" and name \"workflow.panel.checklist 1\""
+  ],
+  [
+   "app/components/workflow/header/checklist/__tests__/index.spec.tsx",
+   "WorkflowChecklist uses the caller item-click boundary without changing canvas selection",
+   "Error: Unable to find role=\"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "app/components/workflow/hooks/__tests__/use-workflow-organize.spec.tsx",
+   "useWorkflowOrganize applies layout and container bounds to the canvas and records the resulting graph",
+   "AssertionError: expected { x: 40, y: 60, zoom: 1.2 } to deeply equal { x: +0, y: +0, zoom: 0.7 }"
+  ],
+  [
+   "app/components/workflow/nodes/_base/components/workflow-panel/__tests__/index.spec.tsx",
+   "clamps keyboard resizing to the available width and preserves unrelated keys",
+   "Error: expect(element).toHaveAttribute(\"aria-valuenow\", \"600\") // element.getAttribute(\"aria-valuenow\") === \"600\""
+  ],
+  [
+   "app/components/workflow/nodes/_base/components/workflow-panel/last-run/__tests__/tracing.spec.tsx",
+   "LastRun external tracing opens the frozen trace for a failed Agent V2 execution returned by the API",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewSpan common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/_base/components/workflow-panel/last-run/__tests__/tracing.spec.tsx",
+   "LastRun external tracing opens the frozen trace for a succeeded Agent V2 execution returned by the API",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewSpan common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/agent-v2/__tests__/panel.spec.tsx",
+   "Agent task and declared outputs links the task explanation to the Agent documentation",
+   "Error: Unable to find role=\"link\" and name \"workflowAgent.nodes.agent.task.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/agent-v2/components/__tests__/save-inline-agent-to-roster-dialog.spec.tsx",
+   "SaveInlineAgentToRosterDialog initializes the roster name empty while keeping the other inline agent metadata",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"textbox\" and name \"agentRoster.roster.createForm.roleLabel common.label.optional\""
+  ],
+  [
+   "app/components/workflow/nodes/agent-v2/components/__tests__/save-inline-agent-to-roster-dialog.spec.tsx",
+   "SaveInlineAgentToRosterDialog keeps one source snapshot while open and uses the latest agent after reopening",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"textbox\" and name \"agentRoster.roster.createForm.roleLabel common.label.optional\""
+  ],
+  [
+   "app/components/workflow/nodes/knowledge-base/components/chunk-structure/instruction/__tests__/index.spec.tsx",
+   "ChunkStructureInstruction Rendering links to the chunking guide",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"workflow.nodes.knowledgeBase.chunkStructureTip.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/knowledge-base/components/retrieval-setting/__tests__/index.spec.tsx",
+   "RetrievalSetting links to retrieval documentation and selects a qualified search method",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"datasetSettings.form.retrievalSetting.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/knowledge-retrieval/__tests__/panel.spec.tsx",
+   "switches to automatic metadata filtering and saves the selected model and parameters",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name `/^GPT-4.1 CHAT$/`"
+  ],
+  [
+   "app/components/workflow/nodes/tool/components/tool-form/__tests__/item.spec.tsx",
+   "keeps tool parameter descriptions linked to external documentation",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"https://docs.dify.ai/tools common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/nodes/trigger-webhook/__tests__/panel.spec.tsx",
+   "WebhookTriggerPanel Interactions copies the debug URL from the keyboard and announces success while keeping its visible name",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflowIntegrations.nodes.triggerWebhook.debugUrlTitle http://127.0.0.1:8000/debug workflowIntegrations.nodes.triggerWebhook.debugUrlCopy\""
+  ],
+  [
+   "app/components/workflow/panel/__tests__/workflow-preview.spec.tsx",
+   "loads the approval URL for the live run after it pauses and details are opened",
+   "Error: Unable to find role=\"link\" and name \"/human-input/live-approval-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/panel/__tests__/workflow-preview.spec.tsx",
+   "shows the test run destination from its execution identity",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/external-trace-row.spec.tsx",
+   "ExternalTraceRow labels a project-only destination as the project, not this run",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewProject common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/external-trace-row.spec.tsx",
+   "ExternalTraceRow links an accepted workflow run to its frozen third-party trace",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/external-trace-row.spec.tsx",
+   "ExternalTraceRow locates an Agent node span within the workflow run",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewSpan Agent 1 common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/external-trace-row.spec.tsx",
+   "ExternalTraceRow stops retrying an uncertain delivery and keeps its project available for inspection",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"app.tracing.run.viewProject common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/external-trace-row.spec.tsx",
+   "uses the Agent message identity and changes destination when the message changes",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/node.spec.tsx",
+   "Run NodePanel opens the historical Agent V2 span even when process data was truncated",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewSpan Agent V2 common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/result-panel.spec.tsx",
+   "ResultPanel should render status, editors, alerts, error strategy tip, and metadata",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"workflowDebug.debug.variableInspect.export common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status keeps legacy links but disables V2 approval links when the release gate is off",
+   "Error: Unable to find role=\"link\" and name \"https://example.com/form/legacy common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for 1 https://webapp.example.com/form/legacy-\u2026",
+   "Error: Unable to find role=\"link\" and name \"https://webapp.example.com/form/legacy-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for 2 /form/console-token",
+   "Error: Unable to find role=\"link\" and name \"/dify/human-input/console-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for 2 https://webapp.example.com/dify/form/ap\u2026",
+   "Error: Unable to find role=\"link\" and name \"/dify/human-input/approval%2Btoken common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for 2 https://webapp.example.com/form-v2/v2-t\u2026",
+   "Error: Unable to find role=\"link\" and name \"https://webapp.example.com/form-v2/v2-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for 2 https://webapp.example.com/form/console\u2026",
+   "Error: Unable to find role=\"link\" and name \"/dify/human-input/console-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status opens the appropriate approval surface for undefined /dify/form/legacy-token?source=run",
+   "Error: Unable to find role=\"link\" and name \"/dify/form/legacy-token?source=run common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status renders paused human-input reasons and backstage URLs",
+   "Error: Unable to find role=\"link\" and name \"https://example.com/form/legacy-token common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/status.spec.tsx",
+   "Status renders the exception learn-more link",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"workflow.common.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/tracing-panel.spec.tsx",
+   "opens real retry details and returns to the trace",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.nodes.common.retry.retriesLabel 1\""
+  ],
+  [
+   "app/components/workflow/run/__tests__/tracing-panel.spec.tsx",
+   "preserves parallel-group collapse state across iteration and retry detail navigation",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.nodes.common.retry.retriesLabel 1\""
+  ],
+  [
+   "app/components/workflow/run/iteration-log/__tests__/iteration-log-trigger.spec.tsx",
+   "IterationLogTrigger Structured Detail Handling should count failed iterations from allExecutions and ignore unmatched duration map keys",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name `/workflowLogic\\.nodes\\.iteration\\.iterations 2 workflow\\.tracing\\.errorCount:\\{\"count\":1\\}/`"
+  ],
+  [
+   "app/components/workflow/run/iteration-log/__tests__/iteration-log-trigger.spec.tsx",
+   "IterationLogTrigger Structured Detail Handling should fall back to details and metadata length when duration map is unavailable",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflowLogic.nodes.iteration.iterations 1\""
+  ],
+  [
+   "app/components/workflow/run/loop-log/__tests__/loop-log-trigger.spec.tsx",
+   "LoopLogTrigger Structured Detail Handling should pass existing loop details, durations, and variables to the callback",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflowLogic.nodes.loop.loops 2 workflow.tracing.errorCount:{\"count\":1}\""
+  ],
+  [
+   "app/components/workflow/run/retry-log/__tests__/retry-log-trigger.spec.tsx",
+   "RetryLogTrigger User Interactions should forward retry details and stop parent clicks",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.nodes.common.retry.retriesLabel 2\""
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace clears a required error and creates the workspace after correcting the name",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace keeps the name and displays a server error until a retry succeeds",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace links back to My apps using the runtime prefix \"\"",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace links back to My apps using the runtime prefix \"/web-prefix\"",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace links back to My apps using the runtime prefix \"https://webapp.example.com/web-prefix\"",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace rejects an empty workspace name (\"   \") and focuses the field",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace rejects an empty workspace name (\"\") and focuses the field",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace trims the name and waits for creation before navigating, blocking duplicate submissions",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/components/workspace/create-workspace/__tests__/index.spec.tsx",
+   "CreateWorkspace validates the name when submitting with Enter",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary disables workspace selection while switching and recovers after a failure",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a billing_operation_failed application failure next to the submit button",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a billing_request_in_progress application failure next to the submit button",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a billing_unavailable application failure next to the submit button",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a checkout failure by its error code",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a education_activate_failed application failure next to the submit button",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary explains a education_activate_limit application failure next to the submit button",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary lets workspace managers apply the education coupon at checkout",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary reloads the current URL after switching workspaces",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary requires every education agreement before submitting an application",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "app/education/apply/__tests__/page.spec.tsx",
+   "EducationApplyPage billing boundary shows non-manager members that they cannot apply the coupon to payment",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/agent-v2/agent-detail/access/components/__tests__/workflow-references-table.spec.tsx",
+   "WorkflowReferencesTable Rendering should render workflow reference rows from the generated contract response",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"agentV2.agentDetail.access.workflow.openInStudio Support Workflow\""
+  ],
+  [
+   "features/agent-v2/agent-detail/logs/__tests__/log-tracing.spec.tsx",
+   "keeps each webapp message trace attached to its real execution",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "features/agent-v2/agent-detail/logs/__tests__/log-tracing.spec.tsx",
+   "keeps each workflow message trace attached to its real execution",
+   "Error: Unable to find role=\"link\" and name \"app.tracing.run.viewTrace common.operation.opensInNewTab\""
+  ],
+  [
+   "features/agent-v2/agent-detail/logs/__tests__/page.spec.tsx",
+   "AgentLogsPage Query contract includes the visible fallback label in an untitled log button name",
+   "Error: Unable to find role=\"button\" and name \"N/A conversation-1\""
+  ],
+  [
+   "features/agent-v2/agent-editor/configuration/knowledge/__tests__/index.spec.tsx",
+   "shared knowledge binding dialogs saves the single retrieval model and parameters through the settings dialog",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name `/^GPT-4 CHAT$/`"
+  ],
+  [
+   "features/agent-v2/agent-editor/preview/__tests__/chat.spec.tsx",
+   "Agent sends and interruptions shows the dedicated limit explanation and dismisses it from the link for Agent run exceeded the configured limit of 3600 seconds",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"agentV2.agentDetail.configure.rightPanel.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "features/agent-v2/agent-editor/preview/__tests__/chat.spec.tsx",
+   "Agent sends and interruptions shows the dedicated limit explanation and dismisses it from the link for The next request would exceed the request_limit of 500",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"link\" and name \"agentV2.agentDetail.configure.rightPanel.learnMore common.operation.opensInNewTab\""
+  ],
+  [
+   "features/agent-v2/roster/__tests__/page.spec.tsx",
+   "RosterPage combines tags with the keyword, publication and creator filters and displays server-owned counts",
+   "Error: Unable to find role=\"radio\" and name \"agentRoster.roster.filters.published 1\""
+  ],
+  [
+   "features/agent-v2/roster/__tests__/page.spec.tsx",
+   "RosterPage keeps previous counts while the next filter request is pending, then displays the new response",
+   "Error: Unable to find role=\"radio\" and name \"agentRoster.roster.filters.published 1\""
+  ],
+  [
+   "features/agent-v2/roster/__tests__/page.spec.tsx",
+   "RosterPage renders stable zero counts before the first server response",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"radio\" and name \"agentRoster.roster.filters.published 0\""
+  ],
+  [
+   "features/contacts/im-platform/__tests__/sync-details-dialog.spec.tsx",
+   "downloads the selected latest report with contact and platform columns kept distinct and formulae escaped",
+   "AssertionError: expected 'run_id,result,contact_id,contact_name\u2026' to contain '\\ufeffrun_id,result,contact_id,contac\u2026'"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-errors.spec.tsx",
+   "offers retry after HTTP 500 and opens the recovered contact details",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-errors.spec.tsx",
+   "shows a removed contact as no longer in the directory after HTTP 404 without retry",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "does not report no results while a search after an empty one is running",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "focuses a surviving row after a single removal and names only the removal target",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "mounts a separate alert when contact details fail",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "moves focus before clearing selection and reports selection through one stable status",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "moves focus into details and returns to the row when centralized=false",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "moves focus into details and returns to the row without fetching channels when centralized=true",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "names the table, exposes contact emails and channel names, and omits a nested main",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/contacts/management/__tests__/directory-page.spec.tsx",
+   "searches once typing pauses and blocks selecting the previous contacts until the result arrives",
+   "Error: Unable to find role=\"button\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/dify-builder/__tests__/flows.spec.tsx",
+   "Dify Builder Build, Edit, and Fix flows selects Edit for a connected canvas and sends the opening goal",
+   "Error: expect(element).toBeInTheDocument()"
+  ],
+  [
+   "features/dify-builder/editor/__tests__/checklist.spec.tsx",
+   "Builder checklist fixes should hide checklist Fix while Builder is disabled",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "features/dify-builder/editor/__tests__/checklist.spec.tsx",
+   "Builder checklist fixes should keep checklist Fix disabled without edit access or while the session is busy",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "features/dify-builder/editor/__tests__/checklist.spec.tsx",
+   "Builder checklist fixes should start a checklist fix from the entry at the bottom of the list",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.panel.checklist 2\""
+  ],
+  [
+   "features/dify-builder/editor/__tests__/checklist.spec.tsx",
+   "Builder checklist fixes shows the tenant depth limit alongside fixable node warnings",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"workflow.panel.checklist 3\""
+  ],
+  [
+   "features/human-input/console/__tests__/form.spec.tsx",
+   "ConsoleHumanInputForm keeps the unavailable page when switching account fails and allows retry",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "features/human-input/console/__tests__/form.spec.tsx",
+   "ConsoleHumanInputForm switches account once while pending and returns to the original form with base path \"\"",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "features/human-input/console/__tests__/form.spec.tsx",
+   "ConsoleHumanInputForm switches account once while pending and returns to the original form with base path \"/console\"",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "features/human-input/public/__tests__/real-upload.spec.ts",
+   "public v2 file uploads uploads local files with a v2 bearer grant",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage approves the chosen knowledge bases and returns to the agent",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage asks for a reload instead of another approval once the workspace has changed",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage builds the page from the form alone: { reaches: [Array], \u2026(5) }",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage cannot approve while an admin has turned agent connections off",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage denies without granting the ticked bases, and takes no second decision",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage explains an invalid request instead of showing the consent form",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage falls back to the generic error when a limit refusal carries no limit",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage names the agent instead of a loopback port, and the site for a hosted agent",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage names the refused bases inline and shows no toast when the decision fails",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage offers the workspace select under the current-workspace reach and hides it for all",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage saves the return URL when the signed-out visitor follows the sign-in link",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage says nothing about write access the agent did not ask for",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage says so when switching workspace fails, and stays on the workspace shown",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage says the agent asked for write while read-only is chosen, and keeps read-only the default",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage says the member is at the sign-in limit and links to where they disconnect agents",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage shows the generic error for a refusal the knowledge field does not explain",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage starts at read-only in this workspace, and sends every scope up to the chosen access",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/mcp-authorize/__tests__/authorize-page.spec.tsx",
+   "McpAuthorizePage takes no approval while the page is switching workspace",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "features/network-access/app-binding/__tests__/index.spec.tsx",
+   "supported access points and binding permission lets editors select and save an existing policy without allowing policy creation",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "features/new-rag/create/__tests__/page.spec.tsx",
+   "CreateKnowledgePage can retry loading members before selecting partial access",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"option\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/new-rag/create/__tests__/page.spec.tsx",
+   "CreateKnowledgePage does not grant selected members when switching back to private access",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"option\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/new-rag/create/__tests__/page.spec.tsx",
+   "CreateKnowledgePage requires another member and creates partial access in the same request, retaining it on retry",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"option\" and name `/Alice alice@example.com/`"
+  ],
+  [
+   "features/new-rag/tidy/__tests__/page.spec.tsx",
+   "Tidy filters by kind and explains reworded duplicates found by stored vectors",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"knowledgeSpace.tidy.overlapKind 0\""
+  ],
+  [
+   "features/new-rag/tidy/__tests__/page.spec.tsx",
+   "Tidy shows progress, explains a pause and asks before turning on conflict detection",
+   "TestingLibraryElementError: Unable to find an accessible element with the role \"button\" and name \"knowledgeSpace.tidy.overlapKind 3\""
+  ],
+  [
+   "features/skills/__tests__/detail-page-clipboard.spec.tsx",
+   "SkillDetailPage clipboard clears the previous multi-selection before dragging from the file-list blank area",
+   "AssertionError: expected \"vi.fn()\" to be called with arguments: [ ObjectContaining{\u2026}, Anything ]"
+  ],
+  [
+   "features/skills/__tests__/detail-page-clipboard.spec.tsx",
+   "SkillDetailPage clipboard expands a collapsed folder after a two-second drag hover",
+   "TypeError: file tree item not found: scripts/example.ts"
+  ],
+  [
+   "features/skills/__tests__/detail-page-clipboard.spec.tsx",
+   "SkillDetailPage clipboard moves the complete multi-selection into the dropped folder",
+   "TestingLibraryElementError: Unable to find an element with the text: /^Move to/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible."
+  ],
+  [
+   "features/skills/__tests__/detail-page-clipboard.spec.tsx",
+   "SkillDetailPage clipboard moves the full file range selected with Shift-click",
+   "AssertionError: expected \"vi.fn()\" to be called with arguments: [ ObjectContaining{\u2026}, Anything ]"
+  ],
+  [
+   "features/skills/__tests__/detail-page-uploads.spec.tsx",
+   "SkillDetailPage uploads uploads externally dragged files to the highlighted folder",
+   "TestingLibraryElementError: Unable to find an element with the text: /^Upload to/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible."
+  ],
+  [
+   "features/skills/__tests__/detail-page-uploads.spec.tsx",
+   "SkillDetailPage uploads uploads externally dragged files to the root file list",
+   "TestingLibraryElementError: Unable to find an element with the text: /^Upload to/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible."
+  ],
+  [
+   "features/theme/__tests__/theme-selector.spec.tsx",
+   "includes the theme trigger in server HTML before hydration",
+   "TypeError: no window available"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists ZH-hans as zh-Hans",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists en--US as en-US",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists en_US as en-US",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists ja_JP as ja-JP",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists unsupported as en-US",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists zh-Hant as zh-Hant",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs changes and persists zh_Hans as zh-Hans",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs normalizes a share-app override without persisting console preferences",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "i18n/__tests__/client-locale.spec.ts",
+   "client locale inputs preserves the current language when the app has no override",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "next/__tests__/standalone-navigation.spec.tsx",
+   "standalone navigation outside React Router falls back to document location navigation in standalone production hosts without a router",
+   "TypeError: Cannot redefine property: assign"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling clears account A registration state before a forced reload so account B starts clean",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling does not clear console registration state for a public-app 401 redirect",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling keeps initialization password failures on the init page for its field error",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling leaves a failed session on the sign-in page to the sign-in forms",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling leaves a signed-out visit to /app/account/mcp/authorize on the page so its own sign-in prompt runs",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling leaves a signed-out visit to /app/account/oauth/authorize on the page so its own sign-in prompt runs",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling leaves a signed-out visit to /app/device on the page so its own sign-in prompt runs",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling marks a WebApp access denial as handled so the query cache does not report it",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should complete authorization recovery after an environment request succeeds",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should keep authorization recovery pending after passport succeeds",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should not run browser auth recovery when handling 401 on the server",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should preserve the current URL when a 401 response cannot be parsed",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should preserve the current URL when token refresh fails",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should reload an environment webapp after its passport becomes unauthorized",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should show forbidden when an environment request is denied",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base-request.spec.ts",
+   "request 401 handling should stop reloading when environment authorization does not recover",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base.spec.ts",
+   "buildSigninUrlWithRedirect should append redirect_url for OAuth authorize pages",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base.spec.ts",
+   "buildSigninUrlWithRedirect should not create a self-referential redirect for the signin page: /app/signin",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base.spec.ts",
+   "buildSigninUrlWithRedirect should not create a self-referential redirect for the signin page: /app/signin/",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base.spec.ts",
+   "buildSigninUrlWithRedirect should preserve the current internal URL for Console pages",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/base.spec.ts",
+   "buildSigninUrlWithRedirect should treat other paths containing a partial OAuth match as Console pages",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/__tests__/device-flow.spec.ts",
+   "account branch sends approvals with the console CSRF token",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/__tests__/event-stream.spec.ts",
+   "generated client streams sends the completion request through the console contract and parses SSE frames",
+   "TypeError: unusable"
+  ],
+  [
+   "service/__tests__/event-stream.spec.ts",
+   "generated client streams streams the workflow generator plan and result",
+   "TypeError: unusable"
+  ],
+  [
+   "service/__tests__/share-audio-to-text.spec.ts",
+   "audioToText Endpoint mapping should upload to the installed app endpoint",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "service/__tests__/share-audio-to-text.spec.ts",
+   "audioToText Endpoint mapping should upload to the public web app endpoint",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "service/__tests__/share-audio-to-text.spec.ts",
+   "audioToText Endpoint mapping should upload to the trial app endpoint",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "service/__tests__/share-human-input-submit.spec.ts",
+   "Web App human input submission preserves legacy submission for version 1",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/__tests__/share-human-input-submit.spec.ts",
+   "Web App human input submission preserves legacy submission for version undefined",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/__tests__/share-human-input-submit.spec.ts",
+   "Web App human input submission submits v2 forms through the passport-authenticated Web App contract",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/__tests__/share-human-input-submit.spec.ts",
+   "Web App human input submission uses the environment app API prefix when submitting its v2 form",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/__tests__/share-human-input-upload.spec.ts",
+   "human input form upload services should fetch upload token before local file upload",
+   "AssertionError: expected \"vi.fn()\" to be called once with arguments: [ { \u2026(4) } ]"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE GET ignores a delayed 401 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE GET ignores a delayed 403 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE GET ignores a delayed 500 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE POST ignores a delayed 401 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE POST ignores a delayed 403 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "public SSE POST ignores a delayed 500 body from the previous account",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "retires a JSON 401 error after the account changes while its body is pending",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "retires a JSON 403 error after the account changes while its body is pending",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/webapp-response-races.spec.ts",
+   "retires a JSON 500 error after the account changes while its body is pending",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/__tests__/xhr-fetch.spec.ts",
+   "createXhrFetch sends the body when the browser has no Request.body, as in Firefox",
+   "AssertionError: expected '[object FormData]' to contain 'filename=\"notes.txt\"'"
+  ],
+  [
+   "service/__tests__/xhr-fetch.spec.ts",
+   "createXhrFetch sends the serialized request and resolves the response",
+   "AssertionError: expected 'text/plain;charset=UTF-8' to match /^multipart\\/form-\u2026/form-data; boundary="
+  ],
+  [
+   "service/common-queries.spec.ts",
+   "logoutMutationOptions clears persisted session identity and replaces the document with base path \"\"",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/common-queries.spec.ts",
+   "logoutMutationOptions clears persisted session identity and replaces the document with base path \"/console\"",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/common-queries.spec.ts",
+   "logoutMutationOptions keeps the session identity and current document when logout fails",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/common-queries.spec.ts",
+   "logoutMutationOptions preserves the OAuth return URL across the document replacement",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/console/__tests__/upload.spec.ts",
+   "console contract uploads sends the datasets upload over XHR with auth headers and reports progress",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "service/console/__tests__/upload.spec.ts",
+   "console contract uploads sends the knowledge_pipeline upload over XHR with auth headers and reports progress",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "service/console/client.spec.ts",
+   "consoleQuery transport context uploads external agent test files with a page session as multipart data",
+   "AssertionError: expected 'text/plain;charset=UTF-8' to contain 'multipart/form-data; boundary='"
+  ],
+  [
+   "service/console/client.spec.ts",
+   "consoleQuery transport context uploads icon files as multipart data and forwards progress through the Console transport",
+   "AssertionError: expected 'text/plain;charset=UTF-8' to contain 'multipart/form-data; boundary='"
+  ],
+  [
+   "service/console/client.spec.ts",
+   "consoleQuery transport context uploads ifpkg bytes with overwrite target existing-workflow",
+   "AssertionError: expected 'text/plain;charset=UTF-8' to contain 'multipart/form-data; boundary='"
+  ],
+  [
+   "service/console/client.spec.ts",
+   "consoleQuery transport context uploads ifpkg bytes with overwrite target undefined",
+   "AssertionError: expected 'text/plain;charset=UTF-8' to contain 'multipart/form-data; boundary='"
+  ],
+  [
+   "service/fetch.spec.ts",
+   "base Error responses redirects a legacy app to SSO even when another app uses account sign-in",
+   "TypeError: Cannot redefine property: reload"
+  ],
+  [
+   "service/webapp-address.spec.ts",
+   "WebAppAddress does not resolve a browser address during server rendering",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/webapp-address.spec.ts",
+   "WebAppAddress resolves a migration route when returning from WebApp sign-in",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/webapp-address.spec.ts",
+   "WebAppAddress uses the migration route app instead of a different redirect target",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redeem a callback when its URL differs from the initiating tab\u2019s return path",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redirect a stale unauthorized response after an account switch",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redirect account 401s on /chat/shared-code",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redirect account 401s on /signin",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redirect account errors with status 403",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client does not redirect account errors with status 500",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client ignores pending sign-in configuration after account change",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client ignores pending sign-in configuration after leaving My apps",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client preserves the original unauthorized error without redirecting after a bootstrap network failure",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client preserves the original unauthorized error without redirecting after a bootstrap server failure",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client redirects an unauthorized My Account profile to Web App sign-in",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client redirects unauthorized apps to personal sign-in",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client redirects unauthorized favorite to personal sign-in",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client redirects unauthorized profile to personal sign-in",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client saves /account/password with the account cookie and JSON body without App credentials",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client saves /account/profile with the account cookie and JSON body without App credentials",
+   "TypeError: Cannot construct a Request with a Request object that has already been used."
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client stops sign-in when the cookie is unavailable after the code exchange",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client uses the Console sign-in prefix instead of the local Web app prefix",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client uses the initiating tab\u2019s verifier to exchange a My Apps code before restoring the original URL",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/account-client.spec.ts",
+   "generated account Web App client uses the same-origin root when the Console prefix is empty",
+   "TypeError: Cannot redefine property: replace"
+  ],
+  [
+   "service/webapp/__tests__/browser.spec.ts",
+   "webAppClient transport options keeps the upload body when rewriting the URL with Request.body",
+   "AssertionError: expected '[object FormData]' to contain 'filename=\"notes.txt\"'"
+  ],
+  [
+   "service/webapp/__tests__/browser.spec.ts",
+   "webAppClient transport options keeps the upload body when rewriting the URL without Request.body, as in Firefox",
+   "AssertionError: expected '[object FormData]' to contain 'filename=\"notes.txt\"'"
+  ],
+  [
+   "test/__tests__/fake-api.spec.ts",
+   "installFakeApi answers XMLHttpRequest uploads with the uploaded form data",
+   "TypeError: Content-Type was not one of \"multipart/form-data\" or \"application/x-www-form-urlencoded\"."
+  ],
+  [
+   "test/__tests__/fake-api.spec.ts",
+   "request shapes the Python API rejects accepts a form body on an upload endpoint, whose body has a file field",
+   "AssertionError: expected false to be true // Object.is equality"
+  ],
+  [
+   "test/__tests__/fake-api.spec.ts",
+   "request shapes the Python API rejects accepts a form body when one of the body variants is an upload",
+   "AssertionError: expected false to be true // Object.is equality"
+  ],
+  [
+   "test/__tests__/fake-api.spec.ts",
+   "request shapes the Python API rejects fails the test when a form body is sent to a JSON endpoint whose field accepts anything",
+   "Error: expected [Function] to throw error matching /\u2026/form-data body, but the API reads this body as JSON but got 'Fake API problems:\\napps.byAppId.work\u2026'"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect navigates to a CSV download directly with basePath ",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect navigates to a CSV download directly with basePath /console",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target / with basePath  as /",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /apps?tag=agent#latest with basePath /console as /apps?tag=agent#latest",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console-apps with basePath /console as /console-apps",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console/%252Fevil.example with basePath /console as /",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console/%2Fevil.example with basePath /console as /",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console//evil.example with basePath /console as /",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console/\\evil.example with basePath /console as /",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console/apps?tag=agent#latest with basePath /console as /apps?tag=agent#latest",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should navigate the internal target /console?tag=agent#latest with basePath /console/ as /?tag=agent#latest",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/__tests__/login-redirect.client.spec.ts",
+   "replaceLoginRedirect should replace the browser location for an absolute target",
+   "TypeError: Cannot redefine property: location"
+  ],
+  [
+   "utils/csv.spec.ts",
+   "exports CSV data with UTF-8 BOM and appends the .csv extension when omitted",
+   "AssertionError: expected 'name,note\\r\\nAlice,\"Hello, \"\"world\"\"\"' to be '\\ufeffname,note\\r\\nAlice,\"Hello, \"\"wo\u2026' // Object.is equality"
+  ]
+ ],
+ "fail_only_happy-dom": [],
+ "both_fail": [],
+ "other": [
+  [
+   "features/dify-builder/session/__tests__/errors.spec.ts",
+   "Builder request errors does not infer a recovery code from an unstructured error: Response {}",
+   "missing",
+   "passed"
+  ],
+  [
+   "features/dify-builder/session/__tests__/errors.spec.ts",
+   "Builder request errors does not infer a recovery code from an unstructured error: [Response]",
+   "passed",
+   "missing"
+  ]
+ ]
+}
