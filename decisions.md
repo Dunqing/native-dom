@@ -1423,3 +1423,9 @@ Coordinator's instruction (not a user quote), following t970's recommendation (r
 ## 2026-12-23 ~00:20 UTC (r22 pass 106): t972 classifies t971's 157 worse cases; t943 held
 
 Coordinator's own call (not a user decision): t971 missed "no layout worse than main", the review the user approved now classifies those cases, and the user's rule still applies (a must-fix moves the table task to v0.0.16). Landing (t943) doesn't start until the coordinator has seen t972's result, even if it passes.
+
+## 2026-12-23 ~01:25 UTC (r22 pass 108): v0.0.15 keeps waiting for the table review; slowdown is release-blocking
+
+Asked whether to drop the second table task from v0.0.15 so the pre-release tests can start, the user: "wait for it." v0.0.15 keeps waiting for the table review (t972); the must-fix rule stands.
+
+The user also asked "slower in last monitor benchmark run?". Coordinator's own call, not a user decision: the data backs it (run 51205746467 on 18024db against 50949580435 on be9a13d), so t974 investigates it as release-blocking, and t944-t946 also wait for t974. It lands nothing; the result comes back to the coordinator.
