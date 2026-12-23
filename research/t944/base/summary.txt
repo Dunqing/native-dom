@@ -24,3 +24,4 @@ lexical vmForks exit=0 124s
 tiptap vmThreads exit=0 25s
 tiptap vmForks exit=0 22s
 svelte vmThreads exit=0 41s
+svelte vmForks exit=0 38s
