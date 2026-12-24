@@ -1,0 +1,19 @@
+{
+ "task": "t983",
+ "attempt": 1,
+ "status": "landed",
+ "sha": { "main": "dab0f4b feat(vitest): warn when realmPool() runs without a plugin" },
+ "gate": "On dab0f4b (main was 3f88222; no rebase needed): pnpm -w check, pnpm -w typecheck, pnpm -w docs:links, pnpm -w fmt, @native-dom/vitest build + test (20 files, 223 passed, 2 skipped), pnpm -w release:packages:pack all passed. No Rust changed. CI run 51597666290 on dab0f4b green: Workspace Node 22/24/26 and Measurement screen passed (https://github.com/Dunqing/native-dom/actions/runs/51597666290). No WPT, real-world suites or timing, as the brief says.",
+ "summary": "realmPool() prints one NATIVE_DOM_REALM_PLUGIN warning per process when it starts a worker for a second non-node file of a project that no plugin passed to configureRealmPool() and whose isolate Vitest chose (providedOptions, with the existing inline-project rule). It names the project ('the root project' when unnamed) and both fixes: add nativeDom(), or set isolate: false. Explicit isolate: true (config or --isolate) and realmPool({ suppressRealmWarnings: true }) silence it; a single-file run and node files don't warn. The check is in createPoolWorker in the main process. The worker-start count resets on watch-mode reruns. New test realm-plugin-warning.test.ts covers once-in-the-implicit-case and none with nativeDom(), isolate: false, isolate: true (config and CLI), suppressRealmWarnings, a single file and node files. Docs: README Managed forks paragraph, docs/agents.md (after 'Try realm mode' skip list and in Compare pools), docs/diagnostics.md section 'realmPool() without a plugin' with the exact text, docs/options.md, and docs/design/realm-mode.md 'Without a plugin' (decision, t982 numbers, reuse-behind-Vitest rejected, why nativeDomBrowser() isn't named: without it a browser project runs in Vitest's browser mode, which doesn't use the pool).",
+ "known_gaps": [
+  "Review (fix diff): after a programmatic Vitest server restart with an inline config that keeps the same realmPool() instance, the rerun hook isn't re-added (Vitest clears _onUserTestsRerun), so the worker-start count (and the existing leak-warning cap) stops resetting; a later single-file rerun can print the warning. Programmatic API only; the CLI re-imports the config.",
+  "Review (fix diff): vitest.rerunTestSpecifications() called while a run is in progress resets the count mid-run, so a single-file rerun can reach 2 starts and warn. Programmatic API only.",
+  "In both cases the warning prints at most once per process and its text stays true (the project does start a process per file). No watch-mode test for the rerun reset.",
+  "The plugins' suppressRealmWarnings doc comments still list four codes: with a plugin the project is configured, so NATIVE_DOM_REALM_PLUGIN can't fire there; only realmPool()'s list and docs/options.md name it."
+ ],
+ "gotchas": [
+  "Running a single vitest-package test that starts Vitest on realmPool() needs the runtime built first (pnpm --filter @native-dom/runtime build), else every fixture file fails with 'Failed to resolve entry for package @native-dom/runtime' and the run reports zero files.",
+  "A test that times out mid-startVitest leaves its mkdtemp fixture under packages/vitest/test/; delete it before git add."
+ ],
+ "wip_branch": "wip/perf-2-t983 (dab0f4b, same as main; can be deleted)"
+}
