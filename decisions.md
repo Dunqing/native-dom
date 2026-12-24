@@ -1477,3 +1477,7 @@ User's words since pass 122.
 ## 2026-12-23 ~22:38 UTC (r24 pass 130): fix the realmPool FormData bug for v0.0.16
 
 The coordinator asked "realmPool FormData bug: should I start the fix for v0.0.16?" (and listed the other open items separately). User's words: "Yes". It covers only that fix (t979, reviewed by t980).
+
+## 2026-12-24 (recorded in r24 pass 135): look into realmPool's slowness on Dify
+
+The coordinator asked "Should I look into why `realmPool` is slow on Dify next?", having said it would only investigate and bring the cause and a proposed fix before changing anything. User's words: "Go ahead to look". It covers the investigation only (t982); any fix, release or monitor run is the user's to decide.
