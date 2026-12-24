@@ -21,6 +21,6 @@
  "wip_branch": "wip/perf-2-t984",
  "approval": null,
  "blocked_by": null,
- "archived": false,
+ "archived": true,
  "note": "Negative finding: no fix needed (results/t984-a1.json). Session idle since 14:06 UTC 2026-12-24; not archived yet."
 }
