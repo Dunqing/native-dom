@@ -1,0 +1,19 @@
+{
+ "task": "t984",
+ "attempt": 1,
+ "status": "landed",
+ "sha": { "main": "none (review only; reviewed dab0f4b, diff 3f88222c..dab0f4bf)" },
+ "finding": "negative",
+ "gate": "No code change, so no gate (AGENTS.md: review with no code change). /code-review medium on 3f88222c..dab0f4bf: no important findings.",
+ "summary": "NATIVE_DOM_REALM_PLUGIN checked in a fresh project installed from packed tarballs (@native-dom/vitest, runtime, native-core with a release .node, vitest-environment-native-dom; Vitest 5.1.2, Node 22.24) built from main dab0f4b. It warns exactly once, and the text matches docs/diagnostics.md byte for byte (apart from the pid and project name): implicit isolate (4 files, 4 processes); named project in a multi-project config where one project lacks the plugin ('project \"nop\"'); happy-dom and jsdom projects on realmPool() without a plugin. It doesn't warn for: isolate: false, isolate: true (config), --isolate, --no-isolate, nativeDom(), realmPool({ suppressRealmWarnings: true }), a single file, node-environment files, one DOM file plus one node file, root isolate: false/true over inline projects, a root nativeDom() reaching a non-extending inline project (that project did reuse: 1 pid), or a project with its own plugins under a root nativeDom() (also configured, 1 pid). Watch mode: one warning over the first run, a single-file rerun, a config-change restart and a two-file rerun. happy-dom/jsdom: the advice is right: adding nativeDom() to a happy-dom project on realmPool() silences the warning and reuses one process (4 files, 1 pid at --maxWorkers=1); NATIVE_DOM_REALM_ENVIRONMENT still prints there, as designed. No fix needed.",
+ "known_gaps": [
+  "Unchanged from t983: the two programmatic-rerun cases and the plugins' suppressRealmWarnings doc comments that list four codes. Not re-tested (programmatic API only).",
+  "Vitest 5.1.2 itself prints an 'Isolate N workers spawned ... faster with isolate: false' summary line in the same implicit case, so users see the advice twice. Harmless; noted only."
+ ],
+ "gotchas": [
+  "@native-dom/native-core's packed tarball has no .node (it comes from the platform package); for a packed-install test, copy the built .node into node_modules/.pnpm/@native-dom+native-core*/node_modules/@native-dom/native-core/.",
+  "Without the plugin, environment: 'native-dom' needs vitest-environment-native-dom installed (documented in the README), else every file fails with 'Failed to load url .../native-dom'.",
+  "vp isn't on PATH in this container even after setup-repo; pnpm install and napi build work directly."
+ ],
+ "wip_branch": null
+}
