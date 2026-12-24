@@ -16,7 +16,7 @@
  "model": null,
  "effort": "medium",
  "status": "running",
- "session": null,
+ "session": "session_018ogydZxmjCzSxK53g7wwpr",
  "attempts": 1,
  "wip_branch": "wip/perf-2-t984",
  "approval": null,
