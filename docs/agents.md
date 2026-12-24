@@ -170,6 +170,8 @@ Skip this step for:
 - A project that sets `pool`, `isolate` or `poolOptions` on purpose (check its comment or `git log -S isolate`).
 - Node 24 before 24.22.0, whose realm workers can crash ([requirements](getting-started.md#requirements)).
 
+A project that already sets `pool: realmPool()` and `environment` still needs `nativeDom()` in its `plugins`, or `isolate: false`: without either, Vitest's default `isolate: true` starts a new process for every file ([`NATIVE_DOM_REALM_PLUGIN`](diagnostics.md#realmpool-without-a-plugin)). Add the plugin unless the project sets `isolate` on purpose.
+
 ### Report the result
 
 Report the versions, the pool, wall times (`.native-dom/*.time`), passes, failures and skips before and after. List each unresolved failure with its kind, its source and the evidence: the minimal test, Chromium's result, the run count. Account for every MISSING test and unhandled error. Include `NATIVE_DOM_REALM_LEAK` and `NATIVE_DOM_REALM_LEFTOVER` warnings; they don't fail tests ([realms that stay alive](diagnostics.md#realms-that-stay-alive)).
@@ -220,7 +222,7 @@ const app = {
 };
 ```
 
-Check for `--pool` overrides and `isolate: true`, which starts a process per file. Run one warm-up pair, then one or two timed pairs in alternating order:
+Keep `nativeDom()` next to `realmPool()`, or set `isolate: false`: without either, Vitest's default `isolate: true` starts a process per file. Check for `--pool` overrides and `isolate: true`, which does the same. Run one warm-up pair, then one or two timed pairs in alternating order:
 
 ```sh
 pool_run() { cr run "$1" -- pnpm exec vitest run "${vitest_args[@]}" --maxWorkers=4 \

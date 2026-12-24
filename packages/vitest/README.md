@@ -142,6 +142,8 @@ export default defineConfig({
 });
 ```
 
+Keep the plugin when you set the pool yourself: it turns off Vitest's default `isolate: true`, so files reuse forks. Without a plugin, set `isolate: false`, or every file starts a new process (319 forks for 319 files, and 1.6x the wall time, on one suite). `realmPool()` warns once when that happens ([`NATIVE_DOM_REALM_PLUGIN`](https://github.com/Dunqing/native-dom/blob/main/docs/diagnostics.md#realmpool-without-a-plugin)); an explicit `isolate: true` silences it. Each file still gets a fresh realm with `isolate: false`.
+
 A browser project imports it from `@native-dom/vitest/browser` instead:
 
 ```ts
@@ -163,7 +165,7 @@ Outside browser mode, files using Vitest's built-in `node` environment, includin
 
 Check the exit code and unhandled errors even when all assertions pass. If a lazy import reports `window is not defined` or `Vite module runner has been closed`, await the component's ready promise before unmounting it, or try `await vi.dynamicImportSettled()` in the test.
 
-**Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. When Vitest chooses the count itself, the plugins limit it to the smallest of one less than the CPUs, the machine's performance cores and what memory allows; an explicit count always wins (see [Worker count](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#worker-count)). If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers.
+**Workers.** Both plugins respect explicit isolation and worker counts. Set `test.maxWorkers` in the project or pass `--maxWorkers` on the CLI. When Vitest chooses the count itself, the plugins limit it to the smallest of one less than the CPUs, the machine's performance cores and what memory allows; an explicit count always wins (see [Worker count](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#worker-count)). If you select `realmPool()` without a plugin, set `isolate: false` to reuse workers ([Managed forks](#managed-forks)).
 
 **Memory.** The [pool checks memory](https://github.com/Dunqing/native-dom/blob/main/docs/design/realm-mode.md#managed-forks) between files. A single worker restarts at 600 MiB RSS or 400 MiB of used heap. Parallel workers can borrow unused capacity from peers, up to 900 MiB RSS or 600 MiB heap. Setting `vmMemoryLimit` disables borrowing and replaces only the heap threshold.
 

@@ -15,6 +15,7 @@ Compare the same tests before and after the change. See [Performance tuning](#pe
 | Much of the time is garbage collection       | [Garbage collection](#garbage-collection)                                                                       |
 | A `NATIVE_DOM_REALM_ENVIRONMENT` warning     | [happy-dom or jsdom files in realmPool()](#happy-dom-or-jsdom-files-in-realmpool)                               |
 | A `NATIVE_DOM_REALM_DOCBLOCK` warning        | [native-dom files outside realm mode](#native-dom-files-outside-realm-mode)                                     |
+| A `NATIVE_DOM_REALM_PLUGIN` warning          | [realmPool() without a plugin](#realmpool-without-a-plugin)                                                     |
 
 ## Telling a change from noise
 
@@ -186,6 +187,16 @@ In real suites most GC time is scavenges (83% on Nuxt UI), and scavenge time gro
 ```
 
 Paths are relative to the project root. It lists the first ten files, then `and N more`. The warning doesn't mean a file failed. If one of the listed files fails only under `realmPool()`, give it native-dom's environment, or move it to a project with `pool: "forks"`. Hide the warning with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_ENVIRONMENT`, or all four realm warnings with [`suppressRealmWarnings`](options.md#native-domvitest-and-vitest-environment-native-dom). Why `realmPool()` keeps these files in a realm: [Other DOM environments](design/realm-mode.md#other-dom-environments).
+
+## realmPool() without a plugin
+
+Forks get reused only when `isolate` is off, and the plugins turn it off. A project with `pool: realmPool()` and neither `nativeDom()` nor `nativeDomBrowser()` keeps Vitest's default `isolate: true`, so every file starts a new process: on one suite, 319 processes for 319 files and 1.6x the wall time ([Without a plugin](design/realm-mode.md#without-a-plugin)). When a second file of such a project starts a process, `realmPool()` prints one Node warning with code `NATIVE_DOM_REALM_PLUGIN`:
+
+```text
+(node:12345) [NATIVE_DOM_REALM_PLUGIN] Warning: realmPool() starts a new process for every test file of project "app": without nativeDom(), Vitest's default `isolate: true` stays on, so realmPool() can't reuse its workers. Add nativeDom() to `plugins`, or set `isolate: false` (each file still runs in a fresh realm). To keep a process per file, set `isolate: true`.
+```
+
+An unnamed project reads `the root project`. Add `nativeDom()` to the project's `plugins` (it also limits the worker count to what memory allows), or set `isolate: false`. To keep a process per file, set `isolate: true` in the config or pass `--isolate`, which silences the warning. A run with a single file doesn't warn, nor do files on the `node` environment, which get a process each by design. Hide it with `NODE_OPTIONS=--disable-warning=NATIVE_DOM_REALM_PLUGIN` or `realmPool({ suppressRealmWarnings: true })`.
 
 ## native-dom files outside realm mode
 

@@ -92,8 +92,8 @@ function availableMemory(): number {
 export interface RealmPoolOptions {
   /**
    * Turns off the realm warnings this pool prints: NATIVE_DOM_REALM_LEAK,
-   * NATIVE_DOM_REALM_LEFTOVER and NATIVE_DOM_REALM_ENVIRONMENT. nativeDom() and
-   * nativeDomBrowser() take the same option for all of their projects' pools.
+   * NATIVE_DOM_REALM_LEFTOVER, NATIVE_DOM_REALM_ENVIRONMENT and NATIVE_DOM_REALM_PLUGIN.
+   * nativeDom() and nativeDomBrowser() take the same option for all of their projects' pools.
    */
   suppressRealmWarnings?: boolean;
 }
@@ -115,7 +115,8 @@ export function warningsOption(name: string, options: RealmPoolOptions): boolean
 /**
  * Use as test.pool with nativeDom() or nativeDomBrowser(). Each file runs in a
  * fresh realm. Vitest owns scheduling, cancellation, error reporting and
- * process teardown.
+ * process teardown. Without a plugin, set `isolate: false` to reuse workers;
+ * otherwise it warns once (NATIVE_DOM_REALM_PLUGIN).
  */
 export function realmPool(options: RealmPoolOptions = {}): PoolRunnerInitializer {
   const quiet = warningsOption("realmPool", options);
@@ -129,18 +130,25 @@ export function realmPool(options: RealmPoolOptions = {}): PoolRunnerInitializer
     (message) => process.emitWarning(message, { code: realmLeakCode }),
     "under this realmPool()"
   );
+  // Per project config, this run's non-node files that started a worker under implicit
+  // isolation (warnWithoutPlugin()).
+  let isolatedStarts = new WeakMap<object, number>();
   let rerunHooked = false;
   return {
     name: realmPoolName,
     createPoolWorker: (options) => {
-      // A watch-mode rerun warns again, up to the same cap.
+      // A watch-mode rerun warns again, up to the same cap, and counts its own worker starts.
       if (!rerunHooked) {
         rerunHooked = true;
-        options.project.vitest.onTestsRerun(() => leakWarnings.reset());
+        options.project.vitest.onTestsRerun(() => {
+          leakWarnings.reset();
+          isolatedStarts = new WeakMap();
+        });
       }
       // The plugins' option reaches a pool the user set through the project's environment
       // options.
       const off = quiet || realmWarningsOff(options.project.config.environmentOptions);
+      if (!off) warnWithoutPlugin(options, isolatedStarts);
       return new RealmWorker(options, retiring, budget, leakWarnings, off);
     }
   };
@@ -344,6 +352,42 @@ function inlineSets(projects: unknown, sets: (test: InlineTest) => boolean): boo
 }
 
 const limited = new WeakSet<object>();
+// Project configs that a plugin passed to configureRealmPool().
+const configured = new WeakSet<object>();
+let pluginWarned = false;
+export const pluginCode = "NATIVE_DOM_REALM_PLUGIN";
+
+/**
+ * Warns once per process when realmPool() starts a new worker for a second non-node file of a
+ * project that no plugin configured and whose isolate Vitest chose: Vitest's default
+ * `isolate: true` then stops each worker after one file, so every file starts a new process
+ * (t982: 319 forks on Dify's 319 files). A run of a single file, and node files, which get a
+ * fork each by design, don't warn. Runs in the main process, from createPoolWorker. See
+ * docs/design/realm-mode.md "Without a plugin".
+ */
+function warnWithoutPlugin(options: PoolOptions, isolatedStarts: WeakMap<object, number>): void {
+  if (pluginWarned || options.environment.name === "node") return;
+  const { project } = options;
+  const { config } = project;
+  if (configured.has(config) || !config.isolate) return;
+  // Without providedOptions, an isolate the user set can't be told from Vitest's.
+  if (!(config as ProvidedConfig).providedOptions || !implicitIsolate(project)) return;
+  const starts = (isolatedStarts.get(config) ?? 0) + 1;
+  isolatedStarts.set(config, starts);
+  if (starts < 2) return;
+  pluginWarned = true;
+  process.emitWarning(pluginWarning(project.name), { code: pluginCode });
+}
+
+export function pluginWarning(name: string): string {
+  const project = name ? `project "${name}"` : "the root project";
+  return (
+    `realmPool() starts a new process for every test file of ${project}: without nativeDom(), ` +
+    "Vitest's default `isolate: true` stays on, so realmPool() can't reuse its workers. Add " +
+    "nativeDom() to `plugins`, or set `isolate: false` (each file still runs in a fresh " +
+    "realm). To keep a process per file, set `isolate: true`."
+  );
+}
 
 /**
  * Reuse workers unless the project sets isolate, and limit a worker count
@@ -354,6 +398,7 @@ const limited = new WeakSet<object>();
  */
 export function configureRealmPool(project: TestProject): void {
   const { config, vitest } = project;
+  configured.add(config);
   const { providedOptions } = config as ProvidedConfig;
   if (!providedOptions) return;
   if (implicitIsolate(project)) config.isolate = false;
