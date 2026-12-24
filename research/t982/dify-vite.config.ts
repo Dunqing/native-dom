@@ -1,0 +1,309 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { configDefaults, defineConfig, lazyPlugins } from 'vite-plus'
+import { playwright } from 'vite-plus/test/browser-playwright'
+import languages from './i18n/languages.ts'
+import { partialNamespaceLocales } from './i18n/partial-namespaces.ts'
+import { customI18nHmrPlugin } from './plugins/vite/custom-i18n-hmr.ts'
+import { documentPlugin } from './plugins/vite/document.ts'
+import { i18nAnalysisPlugin } from './plugins/vite/i18n-analysis.ts'
+import { i18nLocaleBundlesPlugin } from './plugins/vite/i18n-locale-bundles.ts'
+import { getRootClientInjectTarget } from './plugins/vite/inject-target.ts'
+import { nextStaticImageTestPlugin } from './plugins/vite/next-static-image-test.ts'
+import { spaDevPlugin } from './plugins/vite/spa-html.ts'
+import { loadServerEnvFiles } from './server/load-env.ts'
+
+// t978: TEST_POOL=realm selects native-dom's realmPool(); other values are passed as the pool name.
+const nativeRealmPool =
+  process.env.TEST_POOL === 'realm' || process.env.TEST_POOL === 'realmplugin' ? (await import('@native-dom/vitest/config')).realmPool : undefined
+// t982: TEST_POOL=realmplugin also adds nativeDom(), as native-dom's docs pair realmPool() with it.
+const nativeDomPlugin =
+  process.env.TEST_POOL === 'realmplugin' ? (await import('@native-dom/vitest/config')).nativeDom : undefined
+const projectRoot = fileURLToPath(new URL('.', import.meta.url))
+const isCI = !!process.env.CI
+// For builds whose revision another build already checks. Only the exact value `true` opts out.
+const skipI18nAnalysis = process.env.DIFY_SKIP_I18N_ANALYSIS === 'true'
+const localeBundles = () =>
+  i18nLocaleBundlesPlugin({
+    localesDir: fileURLToPath(new URL('./i18n/locales', import.meta.url)),
+    locales: languages.languages.filter(({ supported }) => supported).map(({ value }) => value),
+    defaultLocale: 'en-US',
+    partialNamespaceLocales,
+  })
+const rootClientInjectTarget = getRootClientInjectTarget(projectRoot)
+// Spec harnesses read mutable locals while rendering and expect every rerender to see the new value,
+// which React Compiler caches. Compile only the code under test.
+const compilerTestExclude = [
+  /\/node_modules\//,
+  /\/(?:__tests__|__mocks__)\//,
+  /\.(?:spec|test)\.[jt]sx?$/,
+  /\/web\/test\//,
+]
+const browserTestPattern = '{app,features}/**/*.browser.spec.{ts,tsx}'
+// `--changed` follows source imports, so inputs outside the module graph rerun every test.
+// Keep coverage-counted sources out of `?raw` imports: those report zero lines.
+const forceRerunTriggers = [
+  ...configDefaults.forceRerunTriggers,
+  '**/pnpm-lock.yaml',
+  '**/pnpm-workspace.yaml',
+  '**/patches/**',
+  // `tsconfigPaths` resolves aliases from these files.
+  '**/web/tsconfig.json',
+  '**/packages/tsconfig/**',
+  // Specs read these from disk or copy them into a temporary project.
+  '**/web/public/embed{,.min}.js',
+  '**/web/public/logo/logo.svg',
+  '**/web/index.html',
+  '**/web/public/agent-faces/**',
+  '**/web/i18n/locales/*/{skill,deployments}.json',
+  '**/web/i18n/lib.client.ts',
+  '**/web/app/route-metadata.ts',
+  '**/web/scripts/check-i18n{.js,-values.ts}',
+  '**/api/controllers/console/wraps.py',
+  '**/api/services/knowledge_rate_limit_service.py',
+  // Browser setup loads global styles through CSS imports, which the module graph does not track.
+  '**/web/app/styles/**',
+  '**/web/themes/**',
+  '**/web/app/components/base/premium-badge/index.css',
+  '**/packages/dify-ui/src/{styles,themes,plugins}/**',
+]
+
+export default defineConfig(({ mode }) => {
+  const isTest = mode === 'test'
+  // Read like the server does: Vite ranks `.env.production` and `.env.local` the other way around.
+  const targetEnv = { ...process.env }
+  if (!isTest) loadServerEnvFiles({ envDir: projectRoot, nodeEnv: mode, targetEnv })
+  const basePath = (targetEnv.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/$/, '')
+
+  return {
+    base: basePath ? `${basePath}/` : '/',
+    build: {
+      outDir: 'dist/client',
+      // The CSP allows fonts from the same origin only, so they must not become data URIs.
+      assetsInlineLimit: (filePath) => (/\.(?:woff2?|ttf|otf)$/.test(filePath) ? false : undefined),
+      // Match package.json's browserslist; these targets support native top-level await.
+      target: ['chrome111', 'edge111', 'firefox128', 'safari16.4', 'ios16.4'],
+    },
+    environments: {
+      // Only the browser build: a Cloudflare Worker must keep the exports of its entry.
+      client: {
+        build: {
+          // Files import each other through this map instead of by content hash. Without it, one edit
+          // renames half of the files, and returning visitors download them again.
+          chunkImportMap: true,
+          rolldownOptions: {
+            experimental: {
+              chunkImportMap: {
+                // The map is part of every HTML response. Single translation files import nothing, so a
+                // change to one already stops at the mapped file that imports it.
+                include: /^(?!i18n-)/,
+              },
+            },
+            // `inlineChunks` requires an explicit value; nothing imports the exports of our entry.
+            preserveEntrySignatures: false,
+            output: {
+              codeSplitting: {
+                // Gives translations names of their own; `layout` and others also name code.
+                groups: [
+                  {
+                    test: /\/i18n\/locales\/.+\.json$/,
+                    name: (id) => id.replace(/^.*\/locales\/([^/]+)\/([^/]+)\.json$/, 'i18n-$1-$2'),
+                  },
+                ],
+                // Code shared by lazy routes otherwise becomes hundreds of tiny files, which queue up on
+                // HTTP/1.1 because browsers open six connections per host. Copies share one module state.
+                inlineChunks: { maxSize: 30 * 1024 },
+              },
+            },
+          },
+        },
+      },
+    },
+    plugins: lazyPlugins(async () => {
+      const { default: react } = await import('@vitejs/plugin-react')
+
+      if (isTest)
+        return [
+          ...(nativeDomPlugin ? [nativeDomPlugin()] : []),
+          nextStaticImageTestPlugin({ projectRoot, isTest: true }),
+          localeBundles(),
+          react({ compiler: true, exclude: compilerTestExclude }),
+        ]
+
+      const [{ default: tailwindcss }, { default: Inspect }] = await Promise.all([
+        import('@tailwindcss/vite'),
+        import('vite-plugin-inspect'),
+      ])
+
+      return [
+        nextStaticImageTestPlugin({ projectRoot, isTest: false }),
+        localeBundles(),
+        !skipI18nAnalysis &&
+          i18nAnalysisPlugin({
+            adapters: [
+              { module: 'i18n/lib.client.ts', exportName: 'useTranslation', namespaceArgument: 0 },
+              { module: 'i18n/server.ts', exportName: 'getTranslation', namespaceArgument: 0 },
+              {
+                module: 'app/route-metadata.ts',
+                exportName: 'getRouteMetadata',
+                namespaceArgument: 0,
+                selectorArgument: 1,
+              },
+            ],
+          }),
+        Inspect(),
+        tailwindcss(),
+        react({ compiler: true }),
+        spaDevPlugin(projectRoot),
+        documentPlugin(path.join(projectRoot, 'app')),
+        customI18nHmrPlugin({ injectTarget: rootClientInjectTarget }),
+      ]
+    }),
+    resolve: {
+      tsconfigPaths: true,
+      alias: { '~@': projectRoot },
+    },
+    ...(!isTest
+      ? {
+          optimizeDeps: {
+            // Keep skipToken shared by the unbundled React Query and oRPC clients.
+            exclude: ['@tanstack/react-query', '@tanstack/query-core'],
+          },
+          server: {
+            port: 3000,
+          },
+        }
+      : {}),
+
+    // Vitest config
+    test: {
+      // Vitest 5 stores Browser Mode failure screenshots as attachments; CI uploads this directory on failure.
+      attachmentsDir: './.vitest-browser/attachments',
+      forceRerunTriggers,
+      // boundary: Monaco's word highlighter schedules work on a 50 ms `Delayer` after cursor, focus
+      // and content changes and never handles the promise it returns, so disposing an editor inside
+      // that window rejects it with Monaco's `CancellationError`, which Monaco treats as expected.
+      // Browser specs unmount right after their last interaction, so ignore only that rejection.
+      onUnhandledError: (error) =>
+        !(
+          error.name === 'Canceled' &&
+          error.message === 'Canceled' &&
+          error.stack?.includes('/vs/editor/editor.main.js:')
+        ),
+      coverage: {
+        provider: 'v8',
+        // Unit uploads establish the full source denominator; browser uploads add executed code.
+        include:
+          process.env.DIFY_TEST_COVERAGE_ONLY_EXECUTED === 'true'
+            ? undefined
+            : ['**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts}'],
+        reporter: isCI ? ['json', 'json-summary'] : ['text', 'html', 'json', 'json-summary'],
+        exclude: [
+          // Test infrastructure and examples do not belong in the source denominator.
+          '**/{__tests__,__mocks__}/**',
+          '**/*.{spec,test}.*',
+          'test/**',
+          'vitest*.setup.ts',
+          // Declarations, generated sources, tool configuration, and build output.
+          '**/*.d.{ts,mts,cts}',
+          '**/*.{generated,gen}.*',
+          'types/doc-paths.ts',
+          '*.config.*',
+          '.*/**',
+          '**/dist/**',
+          '{coverage,build,out}/**',
+          // Keep public/embed.js, but omit its minified copy and vendored workers, editor, and Agent Faces assets.
+          'public/**/*.min.{js,mjs}',
+          'public/vs/**',
+          'public/agent-faces/**',
+        ],
+      },
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            pool: nativeRealmPool ? nativeRealmPool() : (process.env.TEST_POOL ?? 'threads'),
+            environment: process.env.TEST_DOM ?? 'happy-dom',
+            globals: true,
+            // t978: TEST_EXP_SETUP adds a diagnostic setup file.
+            setupFiles: ['./vitest.setup.ts', ...(process.env.TEST_EXP_SETUP ? [process.env.TEST_EXP_SETUP] : [])],
+            exclude: [...configDefaults.exclude, browserTestPattern],
+            server: {
+              deps: {
+                inline: ['nuqs', 'react-router'],
+              },
+            },
+          },
+        },
+        {
+          extends: true,
+          define: {
+            'process.env': '{}',
+          },
+          plugins: lazyPlugins(async () => {
+            const { default: tailwindcss } = await import('@tailwindcss/vite')
+            return [tailwindcss()]
+          }),
+          optimizeDeps: {
+            include: [
+              '@base-ui/react/collapsible',
+              '@base-ui/react/fieldset',
+              '@base-ui/react/number-field',
+              '@base-ui/react/popover',
+              '@base-ui/react/slider',
+              '@lexical/react/LexicalExtensionComposer',
+              '@sentry/react',
+              'agentation',
+              'dayjs/plugin/relativeTime',
+              'dayjs/plugin/timezone',
+              'dayjs/plugin/utc',
+              'es-toolkit/function',
+              'foxact/use-local-storage',
+              'jotai/react/utils',
+              'nuqs/adapters/react-router/v8',
+              'react-dom/client',
+              'react-i18next/initReactI18next',
+              'react-router',
+              'react-textarea-autosize',
+              'vite-plus/test/browser',
+            ],
+          },
+          test: {
+            name: 'browser',
+            globals: true,
+            setupFiles: ['./vitest.browser.setup.ts'],
+            include: [browserTestPattern],
+            browser: {
+              enabled: true,
+              // Pin what the host machine would otherwise decide, so local runs match CI.
+              provider: playwright({
+                // `TZ` instead of `timezoneId`: a context override would block the
+                // per-spec `Emulation.setTimezoneOverride` behind `emulateTimezone`.
+                launchOptions: { env: { ...process.env, TZ: 'UTC' } },
+                contextOptions: {
+                  locale: 'en-US',
+                  reducedMotion: 'reduce',
+                },
+              }),
+              instances: [{ browser: 'chromium' }],
+              // Vitest's default, stated so specs and the setup file share one documented size.
+              viewport: { width: 414, height: 896 },
+              headless: true,
+              // Keep application maps and mapped error stacks without sending dependency maps.
+              dependencySourcemaps: false,
+              screenshotFailures: true,
+              trace: {
+                // Recording zips every test on the Vitest main thread, even with
+                // retain-on-failure, and roughly doubles CI time. Failure screenshots remain.
+                mode: 'off',
+                screenshots: false,
+                tracesDir: './.vitest-browser/traces',
+              },
+            },
+          },
+        },
+      ],
+    },
+  }
+})

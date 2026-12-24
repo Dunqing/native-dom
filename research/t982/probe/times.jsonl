@@ -1,0 +1,6 @@
+{"label": "p40-realm", "exit": 1, "wall_s": 33.18, "cpu_s": 95.26, "peak_tree_rss_mb": 1342, "peak_tree_pss_mb": 1053, "max_single_rss_mb": 453, "time": "2026-12-24T08:47:33Z"}
+{"label": "p40-realmplugin", "exit": 1, "wall_s": 29.97, "cpu_s": 84.5, "peak_tree_rss_mb": 2116, "peak_tree_pss_mb": 1810, "max_single_rss_mb": 609, "time": "2026-12-24T08:48:03Z"}
+{"label": "p40-vmThreads", "exit": 1, "wall_s": 29.09, "cpu_s": 82.09, "peak_tree_rss_mb": 1957, "peak_tree_pss_mb": 1890, "max_single_rss_mb": 1874, "time": "2026-12-24T08:48:38Z"}
+{"label": "p40-vmForks", "exit": 1, "wall_s": 28.9, "cpu_s": 83.28, "peak_tree_rss_mb": 2166, "peak_tree_pss_mb": 1877, "max_single_rss_mb": 559, "time": "2026-12-24T08:49:07Z"}
+{"label": "p40-realm-b", "exit": 1, "wall_s": 36.04, "cpu_s": 104.2, "peak_tree_rss_mb": 1469, "peak_tree_pss_mb": 1182, "max_single_rss_mb": 520, "time": "2026-12-24T08:49:43Z"}
+{"label": "p40-realmplugin-b", "exit": 1, "wall_s": 24.5, "cpu_s": 67.47, "peak_tree_rss_mb": 1789, "peak_tree_pss_mb": 1498, "max_single_rss_mb": 527, "time": "2026-12-24T08:50:08Z"}
