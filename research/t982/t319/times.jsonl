@@ -1,0 +1,7 @@
+{"label": "r1-realm", "exit": 1, "wall_s": 255.58, "cpu_s": 769.05, "peak_tree_rss_mb": 2060, "peak_tree_pss_mb": 1746, "max_single_rss_mb": 1004, "time": "2026-12-24T08:55:02Z"}
+{"label": "r1-realmplugin", "exit": 1, "wall_s": 154.64, "cpu_s": 450.75, "peak_tree_rss_mb": 2857, "peak_tree_pss_mb": 2512, "max_single_rss_mb": 907, "time": "2026-12-24T08:57:36Z"}
+{"label": "r1-realmpluginAA", "exit": 1, "wall_s": 156.23, "cpu_s": 454.48, "peak_tree_rss_mb": 2370, "peak_tree_pss_mb": 2080, "max_single_rss_mb": 827, "time": "2026-12-24T09:00:13Z"}
+{"label": "r1-vmThreads", "exit": 1, "wall_s": 170.56, "cpu_s": 507.77, "peak_tree_rss_mb": 2249, "peak_tree_pss_mb": 2184, "max_single_rss_mb": 2171, "time": "2026-12-24T09:03:03Z"}
+{"label": "r1-vmForks", "exit": 1, "wall_s": 168.59, "cpu_s": 499.73, "peak_tree_rss_mb": 2577, "peak_tree_pss_mb": 2290, "max_single_rss_mb": 841, "time": "2026-12-24T09:05:52Z"}
+{"label": "r1-hdvm", "exit": 1, "wall_s": 152.49, "cpu_s": 459.15, "peak_tree_rss_mb": 6725, "peak_tree_pss_mb": 6661, "max_single_rss_mb": 6645, "time": "2026-12-24T09:08:24Z"}
+{"label": "r1-hdthreads", "exit": 0, "wall_s": 286.11, "cpu_s": 884.65, "peak_tree_rss_mb": 1515, "peak_tree_pss_mb": 1451, "max_single_rss_mb": 1432, "time": "2026-12-24T09:13:11Z"}
