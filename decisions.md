@@ -1481,3 +1481,7 @@ The coordinator asked "realmPool FormData bug: should I start the fix for v0.0.1
 ## 2026-12-24 (recorded in r24 pass 135): look into realmPool's slowness on Dify
 
 The coordinator asked "Should I look into why `realmPool` is slow on Dify next?", having said it would only investigate and bring the cause and a proposed fix before changing anything. User's words: "Go ahead to look". It covers the investigation only (t982); any fix, release or monitor run is the user's to decide.
+
+## 2026-12-24 (recorded in r24 pass 139): warn when realmPool() runs without the plugin, for v0.0.16
+
+The coordinator asked "Should I add the `realmPool()` warning and the docs change for v0.0.16?" (a one-time warning when realmPool() runs without the plugin and `isolate` isn't set, telling people to add nativeDom() or set `isolate: false`; and moving that rule into the README's main realmPool example and docs/agents.md). User's words: "yes". It covers those two changes (t983, reviewed by t984).

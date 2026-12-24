@@ -1,0 +1,25 @@
+{
+ "id": "t984",
+ "title": "Review t983 (realmPool() without the plugin warning)",
+ "depends_on": [
+  "t983"
+ ],
+ "files": [
+  "packages/vitest/src/node/realm-pool.ts and its tests",
+  "packages/vitest/src/config.ts and src/browser/index.ts only if needed",
+  "packages/vitest/README.md",
+  "docs/agents.md",
+  "docs/diagnostics.md",
+  "docs/design/realm-mode.md"
+ ],
+ "brief": "Fresh review of t983's landed diff (SHAs in results/t983-a1.json): run /code-review on it, and try the warning in a small real project installed the way a user would (packed packages): implicit isolate, isolate: false, explicit isolate: true in config and on the CLI, nativeDom(), several projects of which one lacks the plugin, watch mode reruns, suppressRealmWarnings. Look for false warnings, repeats and wrong advice, and check that the documented example text matches the real output. Fix a clear must-fix finding here if it stays small, as the worker brief says; list minor ones as known gaps.",
+ "model": null,
+ "effort": "medium",
+ "status": "todo",
+ "session": null,
+ "attempts": 0,
+ "wip_branch": "wip/perf-2-t984",
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}
