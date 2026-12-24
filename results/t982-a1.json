@@ -1,0 +1,26 @@
+{
+  "task": "t982",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "cause found",
+  "sha": "e73e91d",
+  "wip_branch": "wip/perf-2-t982",
+  "gate": "Investigation, no code change on main: nothing beyond the probe and timing runs (AGENTS.md Gate, first row).",
+  "summary": "Cause: t978 ran realmPool() without nativeDom(). Without the plugin, a custom pool keeps Vitest's default isolate: true (Vitest forces isolate:false only for vmThreads/vmForks/typescript), and configureRealmPool() runs only from the plugins, so every file got a new fork: 319 forks for 319 files. Container numbers (4 vCPU, Node 24.24.0, native-dom 0.0.15 npm, Dify 2c39cc49, 319 files, 3 rotated rounds, A/A spread up to 12%): happy-dom threads 250 s / 1,479 MB PSS; realmPool no plugin 230 s (0.92x) / 1,580 MB; realmPool + nativeDom() 147 s (0.59x) / 2,162 MB; vmThreads 171 s (0.68x); vmForks 164 s; happy-dom vmThreads 142 s / 6,611 MB. No plugin / plugin per round 1.41-1.69x; realmPool + plugin was ahead of vmThreads in every round by 3-19% (at the edge of noise). Phase sums: a cold fork adds about 245 s of worker time over 319 files (import +103, setup files +71, environment +53, prepare +15; tests equal), about 82 s of wall. With the plugin, forks retired 0-3 times per run, all at the 600 MiB RSS share, under 1 s of wall; GC was 4-5% of fork CPU on realmPool and vmForks alike. Nothing of the gap is unexplained. Report: research/t982/REPORT.md.",
+  "proposed_fixes": [
+    "Warn once when realmPool() runs with implicit isolate: true and no plugin configured the project; names nativeDom() or isolate: false (low risk; realm-pool.ts, diagnostics.md). Following it: 230 -> 147 s on Dify's set, peak PSS 1.58 -> 2.16 GB; Chromium browser-mode peak on Dify not measured.",
+    "Alternative, not recommended: realmPool() parks and reuses its child process across Vitest workers under implicit isolation (same gain, no user step; medium risk, second lifecycle path in realm-pool.ts).",
+    "Docs: put 'realmPool() without a plugin needs isolate: false' into the README's Managed forks example and docs/agents.md; correct t978's REPORT ('the plugin would change nothing'), its realmPool timing, the backlog entry and the Dify monitor recommendation (add nativeDom() or isolate: false)."
+  ],
+  "other_projects": "Only configs that set pool: realmPool() without nativeDom()/nativeDomBrowser() or isolate: false. monitor-native-dom's harness adds nativeDom() (src/benchmark-pool.ts at 76cb650), so its numbers are unaffected. Check a project by comparing forks with files.",
+  "gotchas": [
+    "t978's timing2 numbers for realmPool measured a fork per file, not realmPool as the plugin configures it.",
+    "This container was slower than t978's (happy-dom threads 250 s vs 193 s) and the same side varied up to 25% across rounds; compare within a round.",
+    "A Vitest setup file passed by absolute path outside the Vite root fails with 'Cannot find module /@fs/...': put it inside web/.",
+    "Fork exit records cover only cleanly exited forks (about a third); Vitest kills the rest.",
+    "Vitest 5.1.2's experimental.diagnostics.isolate summary didn't print with --experimental.diagnostics.isolate; not investigated."
+  ],
+  "branches_for_cleanup": [
+    "wip/perf-2-t982"
+  ]
+}
