@@ -1,0 +1,1 @@
+{"name":"leftover-probe","private":true,"type":"module","dependencies":{"@native-dom/runtime":"^0.0.15","@native-dom/vitest":"^0.0.15","happy-dom":"^21.0.4","vitest":"^5.1.2","vitest-environment-native-dom":"^0.0.15"}}
