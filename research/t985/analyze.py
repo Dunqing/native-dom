@@ -18,6 +18,8 @@ def classify(x, worker_lines):
     """Return (class, kind). class: user | infra."""
     t = x["type"]
     kind = KIND.get(t, t)
+    if "scheduleAnimationTick" in x.get("at", ""):
+        return "infra:native-dom-animation-tick", kind
     if x.get("stdio"):
         return "infra:stdio", kind
     if x["cls"] in ("infra", "shared-fetch") or t == "DNSCHANNEL":
@@ -100,10 +102,14 @@ for key, (file, items) in left_by_file.items():
 # Activity during a later file, by a user-owned leftover.
 left_ids = {(path, f, x["id"]) for (path, f), (_, items) in left_by_file.items() for x in items if x["class"] == "user"}
 act_user = Counter()
+act_native = Counter()
 act_detail = []
 seen = set()
 for path, e in acts:
     if e["cls"] in ("infra", "shared-fetch"):
+        continue
+    if "scheduleAnimationTick" in e.get("at", ""):
+        act_native[(e["during"] is not None)] += 1
         continue
     # Between files, a port's close notification after teardown isn't a leftover's activity.
     if e["during"] is None and (path, e["f"], e["id"]) not in left_ids:
@@ -140,6 +146,7 @@ summary = {
                for o, v in sorted(by_owner.items(), key=lambda kv: -len(kv[1]["files"]))},
     "activityByUserLeftovers": {f"{a}/{b}": n for (a, b), n in act_user.items()},
     "activityDetail": act_detail[:50],
+    "activityNativeDomAnimationTick": {"later file": act_native[True], "between files": act_native[False]},
     "activityInfra": {f"{a}/{b}": n for (a, b), n in act_infra.most_common(20)},
     "errorsFromFinishedFiles": [{"file": e["file"], "during": e["during"], "message": e["message"][:300]} for _, e in errs],
     "infraLeftovers": {f"{a}/{b}": n for (a, b), n in infra.most_common(30)},

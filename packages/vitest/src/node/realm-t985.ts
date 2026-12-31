@@ -212,7 +212,10 @@ function install() {
               duringFile: cur === null ? null : (files[cur] ?? "(running)"),
               id,
               type: r.type,
-              ...ownerOf(r.stack)
+              ...ownerOf(r.stack),
+              at: brief(r.stack),
+              cb: r.type === "Timeout" ? String((r.res.deref() as any)?._onTimeout?.name ?? "") : undefined,
+              ms: r.type === "Timeout" ? (r.res.deref() as any)?._idleTimeout : undefined
             });
           } finally {
             self = false;
