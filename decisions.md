@@ -1485,3 +1485,7 @@ The coordinator asked "Should I look into why `realmPool` is slow on Dify next?"
 ## 2026-12-24 (recorded in r24 pass 139): warn when realmPool() runs without the plugin, for v0.0.16
 
 The coordinator asked "Should I add the `realmPool()` warning and the docs change for v0.0.16?" (a one-time warning when realmPool() runs without the plugin and `isolate` isn't set, telling people to add nativeDom() or set `isolate: false`; and moving that rule into the README's main realmPool example and docs/agents.md). User's words: "yes". It covers those two changes (t983, reviewed by t984).
+
+## 2026-12-31 (recorded in r24 pass 143): check what real suites leave open under realmPool()
+
+The coordinator asked "Should I check how often real suites leave these open before we change `realmPool()`?", after a probe (wip/perf-2-leftover-probe e5b9f9c, research/leftover-probe/) showed that under realmPool() and vmForks, but not forks, a file's open servers, sockets, fs watchers, worker threads and node:timers stay active during the worker's next file (a fixed port then fails with EADDRINUSE, a late timer error fails the run; subprocesses survive under forks too). User's words: "Yes". It covers the investigation only (t985), not a fix.
