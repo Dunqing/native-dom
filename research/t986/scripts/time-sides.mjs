@@ -56,7 +56,7 @@ const extra = (args.files ? args.files.split(",") : []).concat(
 const vitest = join(suite.cwd, "node_modules/vitest/vitest.mjs");
 
 function command(side) {
-  const base = side.replace(/-aa$/, "").replace(/-stock$/, "");
+  const base = side.replace(/-aa$/, "").replace(/-stock$/, "").replace(/-dd$/, "");
   const native = base.startsWith("nd");
   const bundle = base.endsWith("-on");
   const env = { ...process.env, T986_BUNDLE: bundle ? "1" : "0", T986_BUILD_TIME: "1" };
@@ -66,7 +66,7 @@ function command(side) {
     // the harness's per-install module cache; bundled runs don't use it
     env.ND_FS_CACHE = join(install, "fs-cache", `t986-${suite.cache}`);
   } else {
-    env.PLAYWRIGHT_BROWSERS_PATH = process.env.PLAYWRIGHT_BROWSERS_PATH ?? "/home/user/pw";
+    env.PLAYWRIGHT_BROWSERS_PATH = process.env.T986_PW ?? "/home/user/pw";
   }
   return {
     env,
@@ -109,6 +109,8 @@ function treePss(pid) {
 function run(side, label) {
   const { env, argv } = command(side);
   if (side.includes("-stock")) env.T986_NO_CHUNK_CACHE = "1";
+  // native-dom prototype: dedupe a bundle's relative chunk fetches in the worker
+  if (side.includes("-dd")) env.T986_DEDUPE = "1";
   const json = join(out, `${label}.json`);
   const log = join(out, `${label}.log`);
   env.T986_PHASES_OUT = join(out, `${label}.phases.json`);

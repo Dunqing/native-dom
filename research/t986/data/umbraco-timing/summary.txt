@@ -1,0 +1,8 @@
+side            n  wall med      wall range  cpu med  pss med    env  fetch   eval  tests  build pass/fail
+nd-on           5     7.89s   7.55-  8.03s    21.8s   1019MB   15.4   40.6   32.3  130.8    351 [(1122, 0)]
+nd-on-dd        5     7.68s   7.57-  7.81s    21.2s   1205MB   16.6   31.6   32.4  129.9    354 [(1122, 0)]
+cr-off          5     7.65s   7.63-  7.69s     8.1s   1164MB    0.0    0.0   36.3  121.8      - [(1122, 0)]
+cr-on           5     6.46s   6.35-  6.54s     5.4s   1204MB    0.0    0.0   23.7  114.7    432 [(1122, 0)]
+nd-off-aa       5     7.61s   7.32-  7.82s    21.6s    904MB   14.8    7.2   49.0  139.7      - [(1122, 0)]
+nd-off          5     7.48s   7.38-  7.69s    21.3s    785MB   14.7    6.6   50.3  139.5      - [(1122, 0)]
+sets compared over ['cr-off', 'cr-on', 'nd-off', 'nd-off-aa', 'nd-on', 'nd-on-dd']

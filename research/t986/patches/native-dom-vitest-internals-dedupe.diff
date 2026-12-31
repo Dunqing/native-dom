@@ -1,0 +1,44 @@
+--- /home/user/scratch/vitest-internals-2e606721.js.orig	2026-12-31 02:08:32.014052962 +0000
++++ @native-dom/vitest/dist/browser/vitest-internals-2e606721.js	2026-12-31 02:08:32.024395715 +0000
+@@ -282,7 +282,12 @@
+ 	const fetchedAhead = /* @__PURE__ */ new Map();
+ 	const resolvedAhead = /* @__PURE__ */ new Map();
+ 	const requested = /* @__PURE__ */ new Set();
+-	const aheadKey = (id, importer, environment) => id[0] === "/" ? `${environment}\0\0${id}` : `${environment}\0${importer ?? ""}\0${id}`;
++	// t986 prototype (T986_DEDUPE=1): a bundle's chunks import each other by relative id ("./x.js"), which
++	// the runner fetches once per importer; key them by their resolved file and answer repeats locally.
++	const t986Dedupe = process.env.T986_DEDUPE === "1";
++	const t986Chunks = /* @__PURE__ */ new Map();
++	const t986Relative = (id, importer) => t986Dedupe && importer != null && importer[0] === "/" && (id.startsWith("./") || id.startsWith("../"));
++	const aheadKey = (id, importer, environment) => t986Relative(id, importer) ? `${environment}\0\0${join(dirname(importer), id)}` : id[0] === "/" ? `${environment}\0\0${id}` : `${environment}\0${importer ?? ""}\0${id}`;
+ 	async function inSnapshot(id, environment) {
+ 		if (!snapshot || environment !== snapshotEnvironment) return void 0;
+ 		const warm = await snapshot;
+@@ -296,6 +301,7 @@
+ 			const entries = files();
+ 			if (entries.includes(result.file)) {
+ 				if (snapshotEntry !== void 0) {
++					t986Chunks.clear();
+ 					requested.clear();
+ 					fetchedAhead.clear();
+ 				}
+@@ -328,6 +334,19 @@
+ 	async function fetch(...args) {
+ 		const [id, importer, environment, options] = args;
+ 		const key = aheadKey(id, importer, environment);
++		if (t986Relative(id, importer)) {
++			let chunk = t986Chunks.get(key);
++			if (!chunk) {
++				chunk = t986Fetch(args, key);
++				t986Chunks.set(key, chunk);
++				chunk.catch(() => t986Chunks.delete(key));
++			}
++			return chunk;
++		}
++		return t986Fetch(args, key);
++	}
++	async function t986Fetch(args, key) {
++		const [id, importer, environment, options] = args;
+ 		const ahead = fetchedAhead.get(key);
+ 		fetchedAhead.delete(key);
+ 		requested.add(key);

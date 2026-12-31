@@ -1,0 +1,28 @@
+[
+ {
+  "side": "cr-on",
+  "label": "round1-cr-on",
+  "code": 1,
+  "wallMs": 4444,
+  "cpuS": 6.3,
+  "peakPssMB": 1108,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 3740,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 11.6,
+   "testsMs": 15.8
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1209,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ }
+]

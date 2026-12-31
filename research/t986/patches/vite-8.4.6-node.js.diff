@@ -1,5 +1,5 @@
 --- vite/dist/node/chunks/node.js.orig	2026-12-31 01:46:58.957605561 +0000
-+++ vite/dist/node/chunks/node.js	2026-12-31 01:48:35.877705433 +0000
++++ vite/dist/node/chunks/node.js	2026-12-31 01:53:13.969755037 +0000
 @@ -37709,8 +37709,20 @@
  		if (importer.startsWith(outDir)) importer = importer.slice(outDir.length + 1);
  		fileName = path.posix.join(path.posix.dirname(importer), url);
@@ -34,7 +34,7 @@
  		this.waitForInitialBuildFinish().then(() => {
  			if (this._closed) return;
  			debug$1?.("INITIAL: build done");
-+			if (process.env.T986_TRACE || process.env.T986_BUILD_TIME) process.stderr.write(`T986 initial bundle env=${this.environment.name} ms=${(performance.now() - t986Start).toFixed(0)} chunks=${[...this.memoryFiles.keys()].filter((k) => k.endsWith(".js")).length}\n`);
++			if (process.env.T986_TRACE || process.env.T986_BUILD_TIME) process.stderr.write(`T986 initial bundle env=${this.environment.name} ms=${(performance.now() - t986Start).toFixed(0)} files=${this.memoryFiles?.size ?? "?"}\n`);
  			this.initialBuildCompleted = true;
  			this.reloadFallbackClients();
  		}, (e) => {

@@ -1,0 +1,82 @@
+{
+ "nd-off": {
+  "n": 5,
+  "wallMedianMs": 969,
+  "wallRangeMs": [
+   963,
+   995
+  ],
+  "cpuMedianS": 1.47,
+  "peakPssMedianMB": 244,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-on": {
+  "n": 5,
+  "wallMedianMs": 1366,
+  "wallRangeMs": [
+   1340,
+   1430
+  ],
+  "cpuMedianS": 2.61,
+  "peakPssMedianMB": 444,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-off": {
+  "n": 5,
+  "wallMedianMs": 1809,
+  "wallRangeMs": [
+   1787,
+   1868
+  ],
+  "cpuMedianS": 2.72,
+  "peakPssMedianMB": 585,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-on": {
+  "n": 5,
+  "wallMedianMs": 1568,
+  "wallRangeMs": [
+   1529,
+   1572
+  ],
+  "cpuMedianS": 2.25,
+  "peakPssMedianMB": 679,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-off-aa": {
+  "n": 5,
+  "wallMedianMs": 993,
+  "wallRangeMs": [
+   986,
+   1002
+  ],
+  "cpuMedianS": 1.52,
+  "peakPssMedianMB": 242,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ }
+}

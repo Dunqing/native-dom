@@ -1,0 +1,46 @@
+diff --git a/package.json b/package.json
+index 7b427eb..7df2470 100644
+--- a/package.json
++++ b/package.json
+@@ -102,8 +102,8 @@
+     "@types/culori": "^4.0.1",
+     "@types/react": "18.3.1",
+     "@types/react-dom": "18.3.1",
+-    "@vitest/browser": "^5.0.3",
+-    "@vitest/browser-playwright": "^5.0.3",
++    "@vitest/browser": "file:/home/user/scratch/vitest-872d4b5/vitest-browser.tgz",
++    "@vitest/browser-playwright": "file:/home/user/scratch/vitest-872d4b5/vitest-browser-playwright.tgz",
+     "axe-core": "^4.12.1",
+     "chromatic": "^18.1.0",
+     "eslint": "^10.6.0",
+@@ -132,8 +132,8 @@
+     "tsc-files": "1.1.4",
+     "typescript": "6.0.3",
+     "typescript-eslint": "8.70.1",
+-    "vite": "8.3.5",
+-    "vitest": "^5.0.3",
++    "vite": "8.4.6",
++    "vitest": "file:/home/user/scratch/vitest-872d4b5/vitest.tgz",
+     "vitest-browser-lit": "^1.0.1",
+     "web-component-analyzer": "2.0.0"
+   },
+@@ -148,5 +148,16 @@
+   "storybook": {
+     "url": "https://uui.umbraco.com"
+   },
+-  "packageManager": "npm@11.18.0"
+-}
++  "packageManager": "npm@11.18.0",
++  "overrides": {
++    "@vitest/mocker": "file:/home/user/scratch/vitest-872d4b5/vitest-mocker.tgz",
++    "@vitest/utils": "file:/home/user/scratch/vitest-872d4b5/vitest-utils.tgz",
++    "@vitest/snapshot": "file:/home/user/scratch/vitest-872d4b5/vitest-snapshot.tgz",
++    "@vitest/coverage-v8": "file:/home/user/scratch/vitest-872d4b5/vitest-coverage-v8.tgz",
++    "@vitest/ui": "file:/home/user/scratch/vitest-872d4b5/vitest-ui.tgz",
++    "@vitest/browser-preview": "file:/home/user/scratch/vitest-872d4b5/vitest-browser-preview.tgz",
++    "@vitest/expect": "file:/home/user/scratch/vitest-872d4b5/vitest-expect.tgz",
++    "@vitest/pretty-format": "file:/home/user/scratch/vitest-872d4b5/vitest-pretty-format.tgz",
++    "@vitest/spy": "file:/home/user/scratch/vitest-872d4b5/vitest-spy.tgz"
++  }
++}
+\ No newline at end of file
