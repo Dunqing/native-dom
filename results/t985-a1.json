@@ -1,0 +1,15 @@
+{
+ "task": "t985",
+ "status": "landed",
+ "finding": "negative",
+ "sha": "238f662fd78ffdce0b5dccf4012fed82c3c641b0",
+ "wip_branch": "wip/perf-2-t985",
+ "gate": "Investigation only; nothing on main. Measuring patch (realm-t985.ts, async_hooks, closes nothing) validated on the leftover probe plus clean/close-all/unref'd files: it reports every kind the probe leaves (servers, client and server sockets, UDP, child process, worker thread, FSWatcher, StatWatcher, MessagePort, unref'd server/worker/timer, node:timers) and nothing of the file's own for clean files, and logs a1's callbacks and c1's late error in later files. 11 suites run once on realmPool (patched) and once on --pool=forks, native-dom dab0f4b release build via monitor-native-dom 76cb650, Node 22.24.0 (n8n and GitButler on Node 24.24.0). Report: research/t985/REPORT.md.",
+ "summary": "Real suites hardly leave host handles open under realmPool. Of 4,841 realm files (VueUse 131, TanStack Query 37, Element Plus 168, Lexical 317, Chatwoot 601, Trilium 790, Directus 395, Element Web 697, GitButler 56, n8n 1649), none left a server, socket, UDP socket, fs watcher, child process or ref'd node:timers timer, and no leftover caused a failure or an unhandled error in a later file; failures matched forks everywhere except Node 22 vm-loader load errors (Lexical, Chatwoot, Trilium khroma) and Trilium's dynamic imports outliving their file, neither a host handle. Leftovers seen: Lexical's @prettier/sync (make-synchronized) leaves an idle unref'd worker thread in 137 files (about 23 MB each, 10-22 per fork until realmPool retires it). Terminating them at teardown cut fork restarts 10-11 -> 4 with no wall or peak-PSS change (2 interleaved pairs). Element Web (2 files) and Trilium (1 file) leave unref'd AbortSignal.timeout timers. native-dom's own 16 ms animation tick (scheduleAnimationTick on the worker's setTimeout) fires after realm disposal, 8 times in a later file on Element Web, no errors. Recommendation: no teardown close and no new warning. Add a realm-mode Known gaps note for per-module-instance worker threads (make-synchronized). A small fix task is worth it: cancel a document's animation tick when its window is disposed.",
+ "gotchas": [
+  "The async_hooks measuring patch adds 7-19% wall time (Trilium 102/113 s vs 95 s) and makes three timing-sensitive Trilium tests fail (Button, TaskDueDate, TaskReminder waitFor); they pass without it. Don't read patched runs as pool timings.",
+  "Stdio pipes are created lazily inside whichever realm file first touches process.stdin/stdout (for example by importing node:process), so a before/after handle diff attributes them to that file; a teardown close based on such a diff would close stdio.",
+  "On Node 22, Lexical (4 files), Chatwoot (2) and Trilium (khroma, 3) fail to load only under realmPool (Vitest vm loader); compare realm and forks on Node 24.9+ or skip them.",
+  "/opt/node24 holds Node 24.24.0; PATH=/opt/node24/bin:$PATH runs n8n's realm side in this container."
+ ]
+}
