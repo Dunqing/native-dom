@@ -1489,3 +1489,7 @@ The coordinator asked "Should I add the `realmPool()` warning and the docs chang
 ## 2026-12-31 (recorded in r24 pass 143): check what real suites leave open under realmPool()
 
 The coordinator asked "Should I check how often real suites leave these open before we change `realmPool()`?", after a probe (wip/perf-2-leftover-probe e5b9f9c, research/leftover-probe/) showed that under realmPool() and vmForks, but not forks, a file's open servers, sockets, fs watchers, worker threads and node:timers stay active during the worker's next file (a fixed port then fails with EADDRINUSE, a late timer error fails the run; subprocesses survive under forks too). User's words: "Yes". It covers the investigation only (t985), not a fix.
+
+## 2026-12-31 (recorded in r24 pass 144): prototype and measure Vitest's full bundle mode for browser mode
+
+The user wrote "And one update, latest native dom support bundle mode, which may help browser mode"; the coordinator read it as Vitest's full bundle mode and said so, then asked "Should I start the bundle mode prototype now, on Vitest's unreleased `main`?". User's words: "We need to if bundle dev mode helps". Approval of a prototype and measurement only (t986), not of landing or releasing support.
