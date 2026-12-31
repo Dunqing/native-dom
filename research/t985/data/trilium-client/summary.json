@@ -1,0 +1,78 @@
+{
+ "workers": 4,
+ "filesRunInRealm": 790,
+ "filesLeavingUserHandles": 1,
+ "ofThemFollowedOnSameWorker": 1,
+ "filesByKind": {
+  "timeout": 1
+ },
+ "refdLeftoversByKind": {},
+ "owners": {
+  "src/widgets/type_widgets/options/llm/antigravity_download.ts:46:84": {
+   "files": 1,
+   "kinds": {
+    "timeout": 10
+   },
+   "example": {
+    "file": "src/widgets/type_widgets/options/llm/antigravity_download.spec.ts",
+    "type": "Timeout",
+    "ref": false,
+    "ms": 10000,
+    "repeat": false,
+    "addr": null,
+    "at": "at emitInitNative (node:internal/async_hooks:206:43) | at emitInitScript (node:internal/async_hooks:513:3) | at initAsyncResource (node:internal/timers:169:5) | at setTimeout (node:timers:135:19) | at Function.timeout (file:///tmp/native-dom-realworld/.native-dom-install/suites/realm-trilium-client/node_modules/@native-dom/vitest/dist/environment-3759dac2.js:676:21) | at findAntigravityDownload (src/widgets/type_widgets/options/llm/antigravity_download.ts:46:84) | at src/widgets/type_widgets/options/llm/antigravity_download.spec.ts:45:22 | at file:///tmp/native-dom-realworld/trilium/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:1695:35 | at file:///tmp/native-dom-realworld/trilium/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:26 | at file:///tmp/native-dom-realworld/trilium/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:3402:20"
+   }
+  }
+ },
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityInfra": {},
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {
+  "infra:node/file handle": 50,
+  "infra:stdio/socket": 4,
+  "infra:vitest/dns channel": 2
+ },
+ "handlesDiffCtor": {
+  "Socket": 4
+ },
+ "realm": [
+  {
+   "exit": 1,
+   "tests": {
+    "passed": 10492,
+    "failed": 6,
+    "skipped": 157,
+    "todo": 0,
+    "total": 10655
+   },
+   "unhandledErrors": true,
+   "failed": [
+    "src/widgets/collections/tasks/TaskDueDate.spec.tsx > TaskDueDate > keeps the picked day when a click outside closes the picker, and drops it on Escape",
+    "src/widgets/collections/tasks/TaskReminder.spec.tsx > TaskReminder > keeps a day picked without a time out of the reminder when a click outside closes the picker",
+    "src/widgets/react/Button.spec.tsx > SplitButton > runs its action from the main button, and opens the rest from the toggle",
+    "src/widgets/type_widgets/linters/mermaid.spec.ts > Mermaid linter > reports correctly bad diagram type",
+    "src/widgets/type_widgets/linters/mermaid.spec.ts > Mermaid linter > reports correctly basic arrow missing in diagram",
+    "src/widgets/type_widgets/linters/mermaid.spec.ts > Mermaid linter > reports lexical errors by highlighting the whole line",
+    "src/widgets/type_widgets/mermaid/mermaid_highlighting.spec.ts",
+    "src/widgets/type_widgets/mermaid/sample_diagrams.spec.ts"
+   ],
+   "wallMs": 112391
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 10500,
+    "failed": 0,
+    "skipped": 157,
+    "todo": 0,
+    "total": 10657
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 146205
+  }
+ ]
+}

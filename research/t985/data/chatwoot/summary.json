@@ -1,0 +1,55 @@
+{
+ "workers": 3,
+ "filesRunInRealm": 601,
+ "filesLeavingUserHandles": 0,
+ "ofThemFollowedOnSameWorker": 0,
+ "filesByKind": {},
+ "refdLeftoversByKind": {},
+ "owners": {},
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityInfra": {
+  "timer/native-dom": 1,
+  "timer/undici": 1
+ },
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {
+  "infra:node/file handle": 2,
+  "infra:undici/dns channel": 1,
+  "infra:undici/timer": 1
+ },
+ "handlesDiffCtor": {},
+ "realm": [
+  {
+   "exit": 1,
+   "tests": {
+    "passed": 5558,
+    "failed": 0,
+    "skipped": 88,
+    "todo": 0,
+    "total": 5646
+   },
+   "unhandledErrors": false,
+   "failed": [
+    "app/javascript/dashboard/helper/specs/DOMHelpers.spec.js",
+    "app/javascript/portal/specs/portal.spec.js"
+   ],
+   "wallMs": 62447
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 5568,
+    "failed": 2,
+    "skipped": 90,
+    "todo": 0,
+    "total": 5660
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 108503
+  }
+ ]
+}
