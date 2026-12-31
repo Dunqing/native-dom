@@ -1,0 +1,24 @@
+{
+ "task": "t986",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "negative",
+ "sha": "86da4e3",
+ "wip_branch": "wip/perf-2-t986",
+ "gate": "none needed: prototype and measurement only, nothing on main. Timing: release binding (md5 56d1cdd1, stylo+layout) at native-dom dab0f4b installed by monitor-native-dom 76cb650; Vitest 872d4b5 (pkg.pr.new, includes #11740) + Vite 8.4.6 on every side; warmup + 5 interleaved rounds with an A/A side, one run at a time (a 2 s minimal-project run overlapped one round of Preact's second timing run by mistake; no outlier in that run). Container numbers: 4 vCPU, 15 GB, Node 22.24.0.",
+ "summary": [
+  "Works without a native-dom change: nativeDomBrowser() files enter the client bundle and the workers run its chunks (server fetch trace shows dist/assets/*.js and the rolldown runtime). Same pass sets with bundling on and off on Preact (1484) and umbraco-ui (1122).",
+  "No gain on native-dom. Preact wall 7.27 s off (A/A 7.33) -> 9.02 s on with a Vite chunk-cache prototype, 20.18 s on stock Vite 8.4.6; umbraco-ui 7.48 s (A/A 7.61) -> 7.89 s, 7.68 s with a native-dom chunk-dedupe prototype (inside the A/A spread). Single Preact file 0.97 -> 1.37 s. Bundle build 0.35-1.25 s, no persistent cache (cold = warm).",
+  "Chromium gains: Preact 5.20 -> 4.66 s (-10%), umbraco-ui 7.65 -> 6.46 s (-16%), so native-dom's standing against Chromium worsens (Chromium/native wall 0.72 -> 0.52 and 1.02 -> 0.82).",
+  "Where it goes (per file): evaluation drops (umbraco-ui 50 -> 32 ms) but fetch wait rises (7 -> 41 ms): Vite's fetchBundledModule re-runs ssrTransform on the whole chunk for every request (no cache), and the module runner and fetch-ahead fetch a shared chunk once per importing chunk (umbraco-ui 6505 server fetches for 87 files). Peak PSS up 230-350 MB on native-dom (bundle + maps held in memory).",
+  "Breaks: module mocking (rules out base-ui-solid 31 files, vueuse 6, bits-ui 1, vuetify 1); CSS-importing files fail on module-runner environments until Vite returns a hot context without HMR and Vitest stubs Vite's client by file path (prototypes E, B); project build/plugin config leaks into the dev bundle (umbraco-ui library build makes lit external, Preact's babel plugin parses the orchestrator HTML, Vuetify's auto-import/JSX plugins fail on both browsers).",
+  "Recommendation: do nothing for 5.2 (no opt-in); re-measure with research/t986/scripts once Vite caches bundled transforms and the runner fetches a chunk once per realm. Node mode (step 4) skipped: step 2 showed no gain. Report: research/t986/REPORT.md on wip/perf-2-t986."
+ ],
+ "gotchas": [
+  "No npm beta contains #11740; pkg.pr.new serves vitest@<sha> and @vitest/*@<sha>. Suites with strict pnpm settings (Preact: blockExoticSubdeps, minimumReleaseAge, trustPolicy) need them relaxed and file: overrides to local tarballs; scripts/use-vitest-872d4b5*.sh does it.",
+  "Playwright 1.66 builds in the suites expect headless-shell revisions 1259 (minimal, preact) and 1234 (umbraco-ui) while /opt/pw-browsers has 1243: link the revision dirs in a separate PLAYWRIGHT_BROWSERS_PATH (/home/user/pw), as the harness's --playwright-browsers does.",
+  "bench:browser refuses the install after any edit to the installed @native-dom/vitest dist (hash check); prototype F was applied behind T986_DEDUPE and the original restored before harness runs and at the end.",
+  "The suite checkouts under /tmp/native-dom-realworld (preact, umbraco-ui, vuetify) are left on Vitest 872d4b5 with patched Vite/Vitest dist files; run bench:real:setup --force on them before other work in this container.",
+  "Vuetify uses nodeLinker: hoisted, so its vitest and vite live in the checkout root's node_modules."
+ ]
+}
