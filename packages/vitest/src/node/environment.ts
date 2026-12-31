@@ -33,6 +33,7 @@ import {
 } from "./realm-leftovers.js";
 import { watchRealmRetention, type RealmHostHandlesReleased } from "./realm-retention.js";
 import { moduleCounter, modulesLine } from "./realm-modules.js";
+import { t985End, t985Start } from "./realm-t985.js";
 import { Window as WorkerWindow, type WindowOptions } from "@native-dom/runtime";
 import * as workerInternal from "@native-dom/runtime/internal";
 import {
@@ -729,6 +730,7 @@ export const environment: Environment = {
     // After native-dom's own setup: only what the file's code adds counts.
     const detector = (realmLeftovers ??= new RealmLeftovers());
     detector.start(global);
+    t985Start();
     const handles = trackRealmHostHandles(global, runtime);
     const retention = options?.["@native-dom/vitest/retention"];
     const report = retention ? watchRealmRetention(global, retention) : undefined;
@@ -768,6 +770,9 @@ export const environment: Environment = {
             try {
               const found = detector.finish(global);
               if (found.length && path) reportLeftovers(path, found);
+            } catch {}
+            try {
+              t985End(path);
             } catch {}
             // Before the listeners and shared members go, so the diagnostic finds what the
             // file left.
