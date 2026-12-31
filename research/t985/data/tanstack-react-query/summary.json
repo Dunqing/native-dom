@@ -1,0 +1,45 @@
+{
+ "workers": 3,
+ "filesRunInRealm": 24,
+ "filesLeavingUserHandles": 0,
+ "ofThemFollowedOnSameWorker": 0,
+ "filesByKind": {},
+ "refdLeftoversByKind": {},
+ "owners": {},
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityInfra": {},
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {},
+ "handlesDiffCtor": {},
+ "realm": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 447,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "total": 447
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 6040
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 447,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "total": 447
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 9821
+  }
+ ]
+}

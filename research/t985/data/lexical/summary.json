@@ -1,0 +1,70 @@
+{
+ "workers": 11,
+ "filesRunInRealm": 317,
+ "filesLeavingUserHandles": 137,
+ "ofThemFollowedOnSameWorker": 136,
+ "filesByKind": {
+  "message port": 137,
+  "worker thread": 137
+ },
+ "refdLeftoversByKind": {},
+ "owners": {
+  "make-synchronized": {
+   "files": 137,
+   "kinds": {
+    "worker thread": 137,
+    "message port": 548
+   },
+   "example": {
+    "file": "packages/lexical-playground/__tests__/unit/LayoutContainerNode.test.ts",
+    "type": "WORKER",
+    "ref": false,
+    "ms": null,
+    "repeat": null,
+    "addr": null,
+    "at": "at Worker.emitInitNative (node:internal/async_hooks:206:43) | at new Worker (node:internal/worker:217:21) | at ThreadsWorker.#createWorker (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:568:16) | at ThreadsWorker.sendAction (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:591:40) | at node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:731:26 | at cacheResult (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:681:25) | at cachePathResult (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:685:52) | at _Synchronizer.ownKeys (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:728:12) | at _Synchronizer.createModule (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:779:29) | at makeModuleSynchronized (node_modules/.pnpm/make-synchronized@0.8.0/node_modules/make-synchronized/index.cjs:838:47)"
+   }
+  }
+ },
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityInfra": {},
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {},
+ "handlesDiffCtor": {},
+ "realm": [
+  {
+   "exit": 1,
+   "tests": {
+    "passed": 11508,
+    "failed": 0,
+    "skipped": 271,
+    "todo": 0,
+    "total": 11794
+   },
+   "unhandledErrors": false,
+   "failed": [
+    "packages/lexical-html/src/__tests__/unit/DOMImportExtension.test.ts",
+    "packages/lexical-html/src/__tests__/unit/DOMPreprocess.test.ts",
+    "packages/lexical-html/src/__tests__/unit/LexicalHtml.test.ts",
+    "packages/lexical-list/src/__tests__/unit/ListImportExtension.test.ts"
+   ],
+   "wallMs": 113479
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 11589,
+    "failed": 0,
+    "skipped": 271,
+    "todo": 0,
+    "total": 11875
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 147270
+  }
+ ]
+}

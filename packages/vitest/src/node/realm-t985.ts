@@ -121,6 +121,7 @@ function describe(res: any, type: string): Record<string, unknown> {
     const o = ownerSymbol(res, "owner_symbol");
     const owner = o ? res[o] : undefined;
     if (owner) d.ctor = owner.constructor?.name;
+    if ([0, 1, 2].includes(res.fd)) d.stdio = true;
     if (typeof res.getsockname === "function") {
       const a: Record<string, unknown> = {};
       res.getsockname(a);
@@ -141,13 +142,16 @@ function describe(res: any, type: string): Record<string, unknown> {
 function brief(s: string): string {
   return s
     .split("\n")
-    .filter((l) => !/node:internal|realm-t985/.test(l))
-    .slice(0, 8)
+    .filter((l, i) => i < 3 || !/node:internal|realm-t985/.test(l))
+    .slice(0, 10)
     .map((l) => l.trim().replace(root + "/", ""))
     .join(" | ");
 }
 
 const listenStack = Symbol("t985.listen");
+// Experiment only: NATIVE_DOM_T985_CLOSE=worker terminates a finished file's worker threads.
+const closeKinds = new Set((process.env.NATIVE_DOM_T985_CLOSE ?? "").split(",").filter(Boolean));
+const workers: { f: number; w: WeakRef<any> }[] = [];
 let installed = false;
 function install() {
   if (installed || !out) return;
@@ -158,6 +162,15 @@ function install() {
     if (cur !== null || ctx !== null) this[listenStack] = stack();
     return listen.apply(this, args as never);
   } as typeof listen;
+  const wt = process.getBuiltinModule("node:worker_threads") as any;
+  wt.Worker = new Proxy(wt.Worker, {
+    construct(target, args, newTarget) {
+      const w = Reflect.construct(target, args, newTarget);
+      const f = ctx ?? cur;
+      if (f !== null) workers.push({ f, w: new WeakRef(w) });
+      return w;
+    }
+  });
   mkdirSync(out, { recursive: true });
   file = join(out, `${process.pid}.jsonl`);
   createHook({
@@ -262,6 +275,19 @@ export function t985End(path: string | undefined): void {
         ctor: h?.constructor?.name,
         ref: typeof h?.hasRef === "function" ? h.hasRef() : undefined
       }));
+    if (closeKinds.has("worker")) {
+      let closed = 0;
+      for (let i = workers.length - 1; i >= 0; i--) {
+        if (workers[i].f !== f) continue;
+        const w = workers[i].w.deref();
+        workers.splice(i, 1);
+        if (w && w.threadId !== -1) {
+          closed++;
+          w.terminate().catch(() => {});
+        }
+      }
+      if (closed) log({ e: "closed", pid: process.pid, f, kind: "worker", n: closed });
+    }
     const candidates: number[] = [];
     const types: Record<string, number> = {};
     for (const [id, r] of recs)
