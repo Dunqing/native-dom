@@ -1,0 +1,4 @@
+keep exit=1 97s workers=10 peakPss 2459.5 peakProc 1380.3 tests {'passed': 11508, 'failed': 0, 'skipped': 271, 'todo': 0, 'total': 11794}
+close exit=1 94s workers=4 peakPss 2402.5 peakProc 1360.9 tests {'passed': 11508, 'failed': 0, 'skipped': 271, 'todo': 0, 'total': 11794}
+keep2 exit=1 98s workers=11 peakPss 2596.6 peakProc 1377.3 tests {'passed': 11508, 'failed': 0, 'skipped': 271, 'todo': 0, 'total': 11794}
+close2 exit=1 97s workers=4 peakPss 2606.2 peakProc 1388.9 tests {'passed': 11508, 'failed': 0, 'skipped': 271, 'todo': 0, 'total': 11794}
