@@ -1,0 +1,5 @@
+paired against nd-off, 8 rounds
+side          wall diff med            range ratio med  cpu diff med
+nd-on                -0.40s   -1.03.. +0.33     0.961         -1.6s
+nd-on-dd             -0.31s   -0.96.. +0.27     0.972         -1.3s
+nd-off-aa            -0.17s   -0.58.. +0.40     0.985         -0.3s
