@@ -1,0 +1,75 @@
+{
+ "workers": 11,
+ "filesRunInRealm": 697,
+ "filesLeavingUserHandles": 2,
+ "ofThemFollowedOnSameWorker": 2,
+ "filesByKind": {
+  "timeout": 2
+ },
+ "refdLeftoversByKind": {},
+ "owners": {
+  "src/rageshake/submit-rageshake.ts:481:29": {
+   "files": 1,
+   "kinds": {
+    "timeout": 8
+   },
+   "example": {
+    "file": "src/components/views/dialogs/BugReportDialog.test.tsx",
+    "type": "Timeout",
+    "ref": false,
+    "ms": 300000,
+    "repeat": false,
+    "addr": null,
+    "at": "at emitInitNative (node:internal/async_hooks:206:43) | at emitInitScript (node:internal/async_hooks:513:3) | at initAsyncResource (node:internal/timers:169:5) | at setTimeout (node:timers:135:19) | at Function.timeout (file:///tmp/native-dom-realworld/.native-dom-install/suites/realm-element-web/node_modules/@native-dom/vitest/dist/environment-3759dac2.js:676:21) | at submitReport (src/rageshake/submit-rageshake.ts:481:29) | at sendBugReport (src/rageshake/submit-rageshake.ts:367:12)"
+   }
+  },
+  "src/rageshake/submit-rageshake.ts:161:32": {
+   "files": 1,
+   "kinds": {
+    "timeout": 50
+   },
+   "example": {
+    "file": "src/rageshake/submit-rageshake.test.ts",
+    "type": "Timeout",
+    "ref": false,
+    "ms": 5000,
+    "repeat": false,
+    "addr": null,
+    "at": "at emitInitNative (node:internal/async_hooks:206:43) | at emitInitScript (node:internal/async_hooks:513:3) | at initAsyncResource (node:internal/timers:169:5) | at setTimeout (node:timers:135:19) | at Function.timeout (file:///tmp/native-dom-realworld/.native-dom-install/suites/realm-element-web/node_modules/@native-dom/vitest/dist/environment-3759dac2.js:676:21) | at collectSynapseSpecific (src/rageshake/submit-rageshake.ts:161:32) | at collectClientInfo (src/rageshake/submit-rageshake.ts:147:11) | at async collectBugReport (src/rageshake/submit-rageshake.ts:72:9) | at async src/rageshake/submit-rageshake.test.ts:71:30 | at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+   }
+  }
+ },
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityNativeDomAnimationTick": {
+  "later file": 8,
+  "between files": 5
+ },
+ "activityInfra": {
+  "timer/native-dom": 1
+ },
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {
+  "infra:node/file handle": 163,
+  "infra:stdio/socket": 2
+ },
+ "handlesDiffCtor": {
+  "Socket": 2
+ },
+ "realm": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 8297,
+    "failed": 0,
+    "skipped": 178,
+    "todo": 0,
+    "total": 8475
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 265018
+  }
+ ],
+ "forks": null
+}
