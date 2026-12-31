@@ -1,0 +1,18 @@
+{
+ "nd-on-872": {
+  "n": 1,
+  "wallMedianMs": 31566,
+  "wallRangeMs": [
+   31566,
+   31566
+  ],
+  "cpuMedianS": 70.61,
+  "peakPssMedianMB": 775,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ }
+}

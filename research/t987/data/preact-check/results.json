@@ -1,0 +1,122 @@
+[
+ {
+  "side": "nd-on",
+  "label": "round1-nd-on",
+  "code": 1,
+  "wallMs": 13816,
+  "cpuS": 38.59,
+  "peakPssMB": 623,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 11500,
+  "perFile": {
+   "files": 105,
+   "envMs": 59,
+   "fetchWaitMs": 19.6,
+   "evalMs": 45.5,
+   "testsMs": 46.2
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1963,
+    "files": "265"
+   }
+  ],
+  "fetches": {
+   "total": 2761,
+   "bundled": 2655,
+   "runtime": 967,
+   "uncached": 0,
+   "transformed": 128
+  },
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round1-nd-off",
+  "code": 1,
+  "wallMs": 12899,
+  "cpuS": 37.21,
+  "peakPssMB": 410,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 12360,
+  "perFile": {
+   "files": 105,
+   "envMs": 52.8,
+   "fetchWaitMs": 51.5,
+   "evalMs": 53.3,
+   "testsMs": 44.3
+  },
+  "bundleBuild": [],
+  "fetches": {
+   "total": 649,
+   "bundled": 0,
+   "runtime": 0,
+   "uncached": 0,
+   "transformed": 0
+  },
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round1-cr-on",
+  "code": 1,
+  "wallMs": 7254,
+  "cpuS": 10.81,
+  "peakPssMB": 1340,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6150,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 20.3,
+   "testsMs": 24.5
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 2072,
+    "files": "275"
+   }
+  ],
+  "fetches": {
+   "total": 1,
+   "bundled": 0,
+   "runtime": 0,
+   "uncached": 0,
+   "transformed": 0
+  },
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round1-cr-off",
+  "code": 1,
+  "wallMs": 8593,
+  "cpuS": 14.9,
+  "peakPssMB": 1041,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7560,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 25.7,
+   "testsMs": 26.8
+  },
+  "bundleBuild": [],
+  "fetches": {
+   "total": 1,
+   "bundled": 0,
+   "runtime": 0,
+   "uncached": 0,
+   "transformed": 0
+  },
+  "warmup": false
+ }
+]

@@ -1,0 +1,68 @@
+[
+ {
+  "side": "nd-on-na",
+  "label": "round1-nd-on-na",
+  "code": 1,
+  "wallMs": 11891,
+  "cpuS": 32.38,
+  "peakPssMB": 651,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 10160,
+  "perFile": {
+   "files": 105,
+   "envMs": 49.2,
+   "fetchWaitMs": 28.3,
+   "evalMs": 41.4,
+   "testsMs": 39
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1691,
+    "files": "265"
+   }
+  ],
+  "fetches": {
+   "total": 1180,
+   "bundled": 1074,
+   "runtime": 105,
+   "uncached": 0,
+   "transformed": 128
+  },
+  "warmup": false
+ },
+ {
+  "side": "nd-on-dd",
+  "label": "round1-nd-on-dd",
+  "code": 1,
+  "wallMs": 12550,
+  "cpuS": 35.32,
+  "peakPssMB": 650,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 10920,
+  "perFile": {
+   "files": 105,
+   "envMs": 53.9,
+   "fetchWaitMs": 22,
+   "evalMs": 42.6,
+   "testsMs": 42.2
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1785,
+    "files": "265"
+   }
+  ],
+  "fetches": {
+   "total": 1606,
+   "bundled": 1500,
+   "runtime": 210,
+   "uncached": 0,
+   "transformed": 128
+  },
+  "warmup": false
+ }
+]

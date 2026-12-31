@@ -1,0 +1,34 @@
+--- /home/user/scratch/vitest-internals-2e606721.js.orig	2026-12-31 03:09:09.440014057 +0000
++++ node_modules/@native-dom/vitest/dist/browser/vitest-internals-2e606721.js	2026-12-31 03:10:02.728343020 +0000
+@@ -275,6 +275,8 @@
+ function refreshWarmModulesAfterEntry(state = globalThis.__vitest_worker__) {
+ 	const rpc = state?.rpc;
+ 	if (!rpc || refreshedRpcs.has(rpc)) return;
++	// t987 diagnostic (T987_NO_AHEAD=1): no fetch-ahead wrapper at all
++	if (process.env.T987_NO_AHEAD === "1") return;
+ 	const files = () => (state.ctx?.files ?? []).map((file) => file.filepath);
+ 	let snapshot;
+ 	let snapshotEnvironment;
+@@ -282,7 +284,11 @@
+ 	const fetchedAhead = /* @__PURE__ */ new Map();
+ 	const resolvedAhead = /* @__PURE__ */ new Map();
+ 	const requested = /* @__PURE__ */ new Set();
+-	const aheadKey = (id, importer, environment) => id[0] === "/" ? `${environment}\0\0${id}` : `${environment}\0${importer ?? ""}\0${id}`;
++	// t987 prototype G (T987_DEDUPE=1): a bundle's chunks import each other by relative id
++	// ("./x.js"); key those by the file they resolve to, so fetch-ahead fetches a shared chunk once per
++	// realm instead of once per importing chunk, and the runner's first request for it matches.
++	const t987Dedupe = process.env.T987_DEDUPE === "1";
++	const aheadKey = (id, importer, environment) => t987Dedupe && importer != null && importer[0] === "/" && (id.startsWith("./") || id.startsWith("../")) ? `${environment}\0\0${join(dirname(importer), id)}` : id[0] === "/" ? `${environment}\0\0${id}` : `${environment}\0${importer ?? ""}\0${id}`;
+ 	async function inSnapshot(id, environment) {
+ 		if (!snapshot || environment !== snapshotEnvironment) return void 0;
+ 		const warm = await snapshot;
+@@ -313,6 +319,9 @@
+ 	}
+ 	function fetchAhead(id, importer, environment) {
+ 		if (!sentToServer(id)) return;
++		// t987 prototype G: a chunk the runner already loaded (before this wrapper, or in an earlier
++		// file of the realm) isn't requested again by Vitest's runner (#12443), so don't fetch it ahead.
++		if (t987Dedupe && importer != null && importer[0] === "/" && (id.startsWith("./") || id.startsWith("../")) && state.evaluatedModules?.getModuleById(join(dirname(importer), id))?.meta) return;
+ 		const key = aheadKey(id, importer, environment);
+ 		if (requested.has(key)) return;
+ 		requested.add(key);

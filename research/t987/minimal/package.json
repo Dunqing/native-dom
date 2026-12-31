@@ -1,0 +1,35 @@
+{
+  "name": "t986-minimal",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "vitest": "https://pkg.pr.new/vitest-dev/vitest/vitest@872d4b5",
+    "@vitest/browser": "https://pkg.pr.new/vitest-dev/vitest/@vitest/browser@872d4b5",
+    "@vitest/browser-playwright": "https://pkg.pr.new/vitest-dev/vitest/@vitest/browser-playwright@872d4b5",
+    "vite": "8.4.6",
+    "playwright": "1.66.0",
+    "preact": "10.27.2",
+    "@native-dom/native-core": "file:../nd-packed/native-dom-native-core-0.0.15.tgz",
+    "@native-dom/runtime": "file:../nd-packed/native-dom-runtime-0.0.15.tgz",
+    "@native-dom/vitest": "file:../nd-packed/native-dom-vitest-0.0.15.tgz"
+  },
+  "pnpm": {
+    "overrides": {
+      "vitest": "https://pkg.pr.new/vitest-dev/vitest/vitest@872d4b5",
+      "vite": "8.4.6",
+      "@vitest/browser": "https://pkg.pr.new/vitest-dev/vitest/@vitest/browser@872d4b5",
+      "@vitest/browser-playwright": "https://pkg.pr.new/vitest-dev/vitest/@vitest/browser-playwright@872d4b5",
+      "@vitest/mocker": "https://pkg.pr.new/vitest-dev/vitest/@vitest/mocker@872d4b5",
+      "@vitest/pretty-format": "https://pkg.pr.new/vitest-dev/vitest/@vitest/pretty-format@872d4b5",
+      "@vitest/spy": "https://pkg.pr.new/vitest-dev/vitest/@vitest/spy@872d4b5",
+      "@vitest/utils": "https://pkg.pr.new/vitest-dev/vitest/@vitest/utils@872d4b5",
+      "@vitest/ui": "https://pkg.pr.new/vitest-dev/vitest/@vitest/ui@872d4b5",
+      "@vitest/runner": "https://pkg.pr.new/vitest-dev/vitest/@vitest/runner@872d4b5",
+      "@vitest/snapshot": "https://pkg.pr.new/vitest-dev/vitest/@vitest/snapshot@872d4b5",
+      "@vitest/expect": "https://pkg.pr.new/vitest-dev/vitest/@vitest/expect@872d4b5",
+      "@native-dom/native-core": "file:../nd-packed/native-dom-native-core-0.0.15.tgz",
+      "@native-dom/runtime": "file:../nd-packed/native-dom-runtime-0.0.15.tgz",
+      "@native-dom/vitest": "file:../nd-packed/native-dom-vitest-0.0.15.tgz"
+    }
+  }
+}

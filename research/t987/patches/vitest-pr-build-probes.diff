@@ -1,0 +1,49 @@
+diff --git a/packages/vitest/src/node/environments/transformService.ts b/packages/vitest/src/node/environments/transformService.ts
+index f5026b2a0..70c129148 100644
+--- a/packages/vitest/src/node/environments/transformService.ts
++++ b/packages/vitest/src/node/environments/transformService.ts
+@@ -131,7 +131,9 @@ export class ModuleTransformService {
+     if (
+       url === '/@vite/client' ||
+       url === '@vite/client' ||
+-      (environment.bundledDev && url === join(environment.config.base, 'bundledDevClient.mjs'))
++      (environment.bundledDev && url === join(environment.config.base, 'bundledDevClient.mjs')) ||
++      // t987 prototype B (opt-in): Vite's client imported by its file path from a bundled CSS chunk
++      (environment.bundledDev && process.env.T987_CLIENT_STUB === '1' && /\/vite\/dist\/client\/client\.mjs$/.test(url))
+     ) {
+       trace.setAttribute('vitest.module.external', url)
+       return { externalize: '/@vite/client', type: 'module' }
+@@ -144,6 +146,10 @@ export class ModuleTransformService {
+       return { externalize: url, type: 'network' }
+     }
+ 
++    // t987 probe: every fetch that reaches the server
++    if (process.env.T986_TRACE) {
++      process.stderr.write(`T986 fetch env=${environment.name} bundled=${!!environment.bundledDev} url=${url} importer=${importer}\n`)
++    }
+     if (environment.bundledDev) {
+       return this.fetchBundled(environment, url, importer, options)
+     }
+@@ -298,11 +304,21 @@ export class ModuleTransformService {
+       }
+     }
+     const fetchChunk = async () => {
++      const t987a = performance.now()
+       const result = await fetchModule(environment, url, importer, options).catch(handleRollupError)
+-      return this.processBundledChunk(environment, result)
++      const t987b = performance.now()
++      const processed = this.processBundledChunk(environment, result)
++      // t987 probe: a chunk transformed by Vite (a miss of the PR's cache, or uncached)
++      if (process.env.T986_TRACE) {
++        process.stderr.write(`T986 bundled url=${url} fetchModuleMs=${(t987b - t987a).toFixed(2)} processMs=${(performance.now() - t987b).toFixed(2)} code=${(processed as any).code?.length ?? 0}\n`)
++      }
++      return processed
+     }
+     const version = await getBundledChunkVersion(environment, unwrapId(url), importer)
+     if (!version) {
++      if (process.env.T986_TRACE) {
++        process.stderr.write(`T986 uncached url=${url} importer=${importer}\n`)
++      }
+       return fetchChunk()
+     }
+     const { generation } = version

@@ -1,0 +1,35 @@
+[
+ {
+  "side": "nd-on-872",
+  "label": "round1-nd-on-872",
+  "code": 1,
+  "wallMs": 31566,
+  "cpuS": 70.61,
+  "peakPssMB": 775,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 29350,
+  "perFile": {
+   "files": 105,
+   "envMs": 123.4,
+   "fetchWaitMs": 342.4,
+   "evalMs": 65.5,
+   "testsMs": 43.4
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1837,
+    "files": "265"
+   }
+  ],
+  "fetches": {
+   "total": 2866,
+   "bundled": 2760,
+   "runtime": 1072,
+   "uncached": 0,
+   "transformed": 0
+  },
+  "warmup": false
+ }
+]

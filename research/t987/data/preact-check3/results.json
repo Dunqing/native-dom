@@ -1,0 +1,35 @@
+[
+ {
+  "side": "nd-on-dd",
+  "label": "round1-nd-on-dd",
+  "code": 1,
+  "wallMs": 13309,
+  "cpuS": 37.07,
+  "peakPssMB": 606,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 11060,
+  "perFile": {
+   "files": 105,
+   "envMs": 56.4,
+   "fetchWaitMs": 19.9,
+   "evalMs": 43.9,
+   "testsMs": 44.3
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 2163,
+    "files": "265"
+   }
+  ],
+  "fetches": {
+   "total": 1396,
+   "bundled": 1290,
+   "runtime": 105,
+   "uncached": 0,
+   "transformed": 128
+  },
+  "warmup": false
+ }
+]
