@@ -1,0 +1,38 @@
+stock,vite8.4.6 css-repro-pr mode=native bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.4.6 css-repro-pr mode=native bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+stock,vite8.4.6 css-repro-pr mode=chromium bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.4.6 css-repro-pr mode=chromium bundle=1 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.4.6 css-repro-pr mode=jsdom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.4.6 css-repro-pr mode=jsdom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+stock,vite8.4.6 css-repro-pr mode=happy-dom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.4.6 css-repro-pr mode=happy-dom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=native bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=native bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=chromium bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=chromium bundle=1 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=jsdom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=jsdom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=happy-dom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+stock,vite8.5.0-beta.0 css-repro-pr-vite85 mode=happy-dom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+B,vite8.4.6 css-repro-pr mode=native bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B,vite8.4.6 css-repro-pr mode=native bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+B,vite8.4.6 css-repro-pr mode=jsdom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B,vite8.4.6 css-repro-pr mode=jsdom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+B,vite8.4.6 css-repro-pr mode=happy-dom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B,vite8.4.6 css-repro-pr mode=happy-dom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+E,vite8.4.6 css-repro-pr mode=native bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+E,vite8.4.6 css-repro-pr mode=native bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+E,vite8.4.6 css-repro-pr mode=jsdom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+E,vite8.4.6 css-repro-pr mode=jsdom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+E,vite8.4.6 css-repro-pr mode=happy-dom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+E,vite8.4.6 css-repro-pr mode=happy-dom bundle=1 rc=1 pass=1 fail=0 files_failed=1 
+B+E,vite8.4.6 css-repro-pr mode=native bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B+E,vite8.4.6 css-repro-pr mode=native bundle=1 rc=0 pass=2 fail=0 files_failed=0 
+B+E,vite8.4.6 css-repro-pr mode=jsdom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B+E,vite8.4.6 css-repro-pr mode=jsdom bundle=1 rc=0 pass=2 fail=0 files_failed=0 
+B+E,vite8.4.6 css-repro-pr mode=happy-dom bundle=0 rc=0 pass=2 fail=0 files_failed=0 
+B+E,vite8.4.6 css-repro-pr mode=happy-dom bundle=1 rc=0 pass=2 fail=0 files_failed=0 
+stock CSS=0 jsdom bundle=1: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯       Tests  1 failed | 1 passed (2) 
+stock CSS=0 happy-dom bundle=1: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯       Tests  1 failed | 1 passed (2) 
+stock CSS=0 jsdom bundle=0: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ AssertionError: expected 'rgb(0, 0, 0)' to be 'rgb(255, 0, 0)' // Object.is equality 
+stock CSS=0 jsdom bundle=1: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ AssertionError: expected 'rgb(0, 0, 0)' to be 'rgb(255, 0, 0)' // Object.is equality 

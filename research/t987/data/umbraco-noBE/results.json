@@ -1,0 +1,54 @@
+[
+ {
+  "side": "nd-on",
+  "label": "round1-nd-on",
+  "code": 1,
+  "wallMs": 12842,
+  "cpuS": 38.06,
+  "peakPssMB": 992,
+  "passed": 1057,
+  "failed": 0,
+  "vitestDurationMs": 12270,
+  "perFile": {
+   "files": 87,
+   "envMs": 29.7,
+   "fetchWaitMs": 37.5,
+   "evalMs": 60.2,
+   "testsMs": 224.4
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 631,
+    "files": "325"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round1-cr-on",
+  "code": 0,
+  "wallMs": 10909,
+  "cpuS": 10.55,
+  "peakPssMB": 1252,
+  "passed": 1122,
+  "failed": 0,
+  "vitestDurationMs": 9810,
+  "perFile": {
+   "files": 87,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 47.5,
+   "testsMs": 173.4
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 763,
+    "files": "335"
+   }
+  ],
+  "warmup": false
+ }
+]

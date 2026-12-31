@@ -1,0 +1,28 @@
+[
+ {
+  "side": "nd-on",
+  "label": "round1-nd-on",
+  "code": 1,
+  "wallMs": 11632,
+  "cpuS": 34.03,
+  "peakPssMB": 1113,
+  "passed": 1057,
+  "failed": 0,
+  "vitestDurationMs": 11060,
+  "perFile": {
+   "files": 87,
+   "envMs": 27.2,
+   "fetchWaitMs": 35.5,
+   "evalMs": 56.7,
+   "testsMs": 195.2
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 609,
+    "files": "325"
+   }
+  ],
+  "warmup": false
+ }
+]

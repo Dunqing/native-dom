@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 // t987 CSS repro. MODE=native|chromium|jsdom|happy-dom, BUNDLE=1|0.
-// native and chromium run Vitest browser mode; jsdom and happy-dom run in Node with test.css on.
+// native and chromium run Vitest browser mode; jsdom and happy-dom run in Node with test.css on (CSS=0: off).
 const mode = process.env.MODE ?? 'native'
 const bundle = process.env.BUNDLE === '1'
 const browser = mode === 'native' || mode === 'chromium'
@@ -18,6 +18,6 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     ...(browser
       ? { browser: { enabled: true, headless: true, provider: playwright!(), instances: [{ browser: 'chromium' }] } }
-      : { environment: mode, css: true }),
+      : { environment: mode, css: process.env.CSS !== '0' }),
   },
 })

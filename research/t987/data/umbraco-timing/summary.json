@@ -1,0 +1,98 @@
+{
+ "nd-off": {
+  "n": 5,
+  "wallMedianMs": 11277,
+  "wallRangeMs": [
+   9606,
+   12300
+  ],
+  "cpuMedianS": 33.51,
+  "peakPssMedianMB": 867,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-on": {
+  "n": 5,
+  "wallMedianMs": 11117,
+  "wallRangeMs": [
+   9532,
+   11813
+  ],
+  "cpuMedianS": 32.43,
+  "peakPssMedianMB": 1021,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-on-dd": {
+  "n": 5,
+  "wallMedianMs": 9936,
+  "wallRangeMs": [
+   9717,
+   12094
+  ],
+  "cpuMedianS": 28.55,
+  "peakPssMedianMB": 1155,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-off": {
+  "n": 5,
+  "wallMedianMs": 11237,
+  "wallRangeMs": [
+   10058,
+   12218
+  ],
+  "cpuMedianS": 12.93,
+  "peakPssMedianMB": 1174,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-on": {
+  "n": 5,
+  "wallMedianMs": 9391,
+  "wallRangeMs": [
+   8579,
+   10438
+  ],
+  "cpuMedianS": 9.14,
+  "peakPssMedianMB": 1226,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-off-aa": {
+  "n": 5,
+  "wallMedianMs": 11792,
+  "wallRangeMs": [
+   9855,
+   12100
+  ],
+  "cpuMedianS": 34.82,
+  "peakPssMedianMB": 880,
+  "passed": [
+   1122
+  ],
+  "failed": [
+   0
+  ]
+ }
+}

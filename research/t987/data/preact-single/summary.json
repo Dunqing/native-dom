@@ -1,0 +1,66 @@
+{
+ "nd-off": {
+  "n": 5,
+  "wallMedianMs": 1502,
+  "wallRangeMs": [
+   1436,
+   1521
+  ],
+  "cpuMedianS": 2.25,
+  "peakPssMedianMB": 245,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "nd-on": {
+  "n": 5,
+  "wallMedianMs": 1993,
+  "wallRangeMs": [
+   1942,
+   2073
+  ],
+  "cpuMedianS": 3.67,
+  "peakPssMedianMB": 447,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-off": {
+  "n": 5,
+  "wallMedianMs": 2644,
+  "wallRangeMs": [
+   2535,
+   2803
+  ],
+  "cpuMedianS": 3.81,
+  "peakPssMedianMB": 598,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ },
+ "cr-on": {
+  "n": 5,
+  "wallMedianMs": 2336,
+  "wallRangeMs": [
+   2203,
+   2481
+  ],
+  "cpuMedianS": 3.28,
+  "peakPssMedianMB": 693,
+  "passed": [
+   177
+  ],
+  "failed": [
+   0
+  ]
+ }
+}
