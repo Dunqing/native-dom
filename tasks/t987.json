@@ -1,0 +1,20 @@
+{
+ "id": "t987",
+ "title": "Bundle mode timings again with Vitest #12443",
+ "depends_on": [
+  "t986"
+ ],
+ "files": [
+  "none on main: measurement; research/t987/ on wip/perf-2-t987"
+ ],
+ "brief": "Goal: find out whether Vitest PR #12443 makes full bundle mode worth supporting in native-dom's browser mode. Measurement only: land nothing on main, make no release, dispatch no monitor-native-dom workflow, and post nothing (no issue, PR or comment) in vitest-dev/vitest or vitejs/vite.\nStart from t986: research/t986/ on wip/perf-2-t986 (86da4e3): REPORT.md, probes.md (prototypes A-F), patches/, configs/, scripts/time-sides.mjs, use-vitest-872d4b5*.sh, minimal/. Its result: with bundling on, Preact took 9.02 s with prototype A and 20.18 s without (7.27 s off), umbraco-ui 7.89 s with prototype A (7.48 s off), Chromium 10-16% faster. Reuse its suites, pins, configs, native-dom commit dab0f4b and release binding.\nVitest: PR #12443 (vitest-dev/vitest pull/12443/head, 6d0c9e9; take the newest head if it moved, or main or a beta if it has merged by then, and record the exact commit). The PR's base may be older than 872d4b5, so also check what else differs between them. Use one Vitest build for every main side. Take it from pkg.pr.new if published there, else build and pack it. Drop prototype A and F: the PR is meant to replace both. Keep the CSS prototypes B and E and the project config fixes C and D only where a suite needs them, on both settings where they apply, and say so. First check whether B and E are still needed with this Vitest and the newest released Vite.\nSteps:\n1. The minimal project and both suites pass the same tests with bundling on and off, in native-dom and Chromium.\n2. Timing as in t986: warmup, at least 5 interleaved rounds, an A/A side, one run at a time, wall, CPU and peak PSS, per-file fetch wait, evaluation, environment and tests, bundle build time. Sides: native-dom and Chromium, each with bundling on and off. For the comparison across Vitest builds, also run native-dom bundling-on at 872d4b5 without prototypes in the same session, for Preact. Include one single-file run and the cold-cache run.\n3. Count bundled fetches reaching the server and the rolldown runtime's fetches per run, against t986's 2542 on Preact and 6505 / 1747 on umbraco-ui, to show whether the PR's worker-side chunk reuse works in native-dom's realms and through its fetch-ahead rpc wrapper. If the wrapper or realmPool() defeats it, find out why, and measure the smallest native-dom change that fixes it, as a prototype.\n4. Add the bootstrap browser suite (no module mocks, per t986) if it runs on Vite 8 without large changes. One attempt; otherwise say why not.\n5. If bundling on is now clearly faster than off for native-dom, also try one Node-mode suite without module mocks with nativeDom(). Otherwise skip it.\nReport, in research/t987/REPORT.md on wip/perf-2-t987: the before/after table, whether t986's conclusion changes, the ratio against Chromium, memory, what still breaks (with the CSS problems reproduced in a minimal project, on jsdom or happy-dom with test.css as well, so a report upstream can say who is affected), what native-dom would need, and a recommendation for 5.2. State commits, Node, machine and pins; label the numbers as container numbers. 'Still not worth it' is a fine result. Push data as you go. Send the coordinator one line when Preact's numbers are in and again at the end.",
+ "model": null,
+ "effort": "high",
+ "status": "running",
+ "session": null,
+ "attempts": 1,
+ "wip_branch": null,
+ "approval": null,
+ "blocked_by": null,
+ "archived": false
+}

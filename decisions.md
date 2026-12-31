@@ -1493,3 +1493,9 @@ The coordinator asked "Should I check how often real suites leave these open bef
 ## 2026-12-31 (recorded in r24 pass 144): prototype and measure Vitest's full bundle mode for browser mode
 
 The user wrote "And one update, latest native dom support bundle mode, which may help browser mode"; the coordinator read it as Vitest's full bundle mode and said so, then asked "Should I start the bundle mode prototype now, on Vitest's unreleased `main`?". User's words: "We need to if bundle dev mode helps". Approval of a prototype and measurement only (t986), not of landing or releasing support.
+
+## 2026-12-31 (recorded in r24 pass 147): rerun the bundle mode timings with Vitest PR #12443
+
+The coordinator asked "Should I rerun our bundle mode timings with Vitest PR #12443?". User's words: "Yes". It approves the rerun only (t987), not posting, landing or releasing anything. Reason: vitest-dev/vitest PR #12443 (6d0c9e9, opened 2026-12-29, approved, unmerged) caches transformed chunks and reuses chunks a worker already loaded, the two slowdowns t986 found, so t986's "do nothing for 5.2" needs measuring again. This go also covers t987 depending on t986, whose finding was negative.
+
+The coordinator also gave the user a feedback text for the Vitest/Vite team, which the user sends; no session posted anything.
