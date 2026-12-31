@@ -18,9 +18,11 @@ path = 'pnpm-workspace.yaml'
 s = open(path).read() if os.path.exists(path) else 'packages: []\n'
 s = re.sub(r'(?m)^(minimumReleaseAge|blockExoticSubdeps|trustPolicy|minimumReleaseAgeStrict|engineStrict|strictDepBuilds):.*\n', '', s)
 s += '\n# t986 prototype\nminimumReleaseAge: 0\nblockExoticSubdeps: false\ntrustPolicy: off\nstrictDepBuilds: false\n'
+entries = ''.join(f"  '{k}': '{v}'\n" for k, v in sorted(names.items()))
 if re.search(r'(?m)^overrides:', s):
-    raise SystemExit('existing overrides: merge by hand')
-s += 'overrides:\n' + ''.join(f"  '{k}': '{v}'\n" for k, v in sorted(names.items()))
+    s = re.sub(r'(?m)^overrides:\n', 'overrides:\n' + entries, s, count=1)
+else:
+    s += 'overrides:\n' + entries
 open(path, 'w').write(s)
 PY
 CI=true corepack pnpm install --no-frozen-lockfile

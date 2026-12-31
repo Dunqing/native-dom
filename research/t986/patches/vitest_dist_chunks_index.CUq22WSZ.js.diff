@@ -1,5 +1,14 @@
---- vitest/dist/chunks/index.CUq22WSZ.js.orig	2026-12-31 01:43:51.322289790 +0000
-+++ vitest/dist/chunks/index.CUq22WSZ.js	2026-12-31 01:46:09.973739874 +0000
+--- vitest/dist/chunks/index.CUq22WSZ.js.orig	2026-12-31 02:04:11.927142620 +0000
++++ vitest/dist/chunks/index.CUq22WSZ.js	2026-12-31 02:06:50.057724236 +0000
+@@ -1529,7 +1529,7 @@
+ 				type: "builtin"
+ 			};
+ 		}
+-		if (url === "/@vite/client" || url === "@vite/client" || environment.bundledDev && url === join(environment.config.base, "bundledDevClient.mjs")) {
++		if (url === "/@vite/client" || url === "@vite/client" || environment.bundledDev && url === join(environment.config.base, "bundledDevClient.mjs") || environment.bundledDev && !process.env.T986_NO_CLIENT_STUB && /\/vite\/dist\/client\/client\.mjs$/.test(url)) {
+ 			trace.setAttribute("vitest.module.external", url);
+ 			return {
+ 				externalize: "/@vite/client",
 @@ -1544,6 +1544,7 @@
  				type: "network"
  			};
@@ -8,7 +17,7 @@
  		if (environment.bundledDev) return this.fetchBundled(environment, url, importer, options);
  		// handle unresolved id of dynamic import skipped by Vite import analysis
  		if (url[0] !== "/") {
-@@ -1620,8 +1621,12 @@
+@@ -1620,8 +1621,13 @@
  				type: "module"
  			};
  		}
@@ -17,6 +26,7 @@
 -		return this.processBundledResult(environment, result);
 +		const t986b = performance.now();
 +		const t986r = this.processBundledResult(environment, result);
++		if (process.env.T986_DUMP && t986r.code && url.includes(process.env.T986_DUMP)) (await import("node:fs")).writeFileSync("/home/user/scratch/t986-dump-" + url.split("/").pop(), t986r.code);
 +		if (process.env.T986_TRACE) process.stderr.write("T986 bundled url=" + url + " fetchModuleMs=" + (t986b - t986a).toFixed(2) + " processMs=" + (performance.now() - t986b).toFixed(2) + " code=" + (t986r.code?.length ?? 0) + " map=" + (t986r.sourceMap?.length ?? 0) + " cached=" + !!options?.cached + "\n");
 +		return t986r;
  	}

@@ -37,6 +37,7 @@ const suites = {
   },
   vuetify: {
     cwd: join(root, "vuetify/packages/vuetify"),
+    vitest: join(root, "vuetify/node_modules/vitest/vitest.mjs"),
     native: ["--config", "vitest.t986.native.ts"],
     chromium: ["--config", "vitest.t986.chromium.ts", "--project", "browser"],
     browserPackage: join(install, "suites/browser-vuetify/node_modules/@native-dom/vitest/dist/browser/index.js"),
@@ -53,7 +54,7 @@ mkdirSync(out, { recursive: true });
 const extra = (args.files ? args.files.split(",") : []).concat(
   args.skip ? ["--testNamePattern", `^(?!${args.skip}).*$`] : []
 );
-const vitest = join(suite.cwd, "node_modules/vitest/vitest.mjs");
+const vitest = suite.vitest ?? join(suite.cwd, "node_modules/vitest/vitest.mjs");
 
 function command(side) {
   const base = side.replace(/-aa$/, "").replace(/-stock$/, "").replace(/-dd$/, "");

@@ -1,0 +1,22 @@
+[
+ {
+  "side": "nd-off",
+  "label": "round1-nd-off",
+  "code": 1,
+  "wallMs": 81332,
+  "cpuS": 159.51,
+  "peakPssMB": 3534,
+  "passed": 1456,
+  "failed": 34,
+  "vitestDurationMs": 80660,
+  "perFile": {
+   "files": 102,
+   "envMs": 18.7,
+   "fetchWaitMs": 91.2,
+   "evalMs": 92.2,
+   "testsMs": 1924.2
+  },
+  "bundleBuild": [],
+  "warmup": false
+ }
+]

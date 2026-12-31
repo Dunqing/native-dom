@@ -1,0 +1,12 @@
+--- vite/dist/node/module-runner.js.orig	2026-12-31 02:07:12.134296399 +0000
++++ vite/dist/node/module-runner.js	2026-12-31 02:07:12.145083704 +0000
+@@ -1755,7 +1755,8 @@
+ 	*/
+ 	createBundledModuleHotContext(runtime, id) {
+ 		let client = this._bundledDevHmrClient;
+-		if (!client) return;
++		// t986 prototype: bundled CSS modules call hot.accept() and hot.prune() unconditionally
++		if (!client) return process.env.T986_NO_HOT_STUB ? void 0 : { data: {}, accept() {}, acceptExports() {}, prune() {}, dispose() {}, decline() {}, invalidate() {}, on() {}, off() {}, send() {} };
+ 		if (runtime !== this.rolldownDevRuntime) return new HMRContext(new HMRClient(client.logger, this.transport, () => Promise.reject(/* @__PURE__ */ Error("a replaced runtime gets no updates"))), id);
+ 		let hotContext = new BundledDevHMRContext(client, id);
+ 		return this.moduleHotContexts.set(id, hotContext), hotContext;

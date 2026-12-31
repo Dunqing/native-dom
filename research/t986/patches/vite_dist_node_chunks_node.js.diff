@@ -1,5 +1,5 @@
---- vite/dist/node/chunks/node.js.orig	2026-12-31 01:46:58.957605561 +0000
-+++ vite/dist/node/chunks/node.js	2026-12-31 01:53:13.969755037 +0000
+--- vite/dist/node/chunks/node.js.orig	2026-12-31 02:04:11.925412645 +0000
++++ vite/dist/node/chunks/node.js	2026-12-31 02:04:11.929778567 +0000
 @@ -37709,8 +37709,20 @@
  		if (importer.startsWith(outDir)) importer = importer.slice(outDir.length + 1);
  		fileName = path.posix.join(path.posix.dirname(importer), url);
