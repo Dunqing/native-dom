@@ -1,0 +1,40 @@
+--- vite/dist/node/chunks/node.js.orig	2026-12-31 01:46:58.957605561 +0000
++++ vite/dist/node/chunks/node.js	2026-12-31 01:48:35.877705433 +0000
+@@ -37709,8 +37709,20 @@
+ 		if (importer.startsWith(outDir)) importer = importer.slice(outDir.length + 1);
+ 		fileName = path.posix.join(path.posix.dirname(importer), url);
+ 	} else fileName = url;
+-	const memoryFile = bundledDev.memoryFiles.get(fileName);
+ 	const generation = bundledDev.outputGeneration;
++	// t986 prototype: one ssrTransform per chunk and build generation, not one per request
++	const t986Key = process.env.T986_NO_CHUNK_CACHE ? void 0 : `${generation}\0${fileName}\0${facadeId ?? ""}\0${options.inlineSourceMap !== false}\0${options.startOffset ?? ""}`;
++	const t986Cache = (bundledDev.__t986ChunkCache ??= new Map());
++	if (t986Key !== void 0 && t986Cache.has(t986Key)) return { ...(await t986Cache.get(t986Key)) };
++	const t986Promise = fetchBundledChunk(environment, bundledDev, url, importer, options, fileName, facadeId, generation, outDir);
++	if (t986Key !== void 0) {
++		t986Cache.set(t986Key, t986Promise);
++		t986Promise.catch(() => t986Cache.delete(t986Key));
++	}
++	return { ...(await t986Promise) };
++}
++async function fetchBundledChunk(environment, bundledDev, url, importer, options, fileName, facadeId, generation, outDir) {
++	const memoryFile = bundledDev.memoryFiles.get(fileName);
+ 	const code = memoryFile?.source;
+ 	if (code == null) throw new Error(`[vite] the module '${url}' (chunk '${fileName}') ${importer ? ` imported from '${importer}'` : ""} was not bundled. Is server established?`);
+ 	const map = memoryFile?.sourcemapPath ? bundledDev.memoryFiles.get(memoryFile.sourcemapPath)?.source.toString() : void 0;
+@@ -37859,6 +37871,7 @@
+ 	}
+ 	async listen() {
+ 		this._closed = false;
++		const t986Start = performance.now();
+ 		debug$1?.("INITIAL: setup bundle options");
+ 		const rolldownOptions = await this.getRolldownOptions();
+ 		if (isEmptyInput(rolldownOptions.input)) {
+@@ -37908,6 +37921,7 @@
+ 		this.waitForInitialBuildFinish().then(() => {
+ 			if (this._closed) return;
+ 			debug$1?.("INITIAL: build done");
++			if (process.env.T986_TRACE || process.env.T986_BUILD_TIME) process.stderr.write(`T986 initial bundle env=${this.environment.name} ms=${(performance.now() - t986Start).toFixed(0)} chunks=${[...this.memoryFiles.keys()].filter((k) => k.endsWith(".js")).length}\n`);
+ 			this.initialBuildCompleted = true;
+ 			this.reloadFallbackClients();
+ 		}, (e) => {

@@ -1,0 +1,56 @@
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index d60e8f6..d0f6c0e 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -3,16 +3,12 @@
+ packages:
+   - demo
+ 
+-minimumReleaseAge: 1440
+-minimumReleaseAgeStrict: true
+ minimumReleaseAgeIgnoreMissingTime: false
+ # These releases add support for symbol-marked VNodes used by Preact 11.
+ minimumReleaseAgeExclude:
+   - '@preact/signals@2.11.4'
+   - '@preact/signals-core@1.14.5'
+   - preact-render-to-string@6.8.2
+-blockExoticSubdeps: true
+-trustPolicy: no-downgrade
+ trustPolicyExclude:
+   # Babel requires semver 6. This exact artifact (including SHA-512 integrity)
+   # already exists in main's npm lockfile; 6.3.1 lacks earlier releases' provenance.
+@@ -20,14 +16,32 @@ trustPolicyExclude:
+   # @types/node 22 requires this release; its SHA-512 also matches main's
+   # npm lockfile. The release lacks earlier-published versions' provenance.
+   - undici-types@6.21.0
+-strictDepBuilds: true
+ 
+ # Check dependency engines against the Node version used by contributors and CI.
+ nodeVersion: 22.22.2
+-engineStrict: true
+ 
+ allowBuilds:
+   esbuild: true
+   '@parcel/watcher': false
+   fsevents: false
+   styled-components: false
++
++# t986 prototype
++minimumReleaseAge: 0
++blockExoticSubdeps: false
++trustPolicy: off
++strictDepBuilds: false
++overrides:
++  '@vitest/browser': 'file:/home/user/scratch/vitest-872d4b5/vitest-browser.tgz'
++  '@vitest/browser-playwright': 'file:/home/user/scratch/vitest-872d4b5/vitest-browser-playwright.tgz'
++  '@vitest/browser-preview': 'file:/home/user/scratch/vitest-872d4b5/vitest-browser-preview.tgz'
++  '@vitest/coverage-v8': 'file:/home/user/scratch/vitest-872d4b5/vitest-coverage-v8.tgz'
++  '@vitest/expect': 'file:/home/user/scratch/vitest-872d4b5/vitest-expect.tgz'
++  '@vitest/mocker': 'file:/home/user/scratch/vitest-872d4b5/vitest-mocker.tgz'
++  '@vitest/pretty-format': 'file:/home/user/scratch/vitest-872d4b5/vitest-pretty-format.tgz'
++  '@vitest/snapshot': 'file:/home/user/scratch/vitest-872d4b5/vitest-snapshot.tgz'
++  '@vitest/spy': 'file:/home/user/scratch/vitest-872d4b5/vitest-spy.tgz'
++  '@vitest/ui': 'file:/home/user/scratch/vitest-872d4b5/vitest-ui.tgz'
++  '@vitest/utils': 'file:/home/user/scratch/vitest-872d4b5/vitest-utils.tgz'
++  'vite': '8.4.6'
++  'vitest': 'file:/home/user/scratch/vitest-872d4b5/vitest.tgz'

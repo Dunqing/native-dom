@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Moves a pnpm checkout to Vitest 872d4b5 (pkg.pr.new tarballs in $TARBALLS) and Vite 8.4.6.
+# Prototype only: relaxes the checkout's pnpm supply-chain settings, which refuse local tarballs.
+#   use-vitest-872d4b5.sh <checkout>
+set -euo pipefail
+cd "$1"
+T=${TARBALLS:-/home/user/scratch/vitest-872d4b5}
+python3 - "$T" <<'PY'
+import sys, os, re, glob
+t = sys.argv[1]
+names = {}
+for f in glob.glob(t + '/*.tgz'):
+    b = os.path.basename(f)[:-4]
+    name = 'vitest' if b == 'vitest' else '@' + b.replace('vitest-', 'vitest/', 1)
+    names[name] = 'file:' + f
+names['vite'] = '8.4.6'
+path = 'pnpm-workspace.yaml'
+s = open(path).read() if os.path.exists(path) else 'packages: []\n'
+s = re.sub(r'(?m)^(minimumReleaseAge|blockExoticSubdeps|trustPolicy|minimumReleaseAgeStrict|engineStrict|strictDepBuilds):.*\n', '', s)
+s += '\n# t986 prototype\nminimumReleaseAge: 0\nblockExoticSubdeps: false\ntrustPolicy: off\nstrictDepBuilds: false\n'
+if re.search(r'(?m)^overrides:', s):
+    raise SystemExit('existing overrides: merge by hand')
+s += 'overrides:\n' + ''.join(f"  '{k}': '{v}'\n" for k, v in sorted(names.items()))
+open(path, 'w').write(s)
+PY
+CI=true corepack pnpm install --no-frozen-lockfile
+node -e "console.log('vitest', require('vitest/package.json').version, 'vite', require('vite/package.json').version)" 2>/dev/null || true

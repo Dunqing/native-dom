@@ -1,0 +1,24 @@
+--- vitest/dist/chunks/index.CUq22WSZ.js.orig	2026-12-31 01:43:51.322289790 +0000
++++ vitest/dist/chunks/index.CUq22WSZ.js	2026-12-31 01:46:09.973739874 +0000
+@@ -1544,6 +1544,7 @@
+ 				type: "network"
+ 			};
+ 		}
++		if (process.env.T986_TRACE) process.stderr.write("T986 fetch env=" + environment.name + " bundled=" + !!environment.bundledDev + " url=" + url + " importer=" + importer + "\n");
+ 		if (environment.bundledDev) return this.fetchBundled(environment, url, importer, options);
+ 		// handle unresolved id of dynamic import skipped by Vite import analysis
+ 		if (url[0] !== "/") {
+@@ -1620,8 +1621,12 @@
+ 				type: "module"
+ 			};
+ 		}
++		const t986a = performance.now();
+ 		const result = await fetchModule(environment, url, importer, options).catch(handleRollupError);
+-		return this.processBundledResult(environment, result);
++		const t986b = performance.now();
++		const t986r = this.processBundledResult(environment, result);
++		if (process.env.T986_TRACE) process.stderr.write("T986 bundled url=" + url + " fetchModuleMs=" + (t986b - t986a).toFixed(2) + " processMs=" + (performance.now() - t986b).toFixed(2) + " code=" + (t986r.code?.length ?? 0) + " map=" + (t986r.sourceMap?.length ?? 0) + " cached=" + !!options?.cached + "\n");
++		return t986r;
+ 	}
+ 	// Vite names chunks relative to the output directory and inlines their source maps,
+ 	// stack traces and coverage need absolute paths
