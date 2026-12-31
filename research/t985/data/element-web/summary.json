@@ -1,0 +1,109 @@
+{
+ "workers": 18,
+ "filesRunInRealm": 697,
+ "filesLeavingUserHandles": 2,
+ "ofThemFollowedOnSameWorker": 2,
+ "filesByKind": {
+  "timeout": 2
+ },
+ "refdLeftoversByKind": {},
+ "owners": {
+  "src/rageshake/submit-rageshake.ts:481:29": {
+   "files": 2,
+   "kinds": {
+    "timeout": 9
+   },
+   "example": {
+    "file": "src/vector/rageshakesetup.test.ts",
+    "type": "Timeout",
+    "ref": false,
+    "ms": 300000,
+    "repeat": false,
+    "addr": null,
+    "at": "at emitInitNative (node:internal/async_hooks:206:43) | at emitInitScript (node:internal/async_hooks:513:3) | at initAsyncResource (node:internal/timers:169:5) | at setTimeout (node:timers:135:19) | at Function.timeout (file:///tmp/native-dom-realworld/.native-dom-install/suites/realm-element-web/node_modules/@native-dom/vitest/dist/environment-3759dac2.js:676:21) | at submitReport (src/rageshake/submit-rageshake.ts:481:29) | at sendBugReport (src/rageshake/submit-rageshake.ts:367:12) | at async window.mxSendRageshake (src/vector/rageshakesetup.ts:84:13) | at async src/vector/rageshakesetup.test.ts:56:9 | at async file:///tmp/native-dom-realworld/element-web/node_modules/.pnpm/vitest@5.1.2_@opentelemetry+api@1.9.1_@types+node@25.9.3_@vitest+browser-playwright@5.1_d26b7c49b1141f2fa056c94714307cb3/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+   }
+  }
+ },
+ "activityByUserLeftovers": {
+  "later file/timer": 6
+ },
+ "activityDetail": [
+  {
+   "file": "src/components/views/messages/CallEvent.test.tsx",
+   "type": "Timeout",
+   "owner": "@floating-ui/react",
+   "during": "(running)"
+  },
+  {
+   "file": "src/components/views/dialogs/security/AccessSecretStorageDialog.test.tsx",
+   "type": "Timeout",
+   "owner": "react-dom",
+   "during": "(running)"
+  },
+  {
+   "file": "src/components/views/elements/Field.test.tsx",
+   "type": "Timeout",
+   "owner": "@testing-library/react",
+   "during": "(running)"
+  },
+  {
+   "file": "src/components/views/settings/devices/DeviceTile.test.tsx",
+   "type": "Timeout",
+   "owner": "@testing-library/react",
+   "during": "(running)"
+  },
+  {
+   "file": "src/hooks/spotlight/useDebouncedCallback.test.ts",
+   "type": "Timeout",
+   "owner": "@testing-library/react",
+   "during": "(running)"
+  },
+  {
+   "file": "src/hooks/useLatestResult.test.ts",
+   "type": "Timeout",
+   "owner": "@testing-library/react",
+   "during": "(running)"
+  }
+ ],
+ "activityInfra": {
+  "timer/native-dom": 1
+ },
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {
+  "infra:node/file handle": 133,
+  "infra:stdio/socket": 2
+ },
+ "handlesDiffCtor": {
+  "Socket": 2
+ },
+ "realm": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 8297,
+    "failed": 0,
+    "skipped": 178,
+    "todo": 0,
+    "total": 8475
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 274761
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 8297,
+    "failed": 0,
+    "skipped": 178,
+    "todo": 0,
+    "total": 8475
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 444718
+  }
+ ]
+}

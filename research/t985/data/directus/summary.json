@@ -1,0 +1,48 @@
+{
+ "workers": 12,
+ "filesRunInRealm": 395,
+ "filesLeavingUserHandles": 0,
+ "ofThemFollowedOnSameWorker": 0,
+ "filesByKind": {},
+ "refdLeftoversByKind": {},
+ "owners": {},
+ "activityByUserLeftovers": {},
+ "activityDetail": [],
+ "activityInfra": {},
+ "errorsFromFinishedFiles": [],
+ "infraLeftovers": {
+  "infra:node/file handle": 48,
+  "infra:cacheable-lookup/dns channel": 10
+ },
+ "handlesDiffCtor": {},
+ "realm": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 118865,
+    "failed": 0,
+    "skipped": 35,
+    "todo": 1,
+    "total": 118901
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 163253
+  }
+ ],
+ "forks": [
+  {
+   "exit": 0,
+   "tests": {
+    "passed": 118865,
+    "failed": 0,
+    "skipped": 35,
+    "todo": 1,
+    "total": 118901
+   },
+   "unhandledErrors": false,
+   "failed": [],
+   "wallMs": 116574
+  }
+ ]
+}
