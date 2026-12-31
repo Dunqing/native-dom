@@ -1,0 +1,25 @@
+{
+ "task": "t987",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "negative",
+ "sha": "8026dab",
+ "wip_branch": "wip/perf-2-t987",
+ "gate": "none needed: measurement only, nothing on main. Timing: native-dom dab0f4b release binding (md5 86ea3b99, stylo+layout) installed by monitor-native-dom 76cb650; Vitest 872d4b5 + #12443 (6d0c9e9 cherry-picked cleanly, local 6426355, built and packed here: not on pkg.pr.new) on every main side, 872d4b5 from pkg.pr.new for the -872 side; Vite 8.4.6; warmup + 5 interleaved rounds with an A/A side, one run at a time, plus an 8-round umbraco-ui confirmation. Container numbers: 4 vCPU Xeon 2.8 GHz, 15 GB, Node 22.24.0; this host is ~60% slower than t986's, so compare ratios within a run.",
+ "summary": [
+  "#12443 replaces t986's prototype A: Preact bundled goes from 2.71x unbundled native-dom (872d4b5 stock) to 1.25x (A was 1.24x). Its server cache works on native-dom (Preact: 128 transforms for 2655 bundled fetches).",
+  "Bundling still doesn't pay off for native-dom: Preact +25% (11.81 -> 15.15 s), bootstrap +69% (11.98 -> 20.29 s, 7.8 s bundle build), umbraco-ui -4% paired, inside the A/A spread (8-round rerun: -3.9% vs A/A -1.5%). Chromium gains -13% / -17% on Preact / umbraco-ui, so native-dom's ratio to Chromium worsens (Preact 0.79 -> 0.52, umbraco-ui 1.00 -> 0.84, bootstrap 1.57 -> 0.96). Single file +35%; cold caches about even. Peak PSS +150 to +540 MB.",
+  "The PR's worker-side chunk reuse works in native-dom's realms (realmPool() included): without fetch-ahead the rolldown runtime is fetched once per file. native-dom's fetch-ahead defeats it (Preact runtime 967 fetches, umbraco-ui 1660; t986: 6505/1747 bundled/runtime on umbraco-ui). Prototype G (~6 lines in vitest-internals: key relative chunk ids by file, skip chunks the runner already loaded) restores it and halves bundled fetches, with no wall-time gain.",
+  "The remaining cost is mostly the initial bundle build on the critical path (no persistent cache): without it bundling would be +8% / -10% / +4% on Preact / umbraco-ui / bootstrap.",
+  "CSS prototypes B (Vitest) and E (Vite) are both still needed with #12443 and Vite 8.4.6 / 8.5.0-beta.0; css-repro/ shows the same two failures on native-dom and on jsdom and happy-dom with test.css: true (Chromium unaffected; test.css off loads fine). Bootstrap (step 4) runs on Vite 8 with no project change. Step 5 skipped: bundling is not clearly faster.",
+  "Recommendation for 5.2: no opt-in, no native-dom change; keep G on the shelf and re-measure when Vite caches the dev bundle across runs. Report: research/t987/REPORT.md on wip/perf-2-t987."
+ ],
+ "gotchas": [
+  "The image presets PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers, which has only r1243; scripts that default the variable with ${VAR:-...} silently keep it. Use /home/user/pw (links for 1234, 1243, 1255, 1259) explicitly; bootstrap's Playwright wants 1255.",
+  "pkg.pr.new has no build of #12443; build vitest-dev/vitest locally (pnpm install + pnpm build, ~5 min) and pnpm pack each package. A local 872d4b5 build matches pkg.pr.new except one darwin-only debug line.",
+  "Bootstrap: npm install with file: overrides for Vitest never finished resolving (8 GB after 10 min); --legacy-peer-deps installs in seconds.",
+  "t986's cold.sh kept only the last side's results.json per round; fixed in research/t987/scripts/cold.sh.",
+  "This host's run-to-run noise is correlated within a round (umbraco-ui ranges +-1.3 s); scripts/paired.py gives per-round ratios against nd-off.",
+  "Suite checkouts under /tmp/native-dom-realworld (preact, preact-872 worktree, umbraco-ui, bootstrap) are left on the PR Vitest build with probe-patched Vite; the installed @native-dom/vitest file was restored, but suites/browser-preact-872 is an extra install copy. Run bench:real:setup --force before other work in this container."
+ ]
+}
