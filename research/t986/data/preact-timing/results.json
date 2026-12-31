@@ -1,0 +1,830 @@
+[
+ {
+  "side": "nd-off",
+  "label": "warmup1-nd-off",
+  "code": 1,
+  "wallMs": 8032,
+  "cpuS": 23.73,
+  "peakPssMB": 321,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7660,
+  "perFile": {
+   "files": 105,
+   "envMs": 38.9,
+   "fetchWaitMs": 5.5,
+   "evalMs": 36.8,
+   "testsMs": 32.7
+  },
+  "bundleBuild": [],
+  "warmup": true
+ },
+ {
+  "side": "nd-on",
+  "label": "warmup1-nd-on",
+  "code": 1,
+  "wallMs": 11874,
+  "cpuS": 29.93,
+  "peakPssMB": 616,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 10300,
+  "perFile": {
+   "files": 105,
+   "envMs": 49,
+   "fetchWaitMs": 29.4,
+   "evalMs": 39,
+   "testsMs": 42.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1556,
+    "files": "265"
+   }
+  ],
+  "warmup": true
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "warmup1-nd-on-stock",
+  "code": 1,
+  "wallMs": 21639,
+  "cpuS": 49.27,
+  "peakPssMB": 745,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 20080,
+  "perFile": {
+   "files": 105,
+   "envMs": 81,
+   "fetchWaitMs": 223.6,
+   "evalMs": 50.3,
+   "testsMs": 30.9
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1470,
+    "files": "265"
+   }
+  ],
+  "warmup": true
+ },
+ {
+  "side": "cr-off",
+  "label": "warmup1-cr-off",
+  "code": 1,
+  "wallMs": 5818,
+  "cpuS": 9.69,
+  "peakPssMB": 1034,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 5110,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 18.6,
+   "testsMs": 19.4
+  },
+  "bundleBuild": [],
+  "warmup": true
+ },
+ {
+  "side": "cr-on",
+  "label": "warmup1-cr-on",
+  "code": 1,
+  "wallMs": 5001,
+  "cpuS": 7.11,
+  "peakPssMB": 1170,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4240,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 12.2,
+   "testsMs": 18.1
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1385,
+    "files": "275"
+   }
+  ],
+  "warmup": true
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "warmup1-nd-off-aa",
+  "code": 1,
+  "wallMs": 7677,
+  "cpuS": 22.59,
+  "peakPssMB": 334,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7300,
+  "perFile": {
+   "files": 105,
+   "envMs": 37.8,
+   "fetchWaitMs": 5.4,
+   "evalMs": 33.6,
+   "testsMs": 31.6
+  },
+  "bundleBuild": [],
+  "warmup": true
+ },
+ {
+  "side": "nd-on",
+  "label": "round1-nd-on",
+  "code": 1,
+  "wallMs": 9016,
+  "cpuS": 24.87,
+  "peakPssMB": 685,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7680,
+  "perFile": {
+   "files": 105,
+   "envMs": 40.5,
+   "fetchWaitMs": 21.4,
+   "evalMs": 27.5,
+   "testsMs": 30.5
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1313,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "round1-nd-on-stock",
+  "code": 1,
+  "wallMs": 20172,
+  "cpuS": 46.09,
+  "peakPssMB": 760,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 19090,
+  "perFile": {
+   "files": 105,
+   "envMs": 83.4,
+   "fetchWaitMs": 214.3,
+   "evalMs": 41.3,
+   "testsMs": 30
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1163,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round1-cr-off",
+  "code": 1,
+  "wallMs": 5035,
+  "cpuS": 8.22,
+  "peakPssMB": 1020,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4380,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 15,
+   "testsMs": 17.1
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round1-cr-on",
+  "code": 1,
+  "wallMs": 4613,
+  "cpuS": 6.49,
+  "peakPssMB": 1131,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 3880,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 11.6,
+   "testsMs": 16.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1242,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "round1-nd-off-aa",
+  "code": 1,
+  "wallMs": 7351,
+  "cpuS": 21.52,
+  "peakPssMB": 332,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7000,
+  "perFile": {
+   "files": 105,
+   "envMs": 36.6,
+   "fetchWaitMs": 5.1,
+   "evalMs": 32.4,
+   "testsMs": 30.1
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round1-nd-off",
+  "code": 1,
+  "wallMs": 7397,
+  "cpuS": 21.87,
+  "peakPssMB": 335,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7030,
+  "perFile": {
+   "files": 105,
+   "envMs": 35.2,
+   "fetchWaitMs": 5,
+   "evalMs": 33.7,
+   "testsMs": 30.7
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "round2-nd-on-stock",
+  "code": 1,
+  "wallMs": 20184,
+  "cpuS": 45.3,
+  "peakPssMB": 778,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 18910,
+  "perFile": {
+   "files": 105,
+   "envMs": 80.1,
+   "fetchWaitMs": 215.1,
+   "evalMs": 47,
+   "testsMs": 29.1
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1211,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round2-cr-off",
+  "code": 1,
+  "wallMs": 5117,
+  "cpuS": 8.21,
+  "peakPssMB": 1148,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4420,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 14.1,
+   "testsMs": 17.4
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round2-cr-on",
+  "code": 1,
+  "wallMs": 4658,
+  "cpuS": 6.59,
+  "peakPssMB": 1229,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 3930,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 11.2,
+   "testsMs": 16.6
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1320,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "round2-nd-off-aa",
+  "code": 1,
+  "wallMs": 7113,
+  "cpuS": 20.92,
+  "peakPssMB": 325,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6770,
+  "perFile": {
+   "files": 105,
+   "envMs": 33,
+   "fetchWaitMs": 4.5,
+   "evalMs": 32.2,
+   "testsMs": 29.5
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round2-nd-off",
+  "code": 1,
+  "wallMs": 7197,
+  "cpuS": 20.94,
+  "peakPssMB": 319,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6840,
+  "perFile": {
+   "files": 105,
+   "envMs": 34.5,
+   "fetchWaitMs": 4.8,
+   "evalMs": 31.7,
+   "testsMs": 29.3
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-on",
+  "label": "round2-nd-on",
+  "code": 1,
+  "wallMs": 8793,
+  "cpuS": 24.4,
+  "peakPssMB": 670,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7590,
+  "perFile": {
+   "files": 105,
+   "envMs": 37.2,
+   "fetchWaitMs": 21.9,
+   "evalMs": 28.7,
+   "testsMs": 29
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1146,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round3-cr-off",
+  "code": 1,
+  "wallMs": 5197,
+  "cpuS": 8.3,
+  "peakPssMB": 1155,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4500,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 15.9,
+   "testsMs": 17.6
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round3-cr-on",
+  "code": 1,
+  "wallMs": 4549,
+  "cpuS": 6.37,
+  "peakPssMB": 1171,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 3830,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 11.9,
+   "testsMs": 15.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1220,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "round3-nd-off-aa",
+  "code": 1,
+  "wallMs": 7155,
+  "cpuS": 21.12,
+  "peakPssMB": 326,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6810,
+  "perFile": {
+   "files": 105,
+   "envMs": 33.3,
+   "fetchWaitMs": 5.3,
+   "evalMs": 32.8,
+   "testsMs": 30.2
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round3-nd-off",
+  "code": 1,
+  "wallMs": 7256,
+  "cpuS": 21.34,
+  "peakPssMB": 319,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6900,
+  "perFile": {
+   "files": 105,
+   "envMs": 36,
+   "fetchWaitMs": 5.5,
+   "evalMs": 32,
+   "testsMs": 29.2
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-on",
+  "label": "round3-nd-on",
+  "code": 1,
+  "wallMs": 8817,
+  "cpuS": 24.08,
+  "peakPssMB": 694,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7530,
+  "perFile": {
+   "files": 105,
+   "envMs": 38,
+   "fetchWaitMs": 22.2,
+   "evalMs": 29,
+   "testsMs": 29.1
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1198,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "round3-nd-on-stock",
+  "code": 1,
+  "wallMs": 20063,
+  "cpuS": 44.83,
+  "peakPssMB": 808,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 18780,
+  "perFile": {
+   "files": 105,
+   "envMs": 81.7,
+   "fetchWaitMs": 203.9,
+   "evalMs": 46.6,
+   "testsMs": 28.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1222,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round4-cr-on",
+  "code": 1,
+  "wallMs": 4898,
+  "cpuS": 6.93,
+  "peakPssMB": 1080,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4160,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 12.7,
+   "testsMs": 16.6
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1307,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "round4-nd-off-aa",
+  "code": 1,
+  "wallMs": 7331,
+  "cpuS": 21.49,
+  "peakPssMB": 334,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6970,
+  "perFile": {
+   "files": 105,
+   "envMs": 35.2,
+   "fetchWaitMs": 4.8,
+   "evalMs": 32.8,
+   "testsMs": 30.6
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round4-nd-off",
+  "code": 1,
+  "wallMs": 7268,
+  "cpuS": 21.45,
+  "peakPssMB": 321,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 6910,
+  "perFile": {
+   "files": 105,
+   "envMs": 36.2,
+   "fetchWaitMs": 4.7,
+   "evalMs": 32.4,
+   "testsMs": 29.9
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-on",
+  "label": "round4-nd-on",
+  "code": 1,
+  "wallMs": 9129,
+  "cpuS": 24.93,
+  "peakPssMB": 666,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7820,
+  "perFile": {
+   "files": 105,
+   "envMs": 39.3,
+   "fetchWaitMs": 23.7,
+   "evalMs": 29,
+   "testsMs": 30.3
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1249,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "round4-nd-on-stock",
+  "code": 1,
+  "wallMs": 21725,
+  "cpuS": 49.67,
+  "peakPssMB": 762,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 20750,
+  "perFile": {
+   "files": 105,
+   "envMs": 91.9,
+   "fetchWaitMs": 221.3,
+   "evalMs": 52.2,
+   "testsMs": 30.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1260,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round4-cr-off",
+  "code": 1,
+  "wallMs": 6326,
+  "cpuS": 10.13,
+  "peakPssMB": 1158,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 5560,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 20.2,
+   "testsMs": 20.8
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off-aa",
+  "label": "round5-nd-off-aa",
+  "code": 1,
+  "wallMs": 8248,
+  "cpuS": 24.27,
+  "peakPssMB": 331,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7850,
+  "perFile": {
+   "files": 105,
+   "envMs": 40.3,
+   "fetchWaitMs": 6,
+   "evalMs": 36.4,
+   "testsMs": 34.6
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-off",
+  "label": "round5-nd-off",
+  "code": 1,
+  "wallMs": 7616,
+  "cpuS": 22.47,
+  "peakPssMB": 338,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 7210,
+  "perFile": {
+   "files": 105,
+   "envMs": 36,
+   "fetchWaitMs": 5.2,
+   "evalMs": 34.8,
+   "testsMs": 32.1
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "nd-on",
+  "label": "round5-nd-on",
+  "code": 1,
+  "wallMs": 9506,
+  "cpuS": 25.99,
+  "peakPssMB": 668,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 8150,
+  "perFile": {
+   "files": 105,
+   "envMs": 40.6,
+   "fetchWaitMs": 24.3,
+   "evalMs": 30.9,
+   "testsMs": 30.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1304,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "nd-on-stock",
+  "label": "round5-nd-on-stock",
+  "code": 1,
+  "wallMs": 21147,
+  "cpuS": 48.23,
+  "peakPssMB": 732,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 19730,
+  "perFile": {
+   "files": 105,
+   "envMs": 82.8,
+   "fetchWaitMs": 222.8,
+   "evalMs": 44.5,
+   "testsMs": 30.4
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1317,
+    "files": "265"
+   }
+  ],
+  "warmup": false
+ },
+ {
+  "side": "cr-off",
+  "label": "round5-cr-off",
+  "code": 1,
+  "wallMs": 5445,
+  "cpuS": 8.69,
+  "peakPssMB": 1135,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4720,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 16.5,
+   "testsMs": 18.2
+  },
+  "bundleBuild": [],
+  "warmup": false
+ },
+ {
+  "side": "cr-on",
+  "label": "round5-cr-on",
+  "code": 1,
+  "wallMs": 4831,
+  "cpuS": 6.99,
+  "peakPssMB": 1091,
+  "passed": 1484,
+  "failed": 2,
+  "vitestDurationMs": 4080,
+  "perFile": {
+   "files": 105,
+   "envMs": 0,
+   "fetchWaitMs": 0,
+   "evalMs": 12.9,
+   "testsMs": 16.7
+  },
+  "bundleBuild": [
+   {
+    "env": "client",
+    "ms": 1267,
+    "files": "275"
+   }
+  ],
+  "warmup": false
+ }
+]

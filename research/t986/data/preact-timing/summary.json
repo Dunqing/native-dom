@@ -1,0 +1,98 @@
+{
+ "nd-off": {
+  "n": 5,
+  "wallMedianMs": 7268,
+  "wallRangeMs": [
+   7197,
+   7616
+  ],
+  "cpuMedianS": 21.45,
+  "peakPssMedianMB": 321,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ },
+ "nd-on": {
+  "n": 5,
+  "wallMedianMs": 9016,
+  "wallRangeMs": [
+   8793,
+   9506
+  ],
+  "cpuMedianS": 24.87,
+  "peakPssMedianMB": 670,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ },
+ "nd-on-stock": {
+  "n": 5,
+  "wallMedianMs": 20184,
+  "wallRangeMs": [
+   20063,
+   21725
+  ],
+  "cpuMedianS": 46.09,
+  "peakPssMedianMB": 762,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ },
+ "cr-off": {
+  "n": 5,
+  "wallMedianMs": 5197,
+  "wallRangeMs": [
+   5035,
+   6326
+  ],
+  "cpuMedianS": 8.3,
+  "peakPssMedianMB": 1148,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ },
+ "cr-on": {
+  "n": 5,
+  "wallMedianMs": 4658,
+  "wallRangeMs": [
+   4549,
+   4898
+  ],
+  "cpuMedianS": 6.59,
+  "peakPssMedianMB": 1131,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ },
+ "nd-off-aa": {
+  "n": 5,
+  "wallMedianMs": 7331,
+  "wallRangeMs": [
+   7113,
+   8248
+  ],
+  "cpuMedianS": 21.49,
+  "peakPssMedianMB": 331,
+  "passed": [
+   1484
+  ],
+  "failed": [
+   2
+  ]
+ }
+}

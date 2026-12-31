@@ -159,10 +159,10 @@ function run(side, label) {
       const logText = readFileSync(log, "utf8");
       const d = /Duration\s+([\d.]+)(m?s)/.exec(logText);
       if (d) duration = Number(d[1]) * (d[2] === "s" ? 1000 : 1);
-      const builds = [...logText.matchAll(/T986 initial bundle env=(\S+) ms=(\d+) chunks=(\d+)/g)].map((m) => ({
+      const builds = [...logText.matchAll(/T986 initial bundle env=(\S+) ms=(\d+) files=(\S+)/g)].map((m) => ({
         env: m[1],
         ms: Number(m[2]),
-        chunks: Number(m[3])
+        files: m[3]
       }));
       const result = {
         side,
